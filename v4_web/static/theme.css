@@ -726,26 +726,55 @@ body {
    height: 100%;
    width: 100%;
 }
+.site-loader-court-svg .court-line {
+   animation: site-loader-draw-court 1.15s ease-out both;
+   stroke-dasharray: 500;
+   stroke-dashoffset: 500;
+}
+.site-loader-court-svg .court-boundary {
+   animation-delay: .05s;
+}
+.site-loader-court-svg .court-midline {
+   animation-delay: .28s;
+}
+.site-loader-court-svg .court-center-circle {
+   animation-delay: .42s;
+}
+.site-loader-court-svg .court-key {
+   animation-delay: .56s;
+}
+.site-loader-court-svg .court-arc {
+   animation-delay: .72s;
+}
+.site-loader-court-svg .court-backboard,
+.site-loader-court-svg .court-hoop {
+   animation-delay: .9s;
+}
+@keyframes site-loader-draw-court {
+   0% { stroke-dashoffset: 500; }
+   100% { stroke-dashoffset: 0; }
+}
 .site-loader-basketball {
-   animation: site-loader-basketball 1.7s ease-in-out infinite;
+   animation: site-loader-ball-appear 1.15s ease-out both;
+   animation-delay: 1.9s;
    background: #C8763A;
-   border: 2px solid #8B451F;
+   border: 3px solid #8B451F;
    border-radius: 50%;
    box-shadow: inset 1px 1px 0 rgba(255,255,255,.25);
    display: block;
-   height: 24px;
+   height: 32px;
    left: 0;
    position: absolute;
    top: 50%;
-   transform: translateY(-50%);
-   width: 24px;
+   transform: translate(-50%, -50%) scale(.35);
+   width: 32px;
    z-index: 1;
 }
 .site-loader-basketball::before {
    border-left: 2px solid #5b2b13;
    border-radius: 50%;
    content: "";
-   inset: -3px 4px;
+   inset: -3px 5px;
    position: absolute;
    transform: rotate(35deg);
 }
@@ -754,12 +783,12 @@ body {
    border-top: 2px solid #5b2b13;
    border-radius: 50%;
    content: "";
-   height: 8px;
-   left: -2px;
+   height: 11px;
+   left: -3px;
    position: absolute;
-   top: 6px;
+   top: 8px;
    transform: rotate(-35deg);
-   width: 24px;
+   width: 32px;
 }
 .site-loader-kicker {
    color: var(--league-primary);
@@ -783,9 +812,9 @@ body {
    0%, 100% { left: 2px; }
    50% { left: calc(100% - 29px); }
 }
-@keyframes site-loader-basketball {
-   0%, 100% { left: 2px; }
-   50% { left: calc(100% - 27px); }
+@keyframes site-loader-ball-appear {
+   0% { left: 50%; opacity: 0; transform: translate(-50%, -50%) scale(.35); }
+   100% { left: 50%; opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 @keyframes site-loader-dots {
    0% { content: ""; }
@@ -796,9 +825,18 @@ body {
 @media (prefers-reduced-motion: reduce) {
    .site-loader-ball,
    .site-loader-basketball,
+   .site-loader-court-svg .court-line,
    .site-loader-dots::after { animation: none; }
    .site-loader-ball,
-   .site-loader-basketball { left: 50%; transform: translate(-50%, -50%); }
+   .site-loader-basketball {
+       left: 50%;
+       opacity: 1;
+       transform: translate(-50%, -50%) scale(1);
+   }
+   .site-loader-court-svg .court-line {
+       animation: none;
+       stroke-dashoffset: 0;
+   }
 }
 .ui-data-meta {
     color: var(--text-muted);
