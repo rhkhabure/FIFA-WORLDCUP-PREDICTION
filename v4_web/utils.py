@@ -614,6 +614,9 @@ def generate_pitch_svg_horizontal(home_formation="4-3-3", away_formation="4-3-3"
         '<rect x="8" y="72" width="16" height="56" fill="none" stroke="white" stroke-width="1"/>'
         # Home penalty spot
         '<circle cx="36" cy="100" r="2" fill="white"/>'
+        # Home penalty arc (the "D" outside the box)
+        '<path d="M52 72 A32 32 0 0 1 52 128" fill="none"'
+        ' stroke="white" stroke-width="1"/>'
         # Home goal
         '<rect x="2" y="82" width="6" height="36" fill="none" stroke="white" stroke-width="1"/>'
         # Away penalty area (right)
@@ -622,6 +625,9 @@ def generate_pitch_svg_horizontal(home_formation="4-3-3", away_formation="4-3-3"
         '<rect x="296" y="72" width="16" height="56" fill="none" stroke="white" stroke-width="1"/>'
         # Away penalty spot
         '<circle cx="284" cy="100" r="2" fill="white"/>'
+        # Away penalty arc (the "D" outside the box)
+        '<path d="M268 72 A32 32 0 0 0 268 128" fill="none"'
+        ' stroke="white" stroke-width="1"/>'
         # Away goal
         '<rect x="312" y="82" width="6" height="36" fill="none" stroke="white" stroke-width="1"/>'
     )

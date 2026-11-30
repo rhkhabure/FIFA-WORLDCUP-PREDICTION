@@ -617,6 +617,14 @@ body {
    position: relative;
    width: 220px;
 }
+.football-art {
+   height: 122px;
+   width: 253px;
+}
+.basketball-art {
+   height: 122px;
+   width: 253px;
+}
 .site-loader-pitch,
 .site-loader-court {
    border: 2px solid var(--league-primary);
@@ -626,59 +634,35 @@ body {
    position: absolute;
 }
 .site-loader-pitch {
-   background: repeating-linear-gradient(
-       90deg,
-       #176b35 0,
-       #176b35 22px,
-       #1d7a3d 22px,
-       #1d7a3d 44px
-   );
-   border-color: #fff;
+   aspect-ratio: 220 / 78;
+   bottom: 16px;
+   inset: auto 0;
    opacity: 1;
+   top: 16px;
 }
-.site-loader-pitch::before,
-.site-loader-pitch::after {
-   border-color: #fff;
-}
-.site-loader-pitch .site-loader-midline,
-.site-loader-pitch .site-loader-circle {
-   border-color: #fff;
-}
-.site-loader-pitch .site-loader-midline { background: #fff; }
-.site-loader-pitch::before,
-.site-loader-pitch::after {
-   border: 2px solid var(--league-primary);
-   content: "";
-   height: 34px;
-   position: absolute;
-   top: 50%;
-   transform: translateY(-50%);
-   width: 24px;
-}
-.site-loader-pitch::before { border-left: 0; left: 0; }
-.site-loader-pitch::after { border-right: 0; right: 0; }
-.site-loader-pitch .site-loader-midline {
-   background: var(--league-primary);
+.site-loader-pitch-svg {
+   display: block;
    height: 100%;
-   left: 50%;
-   opacity: .75;
-   position: absolute;
-   transform: translateX(-50%);
-   width: 2px;
+   width: 100%;
 }
-.site-loader-pitch .site-loader-circle {
-   border: 2px solid var(--league-primary);
-   border-radius: 50%;
-   height: 28px;
-   left: 50%;
-   position: absolute;
-   top: 50%;
-   transform: translate(-50%, -50%);
-   width: 28px;
+.site-loader-pitch-svg .football-line {
+   animation: site-loader-draw-football 4.8s ease-out infinite;
+   stroke-dasharray: 500;
+   stroke-dashoffset: 500;
+}
+.site-loader-pitch-svg .football-boundary { animation-delay: .05s; }
+.site-loader-pitch-svg .football-midline { animation-delay: .28s; }
+.site-loader-pitch-svg .football-center-circle { animation-delay: .42s; }
+.site-loader-pitch-svg .football-box { animation-delay: .56s; }
+.site-loader-pitch-svg .football-goal { animation-delay: .74s; }
+.site-loader-pitch-svg .football-arc { animation-delay: .9s; }
+@keyframes site-loader-draw-football {
+   0%, 8% { stroke-dashoffset: 500; }
+   42%, 100% { stroke-dashoffset: 0; }
 }
 .site-loader-ball {
-   align-items: center;
-   animation: site-loader-football 1.7s ease-in-out infinite;
+   animation: site-loader-football-appear 4.8s ease-out infinite;
+   animation-delay: 1.9s;
    background:
        radial-gradient(circle at 50% 50%, #20252b 0 18%, transparent 19%),
        radial-gradient(circle at 23% 28%, #20252b 0 10%, transparent 11%),
@@ -690,12 +674,12 @@ body {
    border-radius: 50%;
    box-shadow: inset 0 0 0 1px rgba(255,255,255,.7);
    display: block;
-   height: 27px;
-   left: 0;
+   height: 34px;
+   left: 50%;
    position: absolute;
    top: 50%;
-   transform: translateY(-50%);
-   width: 27px;
+   transform: translate(-50%, -50%) scale(.35);
+   width: 34px;
    z-index: 1;
 }
 .site-loader-ball::before {
@@ -717,9 +701,12 @@ body {
    width: 21px;
 }
 .site-loader-court {
+   aspect-ratio: 220 / 78;
+   bottom: 16px;
    border-radius: 4px;
-   inset: 14px 12px;
+   inset: auto 0;
    opacity: 1;
+   top: 16px;
 }
 .site-loader-court-svg {
    display: block;
@@ -727,7 +714,7 @@ body {
    width: 100%;
 }
 .site-loader-court-svg .court-line {
-   animation: site-loader-draw-court 1.15s ease-out both;
+   animation: site-loader-draw-court 4.8s ease-out infinite;
    stroke-dasharray: 500;
    stroke-dashoffset: 500;
 }
@@ -751,11 +738,11 @@ body {
    animation-delay: .9s;
 }
 @keyframes site-loader-draw-court {
-   0% { stroke-dashoffset: 500; }
-   100% { stroke-dashoffset: 0; }
+   0%, 8% { stroke-dashoffset: 500; }
+   42%, 100% { stroke-dashoffset: 0; }
 }
 .site-loader-basketball {
-   animation: site-loader-ball-appear 1.15s ease-out both;
+   animation: site-loader-ball-appear 4.8s ease-out infinite;
    animation-delay: 1.9s;
    background: #C8763A;
    border: 3px solid #8B451F;
@@ -808,13 +795,13 @@ body {
 }
 .site-loader[data-sport="nba"] .football-art { display: none; }
 .site-loader[data-sport="football"] .basketball-art { display: none; }
-@keyframes site-loader-football {
-   0%, 100% { left: 2px; }
-   50% { left: calc(100% - 29px); }
+@keyframes site-loader-football-appear {
+   0%, 38% { opacity: 0; transform: translate(-50%, -50%) scale(.35); }
+   58%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 @keyframes site-loader-ball-appear {
-   0% { left: 50%; opacity: 0; transform: translate(-50%, -50%) scale(.35); }
-   100% { left: 50%; opacity: 1; transform: translate(-50%, -50%) scale(1); }
+   0%, 38% { left: 50%; opacity: 0; transform: translate(-50%, -50%) scale(.35); }
+   58%, 100% { left: 50%; opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 @keyframes site-loader-dots {
    0% { content: ""; }
@@ -825,6 +812,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
    .site-loader-ball,
    .site-loader-basketball,
+   .site-loader-pitch-svg .football-line,
    .site-loader-court-svg .court-line,
    .site-loader-dots::after { animation: none; }
    .site-loader-ball,
@@ -832,6 +820,10 @@ body {
        left: 50%;
        opacity: 1;
        transform: translate(-50%, -50%) scale(1);
+   }
+   .site-loader-pitch-svg .football-line {
+       animation: none;
+       stroke-dashoffset: 0;
    }
    .site-loader-court-svg .court-line {
        animation: none;
