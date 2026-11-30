@@ -308,7 +308,7 @@ FIFA-WORLDCUP-PREDICTION/
 | `/league/seriea` | Serie A fixtures and Dixon-Coles pre-match predictions |
 | `/teams/seriea` | Serie A club map and directory |
 | `/nba` | NBA hub — EAT-day live games, today's schedule, tomorrow's fixtures and predictions |
-| `/nba/match?game_id=X` | NBA match dashboard — live win probability, game state and court lineup |
+| `/nba/match?game_id=X` | NBA Game Centre — scoreboard, live probability, court lineup, box-score leaders, quarter flow, and post-game review |
 | `/nba/history` | NBA prediction history, results, accuracy and Brier score |
 | `/nba/teams` | All 30 NBA teams grouped by conference |
 | `/nba/team/{team_id}` | Current roster, Elo, prediction history and historical team records |

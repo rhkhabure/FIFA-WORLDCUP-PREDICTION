@@ -337,6 +337,174 @@ def _build_hub_insights(
     }
 
 
+def _box_value(source: dict, *names: str, default=None):
+    """Read a box-score field across nba_api's varying key spellings."""
+    if not isinstance(source, dict):
+        return default
+    lowered = {str(key).lower().replace("_", ""): value for key, value in source.items()}
+    for name in names:
+        value = lowered.get(name.lower().replace("_", ""))
+        if value not in (None, ""):
+            return value
+    return default
+
+
+def _normalise_box_team(team: dict) -> dict:
+    """Convert a raw nba_api team box-score record into template-safe data."""
+    raw_stats = _box_value(team, "statistics", "teamStats", "stats", default={})
+    if isinstance(raw_stats, list):
+        raw_stats = {
+            str(item.get("name") or item.get("statName") or ""): item.get("value")
+            for item in raw_stats if isinstance(item, dict)
+        }
+    if not isinstance(raw_stats, dict):
+        raw_stats = {}
+
+    stats = {}
+    stat_names = {
+        "points": ("points", "pts"),
+        "rebounds": ("rebounds", "reb", "totalRebounds"),
+        "assists": ("assists", "ast"),
+        "turnovers": ("turnovers", "tov"),
+        "steals": ("steals", "stl"),
+        "blocks": ("blocks", "blk"),
+        "fg_pct": ("fieldGoalPercentage", "fgPercentage", "fgPct"),
+        "three_pct": ("threePointPercentage", "fg3Pct", "threePct"),
+        "ft_pct": ("freeThrowPercentage", "ftPct"),
+    }
+    for output, names in stat_names.items():
+        value = _box_value(raw_stats, *names)
+        if value is not None:
+            try:
+                stats[output] = float(value)
+            except (TypeError, ValueError):
+                stats[output] = value
+
+    raw_players = _box_value(team, "players", "playerStats", default=[])
+    if isinstance(raw_players, dict):
+        raw_players = raw_players.get("players", [])
+    players = []
+    for player in raw_players if isinstance(raw_players, list) else []:
+        if not isinstance(player, dict):
+            continue
+        player_stats = _box_value(player, "statistics", "stats", default={})
+        if not isinstance(player_stats, dict):
+            player_stats = {}
+        name = _box_value(player, "name", "nameI", default=" ".join(
+            filter(None, (
+                _box_value(player, "firstName", default=""),
+                _box_value(player, "familyName", "lastName", default=""),
+            ))
+        ))
+        points = _box_value(player_stats, "points", "pts", default=_box_value(player, "points", "pts", default=0))
+        try:
+            points = float(points or 0)
+        except (TypeError, ValueError):
+            points = 0
+        players.append({
+            "name": name or "Unknown player",
+            "person_id": _box_value(player, "personId", "playerId", default=""),
+            "points": points,
+            "rebounds": _box_value(player_stats, "rebounds", "reb", default=_box_value(player, "rebounds", "reb", default=0)),
+            "assists": _box_value(player_stats, "assists", "ast", default=_box_value(player, "assists", "ast", default=0)),
+            "minutes": _box_value(player_stats, "minutes", "min", default=_box_value(player, "minutes", "min", default="")),
+        })
+    players.sort(key=lambda player: player["points"], reverse=True)
+
+    return {
+        "team_id": _box_value(team, "teamId", "teamID", default=""),
+        "stats": stats,
+        "players": players[:5],
+    }
+
+
+def _normalise_box_score(raw: dict) -> dict:
+    """Return a stable home/away box-score structure for the match page."""
+    if not isinstance(raw, dict):
+        return {"available": False, "home": {}, "away": {}}
+    home = _normalise_box_team(raw.get("home", {}))
+    away = _normalise_box_team(raw.get("away", {}))
+    return {
+        "available": bool(home["stats"] or away["stats"] or home["players"] or away["players"]),
+        "home": home,
+        "away": away,
+    }
+
+
+def _build_game_flow(actions: list[dict], home_team_id: int) -> dict:
+    """Summarise normalized play-by-play actions for live and final reviews."""
+    quarter_scores: dict[int, dict[str, int]] = {}
+    previous_home = previous_away = 0
+    previous_leader = 0
+    lead_changes = 0
+    biggest_home_lead = biggest_away_lead = 0
+    current_run_team = None
+    current_run_points = 0
+    biggest_run = {"team": None, "points": 0, "description": ""}
+    current_period = None
+    period_start_home = period_start_away = 0
+
+    for action in actions if isinstance(actions, list) else []:
+        try:
+            period = int(action.get("period") or 1)
+            home_score = int(action.get("scoreHome") or previous_home)
+            away_score = int(action.get("scoreAway") or previous_away)
+        except (TypeError, ValueError):
+            continue
+        if period != current_period:
+            current_period = period
+            period_start_home, period_start_away = previous_home, previous_away
+        quarter_scores[period] = {
+            "home": home_score - period_start_home,
+            "away": away_score - period_start_away,
+        }
+        home_lead = home_score - away_score
+        biggest_home_lead = max(biggest_home_lead, home_lead)
+        biggest_away_lead = max(biggest_away_lead, -home_lead)
+        leader = 1 if home_lead > 0 else -1 if home_lead < 0 else 0
+        if leader and previous_leader and leader != previous_leader:
+            lead_changes += 1
+        if leader:
+            previous_leader = leader
+
+        home_delta = max(home_score - previous_home, 0)
+        away_delta = max(away_score - previous_away, 0)
+        if action.get("teamId") == home_team_id:
+            scoring_team = "home"
+        elif action.get("teamId"):
+            scoring_team = "away"
+        else:
+            scoring_team = "home" if home_delta else "away"
+        points_added = home_delta if scoring_team == "home" else away_delta
+        if points_added > 0:
+            team = scoring_team
+            if team == current_run_team:
+                current_run_points += points_added
+            else:
+                current_run_team = team
+                current_run_points = points_added
+            if current_run_points >= biggest_run["points"]:
+                biggest_run = {
+                    "team": team,
+                    "points": current_run_points,
+                    "description": action.get("description", ""),
+                }
+        previous_home, previous_away = home_score, away_score
+
+    return {
+        "available": bool(quarter_scores),
+        "quarter_scores": [
+            {"period": period, **scores}
+            for period, scores in sorted(quarter_scores.items())
+        ],
+        "lead_changes": lead_changes,
+        "biggest_home_lead": biggest_home_lead,
+        "biggest_away_lead": biggest_away_lead,
+        "biggest_run": biggest_run,
+        "last_play": actions[-1].get("description", "") if actions else "",
+    }
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE ROUTES
 # ─────────────────────────────────────────────────────────────────────────────
@@ -479,6 +647,16 @@ async def nba_match(
     at_id    = game.get("away_team_id")
     ht       = nba_team(ht_id)
     at       = nba_team(at_id)
+    if game.get("status") == "pre":
+        box_score = _normalise_box_score({})
+        flow = _build_game_flow([], int(ht_id or 0))
+    else:
+        raw_box_score = await run_in_threadpool(get_box_score, str(game_id))
+        box_score = _normalise_box_score(raw_box_score)
+        flow = _build_game_flow(
+            await run_in_threadpool(get_live_pbp, str(game_id), game),
+            int(ht_id or 0),
+        )
 
     # Form (last 5 games) — pulled from history DB
     # Returns list of {"won": bool, "opponent": str, "score": str}
@@ -497,6 +675,8 @@ async def nba_match(
             "home_form":      home_form,
             "away_form":      away_form,
             "fixtures":       [_enrich_game(g) for g in all_games],
+            "box_score":      box_score,
+            "game_flow":      flow,
             "model_info":     _model.info() if _model else {},
             "sport":          "nba",
             # Chart.js score and game-clock poll interval (ms)
@@ -595,6 +775,16 @@ async def nba_lineup(
         "home": home_players,
         "away": away_players,
     })
+
+
+@router.get("/flow/{game_id}")
+async def nba_game_flow(game_id: str, game_date: str = ""):
+    """Return a compact live/post-game play-by-play summary."""
+    game = await run_in_threadpool(_find_nba_game, game_id, game_date)
+    if not game:
+        raise HTTPException(status_code=404, detail="Game not found")
+    actions = await run_in_threadpool(get_live_pbp, game_id, game)
+    return JSONResponse(_build_game_flow(actions, int(game.get("home_team_id") or 0)))
 
 
 def _find_nba_game(game_id: str, game_date: str = "") -> dict | None:

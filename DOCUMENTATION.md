@@ -205,6 +205,15 @@ first-round playoff countdown, a plain-language season-status tile, a nightly
 slate summary, a featured closest matchup, a playoff/play-in picture, streak
 highlights, and recent results. These sections are derived from the schedule
 and standings already loaded for the page and do not add provider calls.
+
+The NBA match page is presented as a Game Centre with separate live and
+post-game value. Its scoreboard includes local team crests, game state, lead
+and margin context, while the live view combines the on-court lineup with the
+win-probability curve. When box-score data is available, the page adds team
+comparisons and top performers. Its game-flow summary derives quarter scores,
+lead changes, biggest leads, and scoring runs from the normalized play-by-play
+feed; the `/nba/flow/{game_id}` endpoint supports live refreshes of those
+summaries.
 Football league cards use separate final-matchday targets for the supported
 2026/27 calendars and display the countdown in high-contrast white text.
 Update those dates when official future-season calendars are published.
