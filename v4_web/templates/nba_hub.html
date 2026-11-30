@@ -15,7 +15,7 @@
 
 {% macro logo(team_id, tricode, colour, size=34) -%}
 <span class="nba-logo" style="width:{{ size }}px;height:{{ size }}px;background:{{ colour }}">
-    <img src="https://cdn.nba.com/logos/nba/{{ team_id }}/global/L/logo.svg"
+    <img src="{{ url_for('static', path='logos/nba/' ~ team_id ~ '.svg') }}"
          alt="{{ tricode }}" loading="lazy"
          onerror="this.remove()">
     <span class="nba-logo-fallback">{{ tricode }}</span>
@@ -62,6 +62,21 @@
     .nba-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
                     background: #fff; padding: 3px; z-index: 1; }
     .nba-logo-fallback { font-family: var(--font-mono); font-size: 9px; font-weight: 800; color: #0f172a; }
+    .nba-hub .ui-section-heading {
+        position: relative; display: flex; align-items: center; gap: 10px;
+        margin-top: 6px; padding: 12px 16px 10px; border-radius: 10px;
+        color: var(--text-primary); font-size: 15px; font-weight: 950;
+        letter-spacing: .06em; text-transform: uppercase;
+        background: linear-gradient(100deg, color-mix(in srgb, var(--league-primary) 16%, var(--surface)), var(--surface));
+        border-left: 6px solid var(--league-primary);
+        box-shadow: 5px 5px 0 color-mix(in srgb, var(--league-primary) 22%, transparent);
+    }
+    .nba-hub .ui-section-heading::after {
+        content: ""; height: 3px; flex: 1; border-radius: 99px;
+        background: linear-gradient(90deg, var(--league-primary), transparent);
+        opacity: .7;
+    }
+    .nba-hub .ui-section-heading .ui-data-meta { font-size: 9px; letter-spacing: 0; text-transform: none; }
 
     .prob-track { display: flex; border-radius: 99px; overflow: hidden; background: var(--border, #e2e8f0); }
     .prob-track > div { transition: width 0.6s cubic-bezier(.4,0,.2,1); }
@@ -143,9 +158,13 @@
     .standings-streak.loss { color: var(--loss-red, #C8102E); }
     .schedule-list { display: flex; flex-direction: column; gap: 8px; overflow-x: auto; }
     .hub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .hub-panel { padding: 16px; }
-    .hub-panel-title { font-family: var(--font-mono); font-size: 10px; font-weight: 800;
-                       letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted, #64748b); }
+    .hub-panel { position: relative; padding: 16px; overflow: hidden;
+                 background: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--league-primary) 12%, transparent), transparent 42%), var(--surface, #fff); }
+    .hub-panel::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px;
+                         background: linear-gradient(90deg, var(--league-primary), var(--league-secondary, #f59e0b), transparent); }
+    .hub-panel-title { font-family: var(--font-mono); font-size: 12px; font-weight: 950;
+                       letter-spacing: .1em; text-transform: uppercase; color: var(--league-primary);
+                       text-shadow: 1px 1px 0 color-mix(in srgb, var(--league-primary) 18%, transparent); }
     .featured-matchup { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
                         gap: 14px; margin-top: 14px; text-align: center; }
     .featured-team { display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -170,6 +189,23 @@
     .picture-team small { margin-left: auto; color: var(--text-muted, #64748b); font-family: var(--font-mono); }
     .result-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; }
     .result-card { min-width: 170px; padding: 11px 13px; }
+    .result-team { display: flex; align-items: center; gap: 7px; }
+    .result-team .nba-logo { width: 24px !important; height: 24px !important; }
+    .streak-card { display: grid; gap: 12px; margin-top: 12px; }
+    .streak-feature { display: flex; align-items: center; gap: 12px; padding: 11px;
+                      border-radius: 10px; background: var(--surface-2, #f8f8f4);
+                      border: 1px solid var(--border, #e2e8f0); }
+    .streak-emblem { display: grid; place-items: center; width: 42px; height: 42px;
+                     border-radius: 12px; color: #fff; font-size: 23px; flex: 0 0 auto; }
+    .streak-emblem.win { background: linear-gradient(145deg, #f59e0b, #dc2626); }
+    .streak-emblem.loss { background: linear-gradient(145deg, #64748b, #1e293b); }
+    .streak-team { display: flex; align-items: center; gap: 7px; font-weight: 900; }
+    .streak-team .nba-logo { width: 25px !important; height: 25px !important; }
+    .streak-label { color: var(--text-muted, #64748b); font-size: 11px; margin-top: 3px; }
+    .streak-dots { display: flex; gap: 4px; margin-left: auto; }
+    .streak-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--surface); }
+    .streak-dot.win { background: #f59e0b; }
+    .streak-dot.loss { background: #64748b; }
 
     @media (max-width: 760px) {
         .hub-grid, .picture-columns { grid-template-columns: 1fr; }
@@ -187,7 +223,7 @@
     }
 </style>
 
-<div class="ui-stack">
+<div class="ui-stack nba-hub">
 
     <!-- ── Summary tiles ─────────────────────────────────────────── -->
     <div class="ui-stat-grid">
@@ -497,10 +533,12 @@
                     <span>FINAL</span><span>{{ g.away_tricode }} · {{ g.home_tricode }}</span>
                 </div>
                 <div style="display:flex;justify-content:space-between;margin-top:9px;font-size:12px">
-                    <span>{{ g.away_tricode }}</span><strong>{{ g.away_score }}</strong>
+                    <span class="result-team">{{ logo(g.away_team_id, g.away_tricode, g.away_colour, 24) }}{{ g.away_tricode }}</span>
+                    <strong>{{ g.away_score }}</strong>
                 </div>
                 <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:12px">
-                    <span>{{ g.home_tricode }}</span><strong>{{ g.home_score }}</strong>
+                    <span class="result-team">{{ logo(g.home_team_id, g.home_tricode, g.home_colour, 24) }}{{ g.home_tricode }}</span>
+                    <strong>{{ g.home_score }}</strong>
                 </div>
             </a>
             {% endfor %}
@@ -522,6 +560,7 @@
                         <div class="picture-band-label">{{ label }}</div>
                         {% for row in rows %}
                         <div class="picture-team">
+                            {{ logo(row.team_id, row.tricode, '#ffffff', 22) }}
                             <span>{{ row.rank }}. {{ row.tricode }}</span>
                             <small>{{ row.wins }}-{{ row.losses }}</small>
                         </div>
@@ -535,17 +574,41 @@
 
         <div class="nba-card hub-panel">
             <div class="hub-panel-title">Form & streaks</div>
-            <div class="insight-list">
+            <div class="streak-card">
                 {% if hub_insights.hottest_team %}
+                {% set hot = hub_insights.hottest_team %}
                 <div class="insight-row">
-                    <span>Hottest team</span>
-                    <strong style="color:var(--win-green,#15803d)">{{ hub_insights.hottest_team.tricode }} {{ hub_insights.hottest_team.streak }}</strong>
+                    <div class="streak-feature" style="flex:1">
+                        <div class="streak-emblem win" aria-hidden="true"><i class="ti ti-flame"></i></div>
+                        <div>
+                            <div class="streak-team">
+                                {{ logo(hot.team_id, hot.tricode, '#ffffff', 25) }}
+                                {{ hot.tricode }}
+                            </div>
+                            <div class="streak-label">{{ hot.streak[1:]|int }}-game winning streak</div>
+                        </div>
+                        <div class="streak-dots" aria-label="{{ hot.streak[1:]|int }} wins in a row">
+                            {% for _ in range([hot.streak[1:]|int, 8]|min) %}<span class="streak-dot win"></span>{% endfor %}
+                        </div>
+                    </div>
                 </div>
                 {% endif %}
                 {% if hub_insights.coldest_team %}
+                {% set cold = hub_insights.coldest_team %}
                 <div class="insight-row">
-                    <span>Longest losing streak</span>
-                    <strong style="color:var(--loss-red,#C8102E)">{{ hub_insights.coldest_team.tricode }} {{ hub_insights.coldest_team.streak }}</strong>
+                    <div class="streak-feature" style="flex:1">
+                        <div class="streak-emblem loss" aria-hidden="true"><i class="ti ti-snowflake"></i></div>
+                        <div>
+                            <div class="streak-team">
+                                {{ logo(cold.team_id, cold.tricode, '#ffffff', 25) }}
+                                {{ cold.tricode }}
+                            </div>
+                            <div class="streak-label">{{ cold.streak[1:]|int }}-game losing streak</div>
+                        </div>
+                        <div class="streak-dots" aria-label="{{ cold.streak[1:]|int }} losses in a row">
+                            {% for _ in range([cold.streak[1:]|int, 8]|min) %}<span class="streak-dot loss"></span>{% endfor %}
+                        </div>
+                    </div>
                 </div>
                 {% endif %}
                 {% set watch = hub_insights.upset_watch %}
@@ -597,7 +660,7 @@
                             <td class="standings-rank">{{ row.rank }}</td>
                             <td>
                                 <a href="/nba/team/{{ row.team_id }}" class="standings-team">
-                                    <img src="https://cdn.nba.com/logos/nba/{{ row.team_id }}/global/L/logo.svg"
+                                    <img src="{{ url_for('static', path='logos/nba/' ~ row.team_id ~ '.svg') }}"
                                          alt="" loading="lazy"
                                          onerror="this.style.display='none'">
                                     <span>{{ row.team }}</span>
