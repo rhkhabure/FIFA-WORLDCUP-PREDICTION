@@ -26,6 +26,10 @@ the NBA data feeds.
 
 The application is a FastAPI server with Jinja2 templates, a dark-mode UI, football pitches, and an SVG basketball court.
 
+Public information pages are available at `/about`, `/contact`, `/privacy`,
+`/terms`, `/disclaimer`, `/data-sources`, and `/accessibility`. The footer
+includes the Melios Dira copyright notice and links to these pages.
+
 Key page transitions and long-running simulations use a shared sports loader:
 football pages animate a ball across a pitch, while NBA pages animate a
 basketball across a half-court. The loader is delayed briefly to avoid

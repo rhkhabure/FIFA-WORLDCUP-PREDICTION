@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block content %}
+<article class="m-card" style="max-width:900px;margin:24px auto;line-height:1.7">
+    <div class="m-label">Attribution</div>
+    <h1 style="font-size:clamp(24px,4vw,40px);margin:8px 0 18px">Data sources</h1>
+
+    <p>
+        Melios Dira Odds combines local records with external sports-data
+        providers. Availability, naming, crest images, schedules, and update
+        times can vary by provider.
+    </p>
+
+    <h2>Football</h2>
+    <ul>
+        <li>Football-data.org provides competition fixtures, standings,
+            team records, scores, and crest references where available.</li>
+        <li>Fantasy Premier League data may supplement Premier League
+            fixtures and schedule information.</li>
+        <li>Historical football datasets and local prediction records support
+            historical views and model evaluation.</li>
+    </ul>
+
+    <h2>Basketball</h2>
+    <ul>
+        <li>NBA schedules, team information, player information, game state,
+            and statistics are supplied through the configured NBA data feeds.</li>
+        <li>NBA team logos and player imagery may be loaded from NBA-hosted
+            media endpoints.</li>
+        <li>Local prediction and result records support historical views.</li>
+    </ul>
+
+    <h2>Third-party rights</h2>
+    <p>
+        League names, team names, logos, crests, player images, and related
+        marks belong to their respective owners. Their appearance on this
+        independent information site does not imply sponsorship or endorsement.
+    </p>
+
+    <h2>Data limitations</h2>
+    <p>
+        Provider rate limits, outages, corrections, delayed updates, and
+        inconsistent team naming can affect what is displayed. The site may
+        use cached or stored records when a live provider is unavailable.
+    </p>
+
+    <p class="m-muted">Last updated 30 November 2026.</p>
+</article>
+{% endblock %}

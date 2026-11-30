@@ -348,6 +348,15 @@ Navigation loading is delayed briefly to prevent flicker on fast responses.
 The loader exposes live status text, sets `aria-busy` while active, and disables
 motion through a static presentation when `prefers-reduced-motion` is enabled.
 
+### 2.3 Public information pages
+
+The shared footer links to the public About, Contact, Privacy, Terms of Use,
+Disclaimer, Data Sources, and Accessibility pages. These pages identify Melios
+Dira as the operator, explain the information-only purpose of the service,
+describe optional fan-voting data, provide attribution and data limitations,
+and publish the privacy/contact route. The model methodology remains a
+secondary technical reference rather than a front-facing navigation item.
+
 ---
 
 ## 3. Data pipeline

@@ -521,6 +521,41 @@ async def disclaimer_page(request: Request):
     )
 
 
+@app.get("/terms", response_class=HTMLResponse)
+async def terms_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="terms.html",
+        context={"request": request, "title": "Terms of Use", "topbar_title": "Terms"},
+    )
+
+
+@app.get("/data-sources", response_class=HTMLResponse)
+async def data_sources_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="data_sources.html",
+        context={
+            "request": request,
+            "title": "Data sources",
+            "topbar_title": "Data sources",
+        },
+    )
+
+
+@app.get("/accessibility", response_class=HTMLResponse)
+async def accessibility_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="accessibility.html",
+        context={
+            "request": request,
+            "title": "Accessibility",
+            "topbar_title": "Accessibility",
+        },
+    )
+
+
 @app.get("/robots.txt", response_class=PlainTextResponse)
 async def robots_txt():
     base_url = get_env(
@@ -555,6 +590,9 @@ async def sitemap_xml():
         "/contact",
         "/disclaimer",
         "/privacy",
+        "/terms",
+        "/data-sources",
+        "/accessibility",
     )
     urls = "\n".join(
         f"  <url><loc>{base_url}{path}</loc></url>" for path in paths
