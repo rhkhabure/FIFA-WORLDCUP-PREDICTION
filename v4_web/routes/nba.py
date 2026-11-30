@@ -435,8 +435,84 @@ def _normalise_box_score(raw: dict, game: dict | None = None) -> dict:
             len(home["stats"]) > 1 or len(away["stats"]) > 1
             or home["players"] or away["players"]
         ),
+        "performers_available": bool(home["players"] or away["players"]),
         "home": home,
         "away": away,
+    }
+
+
+def _merge_espn_performers(box_score: dict, fallback: dict) -> dict:
+    """Use ESPN player rows when the primary NBA box-score feed is unavailable."""
+    for side in ("home", "away"):
+        players = fallback.get("performers", {}).get(side, [])
+        if not isinstance(players, list) or not players:
+            continue
+        box_score[side]["players"] = [
+            {
+                "name": player.get("name") or "Unknown player",
+                "person_id": "",
+                "points": player.get("points", 0),
+                "rebounds": player.get("rebounds", 0),
+                "assists": player.get("assists", 0),
+                "minutes": player.get("minutes", ""),
+            }
+            for player in players[:5]
+        ]
+    box_score["performers_available"] = any(
+        box_score[side]["players"] for side in ("home", "away")
+    )
+    box_score["detailed_available"] = (
+        box_score["detailed_available"] or box_score["performers_available"]
+    )
+    return box_score
+
+
+def _court_theme(team_id: int | str) -> dict:
+    """Return a locally rendered NBA Cup-inspired court theme for the home team."""
+    team = nba_team(team_id)
+    tricode = team.get("tricode", "NBA")
+    themes = {
+        "ATL": ("#c1272d", "#fdb927", "#fff4d6", "ATL", "ATLANTA"),
+        "BOS": ("#007a33", "#ba9653", "#f4ead4", "BOSTON", "CELTICS"),
+        "BKN": ("#262626", "#bfc5cc", "#f5f5f5", "BROOKLYN", "BROOKLYN"),
+        "CHA": ("#1d1160", "#00788c", "#e7f7fa", "CLT", "HORNETS"),
+        "CHI": ("#ce1141", "#000000", "#fff1f3", "CHI", "BULLS"),
+        "CLE": ("#860038", "#fdbb30", "#fff0bd", "CLEVELAND", "CAVALIERS"),
+        "DAL": ("#00538c", "#b8c4ca", "#edf8ff", "DALLAS", "MAVS"),
+        "DEN": ("#0e2240", "#fec524", "#fff2bc", "MILE HIGH", "NUGGETS"),
+        "DET": ("#c8102e", "#006bb6", "#edf6ff", "DETROIT", "PISTONS"),
+        "GSW": ("#1d428a", "#ffc72c", "#fff4c4", "THE BAY", "WARRIORS"),
+        "HOU": ("#ce1141", "#000000", "#fff1f3", "H-TOWN", "ROCKETS"),
+        "IND": ("#002d62", "#fdbb30", "#fff2bd", "BOOM", "PACERS"),
+        "LAC": ("#c8102e", "#1d428a", "#eef5ff", "LOS ANGELES", "CLIPPERS"),
+        "LAL": ("#552583", "#fdb927", "#fff1b8", "LOS ANGELES", "LAKERS"),
+        "MEM": ("#5d76a9", "#12173f", "#eaf2ff", "MEMPHIS", "GRIZZLIES"),
+        "MIA": ("#98002e", "#f9a01b", "#fff0c8", "305", "HEAT"),
+        "MIL": ("#00471b", "#eee1c6", "#f2eadc", "FEAR THE DEER", "BUCKS"),
+        "MIN": ("#0c2340", "#236192", "#e7f7ff", "WOLVES", "MINNESOTA"),
+        "NOP": ("#0c2340", "#c8102e", "#fbe9ed", "NEW ORLEANS", "PELICANS"),
+        "NYK": ("#006bb6", "#f58426", "#fff0df", "NEW YORK", "KNICKS"),
+        "OKC": ("#007ac1", "#ef3b24", "#fff0eb", "OKLAHOMA CITY", "THUNDER"),
+        "ORL": ("#0077c0", "#c4ced4", "#eefaff", "ORLANDO", "MAGIC"),
+        "PHI": ("#006bb6", "#ed174c", "#fff0f4", "PHILLY", "76ERS"),
+        "PHX": ("#1d1160", "#e56020", "#fff0df", "VALLEY", "SUNS"),
+        "POR": ("#e03a3e", "#000000", "#fff0f0", "RIP CITY", "TRAIL BLAZERS"),
+        "SAC": ("#5a2d81", "#63727a", "#f5effa", "SACRAMENTO", "KINGS"),
+        "SAS": ("#c4ced4", "#000000", "#ffffff", "SAN ANTONIO", "SPURS"),
+        "TOR": ("#ce1141", "#000000", "#fff0f3", "TORONTO", "RAPTORS"),
+        "UTA": ("#002b5c", "#f9a01b", "#fff1db", "UTAH", "JAZZ"),
+        "WAS": ("#002b5c", "#e31837", "#fff0f3", "WASHINGTON", "WIZARDS"),
+    }
+    floor, accent, light, motif, label = themes.get(
+        tricode, (team.get("primary", "#17324d"), team.get("secondary", "#d9a441"), "#f7f1df", tricode, team.get("name", "NBA"))
+    )
+    return {
+        "floor": floor,
+        "accent": accent,
+        "light": light,
+        "motif": motif,
+        "label": label,
+        "tricode": tricode,
     }
 
 
@@ -662,6 +738,14 @@ async def nba_match(
     else:
         raw_box_score = await run_in_threadpool(get_box_score, str(game_id))
         box_score = _normalise_box_score(raw_box_score, game)
+        if not box_score["performers_available"]:
+            espn_fallback = await run_in_threadpool(
+                get_espn_lineup,
+                game.get("game_time_utc", ""),
+                game.get("home_tricode", ""),
+                game.get("away_tricode", ""),
+            )
+            box_score = _merge_espn_performers(box_score, espn_fallback)
         flow = _build_game_flow(
             await run_in_threadpool(get_live_pbp, str(game_id), game),
             int(ht_id or 0),
@@ -685,6 +769,7 @@ async def nba_match(
             "away_form":      away_form,
             "fixtures":       [_enrich_game(g) for g in all_games],
             "box_score":      box_score,
+            "court_theme":    _court_theme(ht_id),
             "game_flow":      flow,
             "model_info":     _model.info() if _model else {},
             "sport":          "nba",

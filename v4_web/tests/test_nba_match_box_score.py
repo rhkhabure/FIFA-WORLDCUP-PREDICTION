@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from routes.nba import _normalise_box_score
+from routes.nba import _court_theme, _merge_espn_performers, _normalise_box_score
 
 
 class NBAMatchBoxScoreTests(unittest.TestCase):
@@ -53,6 +53,42 @@ class NBAMatchBoxScoreTests(unittest.TestCase):
         self.assertFalse(result["detailed_available"])
         self.assertEqual(result["home"]["stats"]["points"], 104)
         self.assertEqual(result["away"]["stats"]["points"], 99)
+
+    def test_espn_performers_fill_primary_provider_gap(self):
+        result = _normalise_box_score({}, {
+            "home": {"home_score": 112},
+            "away": {"away_score": 109},
+        })
+        merged = _merge_espn_performers(result, {
+            "performers": {
+                "home": [{
+                    "name": "Zion Williamson",
+                    "points": 32,
+                    "rebounds": 7,
+                    "assists": 4,
+                    "minutes": "35:12",
+                }],
+                "away": [{
+                    "name": "Anfernee Simons",
+                    "points": 28,
+                    "rebounds": 3,
+                    "assists": 6,
+                    "minutes": "34:08",
+                }],
+            },
+        })
+
+        self.assertTrue(merged["performers_available"])
+        self.assertEqual(merged["home"]["players"][0]["points"], 32)
+        self.assertEqual(merged["away"]["players"][0]["name"], "Anfernee Simons")
+
+    def test_home_court_theme_is_team_specific(self):
+        pelicans = _court_theme(1610612740)
+        celtics = _court_theme(1610612738)
+
+        self.assertEqual(pelicans["tricode"], "NOP")
+        self.assertEqual(celtics["tricode"], "BOS")
+        self.assertNotEqual(pelicans["floor"], celtics["floor"])
 
 
 if __name__ == "__main__":

@@ -543,6 +543,12 @@ def get_espn_lineup(
     away_tricode: str,
 ) -> dict[str, Any]:
     """Fetch announced starters from ESPN when the NBA live box score is empty."""
+    def numeric_stat(value: object) -> float:
+        try:
+            return float(str(value).replace(",", "").split("-")[0])
+        except (TypeError, ValueError):
+            return 0.0
+
     try:
         tip = datetime.fromisoformat(game_time_utc.replace("Z", "+00:00"))
     except (AttributeError, ValueError):
@@ -611,6 +617,7 @@ def get_espn_lineup(
         summary = fetch_json(summary_url)
 
         lineups: dict[str, list[dict[str, str]]] = {"home": [], "away": []}
+        performers: dict[str, list[dict[str, str]]] = {"home": [], "away": []}
         for team_data in summary.get("boxscore", {}).get("players", []):
             code = espn_code(team_data.get("team", {}).get("abbreviation", ""))
             side = (
@@ -629,22 +636,43 @@ def get_espn_lineup(
                 ),
                 [],
             )
-            lineups[side] = [
-                {
-                    "name": athlete.get("athlete", {}).get("displayName", "Player"),
-                    "jersey": athlete.get("athlete", {}).get("jersey", ""),
-                    "position": athlete.get("athlete", {})
-                        .get("position", {}).get("abbreviation", ""),
-                    "headshot": athlete.get("athlete", {})
-                        .get("headshot", {}).get("href", ""),
+            def athlete_record(athlete: dict) -> dict:
+                person = athlete.get("athlete", {}) or {}
+                labels = []
+                values = athlete.get("stats") or []
+                for stat_group in statistics:
+                    if stat_group.get("athletes") is athletes:
+                        labels = stat_group.get("labels") or []
+                        break
+                stat_map = {
+                    str(label).upper(): value
+                    for label, value in zip(labels, values)
                 }
-                for athlete in athletes
-                if athlete.get("starter")
-            ][:5]
+                return {
+                    "name": person.get("displayName", "Player"),
+                    "jersey": person.get("jersey", ""),
+                    "position": (person.get("position") or {}).get("abbreviation", ""),
+                    "headshot": (person.get("headshot") or {}).get("href", ""),
+                    "points": stat_map.get("PTS", 0),
+                    "rebounds": stat_map.get("REB", 0),
+                    "assists": stat_map.get("AST", 0),
+                    "minutes": stat_map.get("MIN", ""),
+                }
+
+            records = [athlete_record(athlete) for athlete in athletes]
+            lineups[side] = [player for athlete, player in zip(athletes, records)
+                             if athlete.get("starter")][:5]
+            performers[side] = sorted(
+                records,
+                key=lambda player: numeric_stat(player.get("points")),
+                reverse=True,
+            )[:5]
 
         result = {
             **lineups,
+            "performers": performers,
             "available": bool(lineups["home"] or lineups["away"]),
+            "performers_available": bool(performers["home"] or performers["away"]),
             "used_starters": bool(lineups["home"] or lineups["away"]),
             "source": "ESPN",
         }

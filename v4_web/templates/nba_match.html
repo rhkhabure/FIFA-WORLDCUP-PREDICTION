@@ -322,7 +322,7 @@
     <section class="m-card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px">
             <div class="match-section-title" style="margin:0">On-court lineup</div>
-            <div class="m-muted" style="font:10px var(--font-mono)">Schematic positions · NBA live data</div>
+            <div class="m-muted" style="font:10px var(--font-mono)">{{ court_theme.label }} Cup floor · schematic positions</div>
         </div>
         <div class="court-legend">
             <span><i style="background:{{ away_line }}"></i>{{ game.away_tricode }} · away</span>
@@ -332,27 +332,31 @@
             <svg id="nba-court" viewBox="0 0 960 520" role="img"
                  aria-label="Basketball court showing the current on-court players for {{ game.away_tricode }} and {{ game.home_tricode }}">
                 <defs>
-                    <linearGradient id="courtWood" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0" stop-color="#d89a61"/>
-                        <stop offset=".48" stop-color="#b9713e"/>
-                        <stop offset="1" stop-color="#d18b52"/>
+                    <linearGradient id="courtFloor" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="{{ court_theme.floor }}"/>
+                        <stop offset=".5" stop-color="{{ court_theme.accent }}"/>
+                        <stop offset="1" stop-color="{{ court_theme.floor }}"/>
                     </linearGradient>
-                    <pattern id="courtPlanks" width="180" height="48" patternUnits="userSpaceOnUse">
-                        <rect width="180" height="48" fill="url(#courtWood)"/>
-                        <path d="M0 47H180" stroke="#6f3d28" stroke-width="2" opacity=".28"/>
-                        <path d="M0 4H180" stroke="#f7c994" stroke-width="1" opacity=".18"/>
-                        <path d="M32 0v48M146 0v48" stroke="#8f4e2f" stroke-width="1" opacity=".16"/>
-                        <path d="M8 17c24-7 42 8 68 0s43 7 96-2" fill="none" stroke="#7b432b" stroke-width="1" opacity=".16"/>
+                    <pattern id="courtTexture" width="96" height="96" patternUnits="userSpaceOnUse">
+                        <rect width="96" height="96" fill="url(#courtFloor)"/>
+                        <path d="M0 22L96 0M0 54L96 32M0 86L96 64" stroke="{{ court_theme.light }}" stroke-width="2" opacity=".12"/>
+                        <path d="M0 8L96 8M0 72L96 72" stroke="#111827" stroke-width="2" opacity=".12"/>
                     </pattern>
                     <filter id="playerShadow" x="-30%" y="-30%" width="160%" height="180%">
                         <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#172033" flood-opacity=".35"/>
                     </filter>
                 </defs>
-                <rect x="5" y="5" width="950" height="510" rx="8" fill="url(#courtPlanks)" stroke="#f8e6d0" stroke-width="4"/>
-                <rect x="8" y="8" width="944" height="504" rx="6" fill="none" stroke="#fff" stroke-width="2" opacity=".22"/>
-                <rect x="5" y="155" width="190" height="210" fill="{{ away_line }}" opacity=".12"/>
-                <rect x="765" y="155" width="190" height="210" fill="{{ home_line }}" opacity=".12"/>
-                <g fill="none" stroke="#f7e8d6" stroke-width="3" opacity=".9">
+                <rect x="5" y="5" width="950" height="510" rx="8" fill="url(#courtTexture)" stroke="{{ court_theme.light }}" stroke-width="4"/>
+                <path d="M5 5H955V110L5 500Z" fill="{{ court_theme.accent }}" opacity=".16"/>
+                <path d="M5 410L955 20V515H5Z" fill="{{ court_theme.floor }}" opacity=".25"/>
+                <path d="M5 5H955M5 515H955" stroke="{{ court_theme.accent }}" stroke-width="18" opacity=".9"/>
+                <text x="480" y="106" text-anchor="middle" fill="{{ court_theme.light }}" opacity=".13"
+                      font-family="var(--font-mono)" font-size="54" font-weight="950" letter-spacing="8">{{ court_theme.motif }}</text>
+                <text x="480" y="468" text-anchor="middle" fill="{{ court_theme.light }}" opacity=".13"
+                      font-family="var(--font-mono)" font-size="28" font-weight="950" letter-spacing="5">{{ court_theme.label }}</text>
+                <rect x="5" y="155" width="190" height="210" fill="{{ away_line }}" opacity=".2"/>
+                <rect x="765" y="155" width="190" height="210" fill="{{ court_theme.accent }}" opacity=".32"/>
+                <g fill="none" stroke="{{ court_theme.light }}" stroke-width="3" opacity=".92">
                     <line x1="480" y1="7" x2="480" y2="513"/>
                     <circle cx="480" cy="260" r="72"/>
                     <rect x="5" y="155" width="190" height="210"/>
@@ -370,11 +374,12 @@
                     <line x1="38" y1="225" x2="38" y2="295"/>
                     <line x1="922" y1="225" x2="922" y2="295"/>
                 </g>
-                <g font-family="var(--font-mono)" font-size="12" font-weight="900" letter-spacing="2" fill="#fff" opacity=".82">
+                <g font-family="var(--font-mono)" font-size="12" font-weight="900" letter-spacing="2" fill="{{ court_theme.light }}" opacity=".9">
                     <text x="30" y="48">{{ game.away_tricode }} · AWAY</text>
                     <text x="930" y="48" text-anchor="end">{{ game.home_tricode }} · HOME</text>
                 </g>
-                <circle cx="480" cy="260" r="43" fill="#fff" opacity=".84"/>
+                <circle cx="480" cy="260" r="64" fill="{{ court_theme.light }}" opacity=".92"/>
+                <circle cx="480" cy="260" r="58" fill="none" stroke="{{ court_theme.accent }}" stroke-width="7"/>
                 <image x="447" y="227" width="66" height="66"
                        href="{{ url_for('static', path='logos/nba/' ~ game.home_team_id ~ '.svg') }}"
                        preserveAspectRatio="xMidYMid meet" aria-label="{{ game.home_tricode }} crest"/>
@@ -422,9 +427,9 @@
 
     <section class="m-card">
         <div class="match-section-title">Top performers</div>
-        {% if not box_score.detailed_available %}
+        {% if not box_score.performers_available %}
         <div class="m-muted" style="font-size:12px">
-            Player box-score statistics will appear here when the detailed game feed becomes available.
+            Player statistics are temporarily unavailable from the live data providers.
         </div>
         {% else %}
         <div class="performer-grid">
