@@ -210,9 +210,10 @@ The NBA match page is presented as a Game Centre with separate live and
 post-game value. Its scoreboard includes local team crests, game state, lead
 and margin context, while the live view combines a locally rendered,
 home-team-specific NBA Cup-inspired court theme with the on-court lineup and
-win-probability curve. The court uses team colors, motifs, and local crest
-artwork rather than hotlinked editorial photography. When the primary
-box-score feed is unavailable, the page parses ESPN summary player rows as a
+win-probability curve. The court uses the matching home-team image from
+`v4_web/static/Court images/`, with local crest artwork and no hotlinked
+editorial photography. When the primary box-score feed is unavailable, the
+page parses ESPN summary player rows as a
 fallback for Top Performers; if neither provider supplies player statistics,
 the section states that limitation instead of fabricating values. Its
 game-flow summary derives quarter scores, lead changes, biggest leads, and

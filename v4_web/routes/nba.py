@@ -468,9 +468,41 @@ def _merge_espn_performers(box_score: dict, fallback: dict) -> dict:
 
 
 def _court_theme(team_id: int | str) -> dict:
-    """Return a locally rendered NBA Cup-inspired court theme for the home team."""
+    """Return the local NBA Cup court asset and fallback theme for the home team."""
     team = nba_team(team_id)
     tricode = team.get("tricode", "NBA")
+    court_assets = {
+        "ATL": "atlanta.avif",
+        "BOS": "celtics.avif",
+        "BKN": "nets.avif",
+        "CHA": "hornetts.avif",
+        "CHI": "bulls.jpg",
+        "CLE": "cleveland.avif",
+        "DAL": "dallas.jpg",
+        "DEN": "nuggets.avif",
+        "DET": "detriot.avif",
+        "GSW": "GSW.avif",
+        "HOU": "rocekts.avif",
+        "IND": "pacers.avif",
+        "LAC": "clippers.avif",
+        "LAL": "lakers.avif",
+        "MEM": "grizzlies.avif",
+        "MIA": "heat.avif",
+        "MIL": "bucks.avif",
+        "MIN": "timerwolves.avif",
+        "NOP": "new orleans.avif",
+        "NYK": "knicks.avif",
+        "OKC": "okc.avif",
+        "ORL": "orlando magi.avif",
+        "PHI": "76sers.avif",
+        "PHX": "pheonix.avif",
+        "POR": "trailbblazers.avif",
+        "SAC": "sacramento.avif",
+        "SAS": "spurs.avif",
+        "TOR": "toronto.avif",
+        "UTA": "utah jazz.avif",
+        "WAS": "wizards.avif",
+    }
     themes = {
         "ATL": ("#c1272d", "#fdb927", "#fff4d6", "ATL", "ATLANTA"),
         "BOS": ("#007a33", "#ba9653", "#f4ead4", "BOSTON", "CELTICS"),
@@ -513,6 +545,7 @@ def _court_theme(team_id: int | str) -> dict:
         "motif": motif,
         "label": label,
         "tricode": tricode,
+        "asset": court_assets.get(tricode, ""),
     }
 
 

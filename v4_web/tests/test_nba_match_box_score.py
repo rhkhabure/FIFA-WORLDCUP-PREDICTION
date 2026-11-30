@@ -5,6 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from routes.nba import _court_theme, _merge_espn_performers, _normalise_box_score
+from constants import NBA_TEAM_IDS
 
 
 class NBAMatchBoxScoreTests(unittest.TestCase):
@@ -89,6 +90,16 @@ class NBAMatchBoxScoreTests(unittest.TestCase):
         self.assertEqual(pelicans["tricode"], "NOP")
         self.assertEqual(celtics["tricode"], "BOS")
         self.assertNotEqual(pelicans["floor"], celtics["floor"])
+
+    def test_every_nba_team_has_a_local_court_asset(self):
+        court_dir = Path(__file__).resolve().parents[1] / "static" / "Court images"
+        assets = []
+        for team_id in NBA_TEAM_IDS:
+            asset = _court_theme(team_id)["asset"]
+            assets.append(asset)
+            self.assertTrue(asset)
+            self.assertTrue((court_dir / asset).is_file(), asset)
+        self.assertEqual(len(set(assets)), 30)
 
 
 if __name__ == "__main__":
