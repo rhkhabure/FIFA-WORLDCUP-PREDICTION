@@ -348,11 +348,6 @@
                     <text x="30" y="48">{{ game.away_tricode }} · AWAY</text>
                     <text x="930" y="48" text-anchor="end">{{ game.home_tricode }} · HOME</text>
                 </g>
-                <circle cx="480" cy="260" r="64" fill="#fff" opacity=".9"/>
-                <circle cx="480" cy="260" r="58" fill="none" stroke="{{ court_theme.accent }}" stroke-width="7"/>
-                <image x="447" y="227" width="66" height="66"
-                       href="{{ url_for('static', path='logos/nba/' ~ game.home_team_id ~ '.svg') }}"
-                       preserveAspectRatio="xMidYMid meet" aria-label="{{ game.home_tricode }} crest"/>
                 <defs id="court-player-clips"></defs>
                 <g id="away-court-players" fill="{{ away_line }}" data-side="away"></g>
                 <g id="home-court-players" fill="{{ home_line }}" data-side="home"></g>
