@@ -64,10 +64,16 @@
                      border-radius: 8px; }
     #wp-chart-fallback { width: 100%; height: 100%; }
     #wp-chart-fallback[hidden] { display: none; }
-    .court-shell { overflow-x: auto; border-radius: 9px; background: #b87943; }
+    .court-shell { overflow-x: auto; border-radius: 12px; padding: 8px;
+                   background:linear-gradient(135deg,#182b45,#0b172a); box-shadow:inset 0 0 0 1px rgba(255,255,255,.15),0 12px 30px rgba(15,23,42,.18); }
     .court-shell svg { display: block; width: 100%; min-width: 560px; height: auto; }
     .court-status { min-height: 16px; font-family: var(--font-mono); font-size: 10px;
                     color: var(--text-muted, #64748b); text-align: center; margin-top: 7px; }
+    .court-legend { display:flex; justify-content:space-between; align-items:center; gap:10px;
+                    margin:0 2px 8px; font:800 10px var(--font-mono); letter-spacing:.06em;
+                    text-transform:uppercase; color:var(--text-muted,#64748b); }
+    .court-legend span { display:inline-flex; align-items:center; gap:6px; }
+    .court-legend i { width:9px; height:9px; border-radius:50%; display:inline-block; }
     .match-page { position: relative; }
     .match-hero { position: relative; overflow: hidden; padding: 22px 26px;
                   background:
@@ -101,27 +107,27 @@
                      background:linear-gradient(145deg,var(--surface,#fff),var(--surface-2,#f8f8f4)); }
     .box-team-head { display:flex; align-items:center; gap:9px; font-size:15px; font-weight:950; }
     .box-stat-row { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px;
-                    padding:8px 0; border-top:1px solid var(--border,#e2e8f0); font-size:12px; }
+                    padding:10px 0; border-top:1px solid var(--border,#e2e8f0); font-size:15px; }
     .box-stat-row:first-child { border-top:0; }
-    .box-stat-row span:first-child { color:var(--text-muted,#64748b); font:800 9px var(--font-mono); text-transform:uppercase; }
-    .box-stat-row span:last-child { text-align:right; font-weight:900; }
+    .box-stat-row span:first-child { color:var(--text-muted,#64748b); font:850 12px var(--font-mono); text-transform:uppercase; }
+    .box-stat-row span:last-child { text-align:right; font:950 21px var(--font-mono); }
     .performer-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
     .performer-list { display:grid; gap:8px; }
     .performer { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 11px;
                  border-radius:9px; background:var(--surface-2,#f8f8f4); border-left:4px solid var(--team-colour); }
-    .performer-name { font-size:12px; font-weight:850; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .performer-line { margin-top:3px; color:var(--text-muted,#64748b); font:10px var(--font-mono); }
-    .performer-points { font:900 20px var(--font-mono); color:var(--team-colour); }
+    .performer-name { font-size:15px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .performer-line { margin-top:4px; color:var(--text-muted,#64748b); font:12px var(--font-mono); }
+    .performer-points { font:950 28px var(--font-mono); color:var(--team-colour); }
     .quarter-track { display:grid; grid-template-columns:repeat(auto-fit,minmax(78px,1fr)); gap:7px; }
     .quarter-cell { padding:9px 8px; border-radius:8px; text-align:center; background:var(--surface-2,#f8f8f4);
                     border:1px solid var(--border,#e2e8f0); }
-    .quarter-cell .q { font:800 9px var(--font-mono); color:var(--text-muted,#64748b); text-transform:uppercase; }
-    .quarter-cell .score { margin-top:5px; font:900 16px var(--font-mono); }
+    .quarter-cell .q { font:850 11px var(--font-mono); color:var(--text-muted,#64748b); text-transform:uppercase; }
+    .quarter-cell .score { margin-top:5px; font:950 24px var(--font-mono); }
     .flow-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
     .flow-stat { padding:12px; border-radius:10px; background:var(--surface-2,#f8f8f4); border:1px solid var(--border,#e2e8f0); }
-    .flow-stat .big { margin-top:4px; font:950 21px var(--font-mono); color:var(--league-primary); }
-    .flow-stat .small { margin-top:3px; font-size:10px; color:var(--text-muted,#64748b); }
-    .flow-highlight { margin-top:11px; padding:11px 13px; border-radius:9px; background:linear-gradient(100deg,color-mix(in srgb,var(--league-primary) 12%,var(--surface)),var(--surface)); border-left:4px solid var(--league-primary); font-size:12px; }
+    .flow-stat .big { margin-top:5px; font:950 30px var(--font-mono); color:var(--league-primary); }
+    .flow-stat .small { margin-top:4px; font-size:12px; color:var(--text-muted,#64748b); }
+    .flow-highlight { margin-top:11px; padding:13px 15px; border-radius:9px; background:linear-gradient(100deg,color-mix(in srgb,var(--league-primary) 12%,var(--surface)),var(--surface)); border-left:4px solid var(--league-primary); font-size:14px; }
     @media (max-width: 700px) { .flow-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @media (max-width: 700px) {
         .match-hero { padding:18px 14px; }
@@ -224,29 +230,6 @@
                             <span class="m-muted">No verified pregame pick recorded</span>
                         {% endif %}
 
-                        {% if game_flow.available %}
-                        <section class="m-card">
-                            <div class="match-section-title">Game flow</div>
-                            <div class="quarter-track" id="js-quarter-track">
-                                {% for q in game_flow.quarter_scores %}
-                                <div class="quarter-cell">
-                                    <div class="q">{{ 'OT' if q.period > 4 else 'Q' ~ q.period }}</div>
-                                    <div class="score">{{ q.away }}–{{ q.home }}</div>
-                                    <div class="m-muted" style="font-size:9px">{{ game.away_tricode }} · {{ game.home_tricode }}</div>
-                                </div>
-                                {% endfor %}
-                            </div>
-                            <div class="flow-grid" style="margin-top:11px">
-                                <div class="flow-stat"><div class="m-label" style="margin:0">Lead changes</div><div class="big" id="js-flow-leads">{{ game_flow.lead_changes }}</div><div class="small">times the lead switched</div></div>
-                                <div class="flow-stat"><div class="m-label" style="margin:0">{{ game.home_tricode }} lead</div><div class="big" id="js-flow-home-lead">{{ game_flow.biggest_home_lead }}</div><div class="small">biggest advantage</div></div>
-                                <div class="flow-stat"><div class="m-label" style="margin:0">{{ game.away_tricode }} lead</div><div class="big" id="js-flow-away-lead">{{ game_flow.biggest_away_lead }}</div><div class="small">biggest advantage</div></div>
-                                <div class="flow-stat"><div class="m-label" style="margin:0">Biggest run</div><div class="big" id="js-flow-run">{{ game_flow.biggest_run.points }}–0</div><div class="small" id="js-flow-run-team">{{ game.home_tricode if game_flow.biggest_run.team == 'home' else game.away_tricode if game_flow.biggest_run.team == 'away' else '—' }}</div></div>
-                            </div>
-                            {% if game_flow.biggest_run.description %}
-                            <div class="flow-highlight" id="js-flow-highlight"><strong>Turning point:</strong> {{ game_flow.biggest_run.description }}</div>
-                            {% endif %}
-                        </section>
-                        {% endif %}
                     {% endif %}
                 </div>
             </div>
@@ -273,6 +256,30 @@
         </div>
         {% endif %}
     </div>
+
+    {% if game_flow.available %}
+    <section class="m-card">
+        <div class="match-section-title">Game flow</div>
+        <div class="quarter-track" id="js-quarter-track">
+            {% for q in game_flow.quarter_scores %}
+            <div class="quarter-cell">
+                <div class="q">{{ 'OT' if q.period > 4 else 'Q' ~ q.period }}</div>
+                <div class="score">{{ q.away }}–{{ q.home }}</div>
+                <div class="m-muted" style="font-size:9px">{{ game.away_tricode }} · {{ game.home_tricode }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="flow-grid" style="margin-top:11px">
+            <div class="flow-stat"><div class="m-label" style="margin:0">Lead changes</div><div class="big" id="js-flow-leads">{{ game_flow.lead_changes }}</div><div class="small">times the lead switched</div></div>
+            <div class="flow-stat"><div class="m-label" style="margin:0">{{ game.home_tricode }} lead</div><div class="big" id="js-flow-home-lead">{{ game_flow.biggest_home_lead }}</div><div class="small">biggest advantage</div></div>
+            <div class="flow-stat"><div class="m-label" style="margin:0">{{ game.away_tricode }} lead</div><div class="big" id="js-flow-away-lead">{{ game_flow.biggest_away_lead }}</div><div class="small">biggest advantage</div></div>
+            <div class="flow-stat"><div class="m-label" style="margin:0">Biggest run</div><div class="big" id="js-flow-run">{{ game_flow.biggest_run.points }}–0</div><div class="small" id="js-flow-run-team">{{ game.home_tricode if game_flow.biggest_run.team == 'home' else game.away_tricode if game_flow.biggest_run.team == 'away' else '—' }}</div></div>
+        </div>
+        {% if game_flow.biggest_run.description %}
+        <div class="flow-highlight" id="js-flow-highlight"><strong>Turning point:</strong> {{ game_flow.biggest_run.description }}</div>
+        {% endif %}
+    </section>
+    {% endif %}
 
     {% if game.status == 'final' %}
     <div class="postgame-ribbon">
@@ -317,27 +324,55 @@
             <div class="match-section-title" style="margin:0">On-court lineup</div>
             <div class="m-muted" style="font:10px var(--font-mono)">Schematic positions · NBA live data</div>
         </div>
+        <div class="court-legend">
+            <span><i style="background:{{ away_line }}"></i>{{ game.away_tricode }} · away</span>
+            <span><i style="background:{{ home_line }}"></i>{{ game.home_tricode }} · home</span>
+        </div>
         <div class="court-shell">
             <svg id="nba-court" viewBox="0 0 960 520" role="img"
                  aria-label="Basketball court showing the current on-court players for {{ game.away_tricode }} and {{ game.home_tricode }}">
-                <rect x="5" y="5" width="950" height="510" rx="8" fill="#bd8050" stroke="#f3dfc7" stroke-width="3"/>
+                <defs>
+                    <linearGradient id="courtWood" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="#d89a61"/>
+                        <stop offset=".48" stop-color="#b9713e"/>
+                        <stop offset="1" stop-color="#d18b52"/>
+                    </linearGradient>
+                    <pattern id="courtPlanks" width="180" height="48" patternUnits="userSpaceOnUse">
+                        <rect width="180" height="48" fill="url(#courtWood)"/>
+                        <path d="M0 47H180" stroke="#6f3d28" stroke-width="2" opacity=".28"/>
+                        <path d="M0 4H180" stroke="#f7c994" stroke-width="1" opacity=".18"/>
+                        <path d="M32 0v48M146 0v48" stroke="#8f4e2f" stroke-width="1" opacity=".16"/>
+                        <path d="M8 17c24-7 42 8 68 0s43 7 96-2" fill="none" stroke="#7b432b" stroke-width="1" opacity=".16"/>
+                    </pattern>
+                    <filter id="playerShadow" x="-30%" y="-30%" width="160%" height="180%">
+                        <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#172033" flood-opacity=".35"/>
+                    </filter>
+                </defs>
+                <rect x="5" y="5" width="950" height="510" rx="8" fill="url(#courtPlanks)" stroke="#f8e6d0" stroke-width="4"/>
+                <rect x="8" y="8" width="944" height="504" rx="6" fill="none" stroke="#fff" stroke-width="2" opacity=".22"/>
+                <rect x="5" y="155" width="190" height="210" fill="{{ away_line }}" opacity=".12"/>
+                <rect x="765" y="155" width="190" height="210" fill="{{ home_line }}" opacity=".12"/>
                 <g fill="none" stroke="#f7e8d6" stroke-width="3" opacity=".9">
                     <line x1="480" y1="7" x2="480" y2="513"/>
                     <circle cx="480" cy="260" r="72"/>
                     <rect x="5" y="155" width="190" height="210"/>
                     <rect x="765" y="155" width="190" height="210"/>
-                    <path d="M195 175 A170 170 0 0 1 195 345"/>
-                    <path d="M765 175 A170 170 0 0 0 765 345"/>
-                    <path d="M160 25 A256 256 0 0 1 160 495"/>
-                    <path d="M800 25 A256 256 0 0 0 800 495"/>
-                    <line x1="160" y1="25" x2="5" y2="25"/>
-                    <line x1="160" y1="495" x2="5" y2="495"/>
-                    <line x1="800" y1="25" x2="955" y2="25"/>
-                    <line x1="800" y1="495" x2="955" y2="495"/>
+                    <path d="M195 175 A85 85 0 0 1 195 345"/>
+                    <path d="M765 175 A85 85 0 0 0 765 345"/>
+                    <path d="M160 100 A238 238 0 0 1 160 420"/>
+                    <path d="M800 100 A238 238 0 0 0 800 420"/>
+                    <line x1="160" y1="100" x2="5" y2="100"/>
+                    <line x1="160" y1="420" x2="5" y2="420"/>
+                    <line x1="800" y1="100" x2="955" y2="100"/>
+                    <line x1="800" y1="420" x2="955" y2="420"/>
                     <circle cx="72" cy="260" r="30"/>
                     <circle cx="888" cy="260" r="30"/>
                     <line x1="38" y1="225" x2="38" y2="295"/>
                     <line x1="922" y1="225" x2="922" y2="295"/>
+                </g>
+                <g font-family="var(--font-mono)" font-size="12" font-weight="900" letter-spacing="2" fill="#fff" opacity=".82">
+                    <text x="30" y="48">{{ game.away_tricode }} · AWAY</text>
+                    <text x="930" y="48" text-anchor="end">{{ game.home_tricode }} · HOME</text>
                 </g>
                 <circle cx="480" cy="260" r="43" fill="#fff" opacity=".84"/>
                 <image x="447" y="227" width="66" height="66"
@@ -375,14 +410,23 @@
             </div>
             {% endfor %}
         </div>
+        {% if not box_score.detailed_available %}
+        <div class="m-muted" style="font-size:11px;margin-top:11px">
+            Detailed team statistics are temporarily delayed by the live data provider; the score comparison remains current.
+        </div>
+        {% endif %}
         {% else %}
         <div class="m-muted" style="font-size:12px">Team box-score statistics are not available yet. The page will continue showing the live score and probability history.</div>
         {% endif %}
     </section>
 
-    {% if box_score.available %}
     <section class="m-card">
         <div class="match-section-title">Top performers</div>
+        {% if not box_score.detailed_available %}
+        <div class="m-muted" style="font-size:12px">
+            Player box-score statistics will appear here when the detailed game feed becomes available.
+        </div>
+        {% else %}
         <div class="performer-grid">
             {% for side, tri, team, col in [('away', game.away_tricode, box_score.away, away_line), ('home', game.home_tricode, box_score.home, home_line)] %}
             <div>
@@ -403,8 +447,8 @@
             </div>
             {% endfor %}
         </div>
+        {% endif %}
     </section>
-    {% endif %}
     {% endif %}
 
     <div class="m-grid">
@@ -620,24 +664,41 @@
                 (data[side] || []).slice(0, 5).forEach((player, index) => {
                     const [x, y] = spots[side][index];
                     const marker = document.createElementNS(svgNS, 'g');
+                    marker.setAttribute('filter', 'url(#playerShadow)');
                     const title = document.createElementNS(svgNS, 'title');
                     title.textContent = `${player.name}${player.position ? ' · ' + player.position : ''}`;
                     marker.append(title);
 
+                    const halo = document.createElementNS(svgNS, 'circle');
+                    halo.setAttribute('cx', x);
+                    halo.setAttribute('cy', y);
+                    halo.setAttribute('r', '27');
+                    halo.setAttribute('fill', side === 'home' ? CFG.homeCol : CFG.awayCol);
+                    halo.setAttribute('opacity', '.3');
+                    marker.append(halo);
+
                     const circle = document.createElementNS(svgNS, 'circle');
                     circle.setAttribute('cx', x);
                     circle.setAttribute('cy', y);
-                    circle.setAttribute('r', '18');
+                    circle.setAttribute('r', '23');
+                    circle.setAttribute('fill', side === 'home' ? CFG.homeCol : CFG.awayCol);
                     circle.setAttribute('stroke', '#fff');
-                    circle.setAttribute('stroke-width', '2');
+                    circle.setAttribute('stroke-width', '3');
                     marker.append(circle);
 
+                    const jerseyBadge = document.createElementNS(svgNS, 'circle');
+                    jerseyBadge.setAttribute('cx', x + 17);
+                    jerseyBadge.setAttribute('cy', y - 17);
+                    jerseyBadge.setAttribute('r', '9');
+                    jerseyBadge.setAttribute('fill', '#fff');
+                    marker.append(jerseyBadge);
+
                     const jersey = document.createElementNS(svgNS, 'text');
-                    jersey.setAttribute('x', x);
-                    jersey.setAttribute('y', y + 4);
+                    jersey.setAttribute('x', x + 17);
+                    jersey.setAttribute('y', y - 14);
                     jersey.setAttribute('text-anchor', 'middle');
-                    jersey.setAttribute('fill', '#fff');
-                    jersey.setAttribute('font-size', '11');
+                    jersey.setAttribute('fill', side === 'home' ? CFG.homeCol : CFG.awayCol);
+                    jersey.setAttribute('font-size', '8');
                     jersey.setAttribute('font-weight', '800');
                     jersey.textContent = player.jersey || '•';
                     marker.append(jersey);
@@ -649,15 +710,15 @@
                         const clipCircle = document.createElementNS(svgNS, 'circle');
                         clipCircle.setAttribute('cx', x);
                         clipCircle.setAttribute('cy', y);
-                        clipCircle.setAttribute('r', '18');
+                        clipCircle.setAttribute('r', '21');
                         clip.append(clipCircle);
                         clips.append(clip);
 
                         const headshot = document.createElementNS(svgNS, 'image');
-                        headshot.setAttribute('x', x - 18);
-                        headshot.setAttribute('y', y - 18);
-                        headshot.setAttribute('width', '36');
-                        headshot.setAttribute('height', '36');
+                        headshot.setAttribute('x', x - 21);
+                        headshot.setAttribute('y', y - 21);
+                        headshot.setAttribute('width', '42');
+                        headshot.setAttribute('height', '42');
                         headshot.setAttribute('preserveAspectRatio', 'xMidYMin slice');
                         headshot.setAttribute('clip-path', `url(#${clipId})`);
                         headshot.setAttribute('href', player.headshot);
@@ -666,7 +727,7 @@
                         const outline = document.createElementNS(svgNS, 'circle');
                         outline.setAttribute('cx', x);
                         outline.setAttribute('cy', y);
-                        outline.setAttribute('r', '18');
+                        outline.setAttribute('r', '21');
                         outline.setAttribute('fill', 'none');
                         outline.setAttribute('stroke', '#fff');
                         outline.setAttribute('stroke-width', '2');
@@ -677,17 +738,18 @@
                     labelBg.setAttribute('x', x - 57);
                     labelBg.setAttribute('y', y + 22);
                     labelBg.setAttribute('width', '114');
-                    labelBg.setAttribute('height', '21');
-                    labelBg.setAttribute('rx', '5');
-                    labelBg.setAttribute('fill', 'rgba(255,255,255,.92)');
+                    labelBg.setAttribute('height', '27');
+                    labelBg.setAttribute('rx', '8');
+                    labelBg.setAttribute('fill', side === 'home' ? CFG.homeCol : CFG.awayCol);
+                    labelBg.setAttribute('opacity', '.96');
                     marker.append(labelBg);
 
                     const label = document.createElementNS(svgNS, 'text');
                     label.setAttribute('x', x);
-                    label.setAttribute('y', y + 36);
+                    label.setAttribute('y', y + 34);
                     label.setAttribute('text-anchor', 'middle');
-                    label.setAttribute('fill', '#172033');
-                    label.setAttribute('font-size', '10');
+                    label.setAttribute('fill', '#fff');
+                    label.setAttribute('font-size', '9');
                     label.setAttribute('font-weight', '700');
                     const playerName = player.name || 'Player';
                     label.textContent = playerName.length > 16

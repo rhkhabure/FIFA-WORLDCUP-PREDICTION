@@ -418,14 +418,23 @@ def _normalise_box_team(team: dict) -> dict:
     }
 
 
-def _normalise_box_score(raw: dict) -> dict:
+def _normalise_box_score(raw: dict, game: dict | None = None) -> dict:
     """Return a stable home/away box-score structure for the match page."""
     if not isinstance(raw, dict):
-        return {"available": False, "home": {}, "away": {}}
+        raw = {}
     home = _normalise_box_team(raw.get("home", {}))
     away = _normalise_box_team(raw.get("away", {}))
+    if isinstance(game, dict):
+        if "points" not in home["stats"] and game.get("home_score") is not None:
+            home["stats"]["points"] = float(game["home_score"])
+        if "points" not in away["stats"] and game.get("away_score") is not None:
+            away["stats"]["points"] = float(game["away_score"])
     return {
         "available": bool(home["stats"] or away["stats"] or home["players"] or away["players"]),
+        "detailed_available": bool(
+            len(home["stats"]) > 1 or len(away["stats"]) > 1
+            or home["players"] or away["players"]
+        ),
         "home": home,
         "away": away,
     }
@@ -648,11 +657,11 @@ async def nba_match(
     ht       = nba_team(ht_id)
     at       = nba_team(at_id)
     if game.get("status") == "pre":
-        box_score = _normalise_box_score({})
+        box_score = _normalise_box_score({}, game)
         flow = _build_game_flow([], int(ht_id or 0))
     else:
         raw_box_score = await run_in_threadpool(get_box_score, str(game_id))
-        box_score = _normalise_box_score(raw_box_score)
+        box_score = _normalise_box_score(raw_box_score, game)
         flow = _build_game_flow(
             await run_in_threadpool(get_live_pbp, str(game_id), game),
             int(ht_id or 0),

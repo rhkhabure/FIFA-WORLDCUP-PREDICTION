@@ -43,6 +43,17 @@ class NBAMatchBoxScoreTests(unittest.TestCase):
         self.assertEqual(result["home"]["players"], [])
         self.assertEqual(result["away"]["stats"], {})
 
+    def test_score_fallback_keeps_phase_two_visible_when_detail_feed_is_empty(self):
+        result = _normalise_box_score({}, {
+            "home_score": 104,
+            "away_score": 99,
+        })
+
+        self.assertTrue(result["available"])
+        self.assertFalse(result["detailed_available"])
+        self.assertEqual(result["home"]["stats"]["points"], 104)
+        self.assertEqual(result["away"]["stats"]["points"], 99)
+
 
 if __name__ == "__main__":
     unittest.main()
