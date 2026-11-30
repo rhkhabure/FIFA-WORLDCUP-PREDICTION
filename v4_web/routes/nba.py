@@ -276,6 +276,67 @@ def _get_team_standing(
     )
 
 
+def _build_hub_insights(
+    games: list[dict], standings: dict[str, list[dict]]
+) -> dict:
+    """Build user-facing NBA hub highlights from already-loaded data."""
+    candidates = [g for g in games if g.get("status") in ("pre", "live")]
+    if not candidates:
+        candidates = [g for g in games if g.get("status") == "final"]
+
+    featured_game = min(
+        candidates,
+        key=lambda g: abs(float(g.get("home_win_prob", 0.5)) - 0.5),
+        default=None,
+    )
+    upset_watch = max(
+        candidates,
+        key=lambda g: abs(float(g.get("home_win_prob", 0.5)) - 0.5),
+        default=None,
+    )
+
+    all_standings = [
+        {**row, "conference": conference}
+        for conference in ("East", "West")
+        for row in standings.get(conference, [])
+    ]
+
+    def streak_length(row: dict) -> int:
+        match = re.search(r"(\d+)$", str(row.get("streak", "")))
+        return int(match.group(1)) if match else 0
+
+    hottest = max(
+        (row for row in all_standings if str(row.get("streak", "")).startswith("W")),
+        key=streak_length,
+        default=None,
+    )
+    coldest = max(
+        (row for row in all_standings if str(row.get("streak", "")).startswith("L")),
+        key=streak_length,
+        default=None,
+    )
+
+    playoff_picture = {
+        conference: {
+            "playoff": standings.get(conference, [])[:6],
+            "play_in": standings.get(conference, [])[6:10],
+            "outside": standings.get(conference, [])[10:],
+        }
+        for conference in ("East", "West")
+    }
+
+    tip_times = [g.get("tip_off_eat") for g in games if g.get("tip_off_eat")]
+    return {
+        "featured_game": featured_game,
+        "upset_watch": upset_watch,
+        "hottest_team": hottest,
+        "coldest_team": coldest,
+        "playoff_picture": playoff_picture,
+        "first_tip": min(tip_times) if tip_times else None,
+        "last_tip": max(tip_times) if tip_times else None,
+    }
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE ROUTES
 # ─────────────────────────────────────────────────────────────────────────────
@@ -335,6 +396,7 @@ async def nba_hub(request: Request):
         season_status = "Off-season"
 
     standings = await run_in_threadpool(get_conference_standings)
+    hub_insights = _build_hub_insights(games, standings)
 
     return templates.TemplateResponse(
         request=request,
@@ -357,6 +419,7 @@ async def nba_hub(request: Request):
             ),
             "playoff_target": playoff_start.isoformat(),
             "season_status": season_status,
+            "hub_insights": hub_insights,
         },
     )
 

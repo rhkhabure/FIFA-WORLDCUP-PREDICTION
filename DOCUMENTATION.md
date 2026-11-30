@@ -201,7 +201,10 @@ adults 18+, and points users to support resources. The supplied contact
 details should be reviewed before deployment.
 
 The NBA hub replaces technical ROC-AUC and Brier-score tiles with a projected
-first-round playoff countdown and a plain-language season-status tile.
+first-round playoff countdown, a plain-language season-status tile, a nightly
+slate summary, a featured closest matchup, a playoff/play-in picture, streak
+highlights, and recent results. These sections are derived from the schedule
+and standings already loaded for the page and do not add provider calls.
 Football league cards use separate final-matchday targets for the supported
 2026/27 calendars and display the countdown in high-contrast white text.
 Update those dates when official future-season calendars are published.

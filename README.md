@@ -189,8 +189,10 @@ cd v4_web
 
 The site includes `/about`, `/contact`, and `/disclaimer` pages. It provides
 information only, takes no bets, is intended for adults 18+, and links users
-to help resources. The NBA hub shows a projected playoff countdown and season
-status; football league cards show countdowns to each league's final matchday.
+to help resources. The NBA hub shows a projected playoff countdown and season status, a nightly
+slate summary, featured closest matchup, playoff/play-in picture, team streaks,
+and recent results; football league cards show countdowns to each league's
+final matchday.
 
 ## Deployment and rollback
 
