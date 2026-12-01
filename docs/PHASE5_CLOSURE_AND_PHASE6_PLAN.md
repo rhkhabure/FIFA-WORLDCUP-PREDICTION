@@ -297,6 +297,24 @@ Order of priority:
 - Data: 2024-25, 2025-26 and current-season results, walk-forward in date order.
 - Report Brier, log loss, ECE, reliability table; compare against the incumbent,
   50/50 and the home-rate baseline.
+- **First run 2026-12-02** (`v4_web/scripts/evaluate_nba_elo_candidates.py`;
+  report in `MeliosDira-backups/phase6/p6_1_nba_elo/`). Selected on 2021-22 to
+  2023-24: K 15, home advantage 50, carry 0.67, margin-of-victory on (an
+  adaptive home advantage tied and was not selected).
+  - Root cause of the incumbent's failure: the app never applied 2025-26
+    results, so 2026-27 started from end-of-2024-25 ratings with no season
+    regression and +100 home advantage.
+  - 2024-25 and 2025-26: selected passes every offline gate (ECE 0.009 /
+    0.027); 2025-26 Brier 0.208 vs incumbent 0.255.
+  - 2026-27 (192 games): selected Brier 0.227 vs incumbent 0.275 (difference
+    CI excludes 0) and beats coin and home-rate, **but fails calibration**
+    (ECE 0.118, worst band +13 pts): home teams have won only 46 % this
+    season (checked against the NBA scoreboard: 66/66 results match).
+  - On the 108 verified logged rows: selected 0.252, coin 0.250, logged 0.315.
+  - Verdict: not promotable under the Phase 7 gates as written. Re-run as
+    2026-27 data grows.
+  - Owner decision 2026-12-02: follow the gates. Keep the incumbent and the
+    NBA pregame caveat; re-run this evaluation every two weeks.
 
 ### P6.2 Football Dixon–Coles priors
 - Priors cover 2021/22–2024/25; the current season is 2026/27. The 173
