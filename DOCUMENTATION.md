@@ -139,7 +139,244 @@ both databases and fails if either source is missing or corrupt. Backups must
 be scheduled and copied to durable off-host storage; local files and a Render
 filesystem are not sufficient disaster-recovery storage.
 
-### 1.7 Performance and load checks
+For model diagnostics or retraining, first create a complete Phase 1 state
+snapshot outside the repository:
+
+```powershell
+python v4_web/scripts/snapshot_model_state.py --output-dir C:\path\outside\repo\backups
+```
+
+The snapshot copies the football and NBA model artifacts, football priors, and
+both prediction databases. Its `manifest.json` records SHA-256 hashes, file
+sizes, Git revision/status, SQLite integrity results, and row counts for every
+application table. The command is read-only against the source databases and
+must be run before any retraining or result-repair work.
+
+### 1.7 Completed-result settlement audit
+
+Phase 2 uses `v4_web/scripts/audit_prediction_results.py` to inspect both
+prediction stores without modifying them:
+
+```powershell
+python v4_web/scripts/audit_prediction_results.py `
+  --json-out C:\path\outside\repo\phase2-settlement-audit.json
+```
+
+The audit checks whether final scores, result flags, correctness metrics, and
+timestamps agree. It also reports predictions recorded after kickoff, stale
+unsettled games, partial scores, invalid outcome values, and duplicate logical
+fixtures. The JSON report includes up to 20 examples for each anomaly class.
+NBA games without a valid pregame timestamp are reported as unverified rather
+than treated as valid training/evaluation samples.
+
+### 1.8 Settlement classification inventory
+
+Phase 4 starts with the read-only classification command:
+
+```powershell
+python v4_web/scripts/classify_prediction_settlement.py `
+  --json-out C:\path\outside\repo\phase4-settlement-inventory.json
+```
+
+The inventory assigns categories and bounded examples for unsettled records,
+missing scores, missing timestamps, post-kickoff predictions, missing adjusted
+football probabilities, duplicate IDs, and invalid settlement fields. It
+does not call providers or modify production databases. The resulting
+classification is the input to evidence reconciliation and must not itself
+be treated as approval to repair rows.
+
+### 1.9 Performance report
+
+Phase 3 uses the read-only performance report command:
+
+```powershell
+python v4_web/scripts/report_prediction_performance.py `
+  --json-out C:\path\outside\repo\phase3-performance-report.json
+```
+
+Football probabilities are normalized from the stored percentage values and
+are evaluated separately for pre-lineup and adjusted predictions. The report
+includes accuracy, multiclass Brier score, log loss, confidence calibration,
+league breakdowns, and rolling 7/14/30/90-day windows. NBA evaluation uses
+only rows with verified pregame timestamps and complementary probabilities;
+completed but unverified rows are counted as exclusions. This phase is
+diagnostic only and does not repair records, retrain weights, or promote
+artifacts.
+
+### 1.10 Phase 4 provenance and candidate evaluation
+
+Phase 4 adds four read-only diagnostics:
+
+```powershell
+python v4_web/scripts/reconcile_prediction_results.py `
+  --json-out C:\path\outside\repo\phase4-repair-manifest.json
+python v4_web/scripts/verify_prediction_timestamps.py `
+  --json-out C:\path\outside\repo\phase4-timestamp-report.json
+python v4_web/scripts/diagnose_prediction_drift.py `
+  --json-out C:\path\outside\repo\phase4-drift-report.json
+python v4_web/scripts/evaluate_probability_calibration.py `
+  --json-out C:\path\outside\repo\phase4-calibration-report.json
+```
+
+The reconciliation command uses only persisted local evidence and emits
+proposals or unresolved records; it never calls providers or writes rows.
+`apply_settlement_repairs.py` is dry-run by default and requires both an
+approval manifest and `--apply`. It validates captured before-values,
+updates rows transactionally, and records an audit row for every applied
+repair.
+
+The current run found no evidence-backed repair proposals. It therefore
+changed no prediction records. NBA temperature scaling improved the current
+small holdout's Brier score and log loss, while football calibration
+regressed; neither candidate was promoted. Neural retraining and production
+promotion remain blocked until timestamp and settlement coverage improve.
+
+### 1.11 Main Phase 4 learning feedback audit
+
+The main diagnostic Phase 4 command is:
+
+```powershell
+python v4_web/scripts/audit_learning_feedback.py `
+  --json-out C:\path\outside\repo\phase4-learning-feedback-audit.json
+```
+
+The audit verifies result-driven update eligibility, compares persisted
+rating-state hashes with current eligible results, checks model-update history,
+and distinguishes bounded rating/Elo updates from offline neural artifacts.
+
+Football feedback now requires complete scores, valid pregame probabilities,
+and a non-null prediction timestamp before kickoff. NBA Elo may replay
+finalized regular-season results for state estimation, but candidate acceptance
+metrics use only timestamp-verified pregame rows. This prevents post-kickoff
+football backfills and unverified NBA predictions from becoming ordinary
+model-evaluation evidence.
+
+The current audit found 20 football post-kickoff rows excluded, 84 completed
+regular-season NBA rows without verified pregame predictions, and stale
+persisted rating/Elo state hashes requiring a controlled refresh after
+settlement reconciliation. No neural retraining or artifact promotion was
+performed.
+
+### 1.12 Phase 5 data and feature quality
+
+Run the read-only Phase 5 audit with:
+
+```powershell
+python v4_web/scripts/audit_data_feature_quality.py `
+  --json-out C:\path\outside\repo\phase5-data-feature-quality.json
+```
+
+It checks model/scaler feature counts and order, provider-cache failures and
+staleness, football team-prior fallbacks, NBA team-ID coverage and game-ID
+composition, timestamp validity, probability completeness, and persisted
+model versions. It also explicitly reports where the current storage model
+cannot measure distribution drift, post-match feature leakage, or runtime
+fallback rates.
+
+The current report found matching 11-feature football and 16-feature NBA
+contracts, 173 football team-prior fallbacks, 465 missing adjusted football
+probability sets, five persisted FotMob failure entries, 52 cache entries
+older than 24 hours, one NBA ID absent from the Elo artifact, 102 missing NBA
+game timestamps, and 141 missing NBA prediction timestamps. The single
+unknown NBA ID belongs to a London preseason record, so it requires explicit
+season/exhibition handling rather than an automatic team-map rewrite.
+
+The football mapping audit now distinguishes alias-related observations from
+canonical names that simply lack a trained prior. All 173 observed fallbacks
+are currently in the latter category, so no unverified aliases were added.
+Missing adjusted inputs are also grouped without imputation: the current
+inventory contains 271 fixtures that had not started at audit time and 194
+historical rows whose adjustment-attempt reason was not persisted by the
+older pipeline.
+
+Generate the read-only historical adjustment manifest with:
+
+```powershell
+python v4_web/scripts/classify_adjusted_input_provenance.py `
+  --json-out C:\path\outside\repo\adjusted-input-provenance.json
+```
+
+The manifest records application telemetry when available and quarantines
+legacy rows when their original cause cannot be proven. Football fixture and
+result evidence should come from the applicable official league, UEFA, or
+club match centre; ESPN and other providers are corroborating sources.
+Application timestamps remain authoritative for when this application created
+the prediction. The manifest does not rewrite probabilities.
+
+NBA timestamp provenance can be exported with:
+
+```powershell
+python v4_web/scripts/classify_nba_provenance.py `
+  --json-out C:\path\outside\repo\nba-provenance.json
+```
+
+NBA.com schedule and box-score pages are the primary game-time evidence;
+ESPN is secondary corroboration. Missing official game times and missing
+application prediction timestamps remain quarantined until evidence-backed
+repair is approved.
+
+Evidence-backed NBA repairs are dry-run by default:
+
+```powershell
+python v4_web/scripts/repair_nba_provenance.py `
+  --evidence-json C:\path\outside\repo\nba-evidence.json
+
+python v4_web/scripts/repair_nba_provenance.py `
+  --evidence-json C:\path\outside\repo\nba-evidence.json `
+  --apply
+```
+
+The tool accepts only NBA.com-backed game times, rejects invalid UTC values,
+source conflicts, unknown competition types, and existing timestamp conflicts.
+External websites never establish an application prediction timestamp; that
+requires application-log evidence.
+
+Feature provenance is persisted in the `feature_provenance` table. New
+football pre-lineup and adjusted snapshots, and new NBA pregame predictions,
+record model version, ordered feature-schema hash, feature values when
+available, source metadata, generated time, cutoff time, and missing/fallback
+flags. Existing predictions without these records remain legacy-unverified.
+The Phase 5 audit reports coverage and flags any cutoff-after-generation
+violations.
+
+Feature drift monitoring requires a versioned training-distribution summary:
+
+```powershell
+python v4_web/scripts/monitor_feature_drift.py `
+  --db C:\path\outside\repo\predictions.db `
+  --baseline-json C:\path\outside\repo\training-feature-summary.json `
+  --json-out C:\path\outside\repo\feature-drift.json
+```
+
+The monitor reports missingness, quantiles, range violations, PSI, and KS
+statistics. It fails closed when no defensible training baseline exists; a
+scaler's mean and scale alone are not treated as a training distribution.
+Run the final gate with `validate_phase5_remediation.py` after the drift report
+is complete.
+
+Collect official evidence outside the repository with:
+
+```powershell
+python v4_web/scripts/collect_nba_official_evidence.py `
+  --output-dir C:\path\outside\repo\nba-raw `
+  --evidence-json C:\path\outside\repo\nba-evidence.json `
+  --fetch
+```
+
+The collector targets only rows missing `game_time_utc`, rate-limits requests,
+stores raw responses and SHA-256 hashes, classifies competition type from the
+official game ID prefix, and never writes prediction data.
+
+New football pre-lineup rows persist `pre_input_metadata` containing the
+provider/competition source, original and canonical team names, alias usage,
+and whether each team used a missing-prior fallback. Lineup processing also
+persists `adj_status`, `adj_reason`, `adj_source`, and `adj_source_at`; failed
+lineup attempts remain explicitly unavailable or errored and never receive
+fabricated adjusted probabilities. If FotMob is not configured, active
+fixtures are explicitly recorded as `provider_not_configured` rather than
+remaining indistinguishable from an unattempted adjustment.
+
+### 1.13 Performance and load checks
 
 `GZipMiddleware` compresses responses larger than 1 KiB when the client sends
 `Accept-Encoding: gzip`. Request metrics track total duration, maximum duration,

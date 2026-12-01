@@ -198,17 +198,14 @@ def refresh_nba_elo(
             home_id, away_id = str(home_id), str(away_id)
             home_rating = candidate_ratings.get(home_id, 1500.0)
             away_rating = candidate_ratings.get(away_id, 1500.0)
-            candidate_probs.append(_nba_expected(home_rating, away_rating))
-            if stored_prob is not None:
-                baseline_probs.append(float(stored_prob))
-            else:
-                baseline_probs.append(_nba_expected(
-                    base.get(home_id, 1500.0), base.get(away_id, 1500.0)
-                ))
+            candidate_probability = _nba_expected(home_rating, away_rating)
             home_won = int(home_score > away_score)
-            outcomes.append(home_won)
+            if stored_prob is not None:
+                candidate_probs.append(candidate_probability)
+                baseline_probs.append(float(stored_prob))
+                outcomes.append(home_won)
 
-            expected_home = _nba_expected(home_rating, away_rating)
+            expected_home = candidate_probability
             change = NBA_ELO_K * (home_won - expected_home)
             candidate_ratings[home_id] = home_rating + change
             candidate_ratings[away_id] = away_rating - change
@@ -331,6 +328,15 @@ def _factor_map(residuals: dict, expected: dict) -> dict[str, dict[str, float]]:
 def _football_games(path: Path) -> dict[str, list[sqlite3.Row]]:
     with closing(sqlite3.connect(path)) as db:
         db.row_factory = sqlite3.Row
+        columns = {
+            row[1] for row in db.execute("PRAGMA table_info(predictions)")
+        }
+        timestamp_filter = ""
+        if "pre_logged_at" in columns:
+            timestamp_filter = """
+              AND pre_logged_at IS NOT NULL
+              AND julianday(pre_logged_at) < julianday(kickoff_utc)
+            """
         rows = db.execute("""
             SELECT league, season, match_id, home_team, away_team, kickoff_utc,
                    pre_dc_home, pre_dc_draw, pre_dc_away, pre_dc_lam, pre_dc_mu,
@@ -343,6 +349,7 @@ def _football_games(path: Path) -> dict[str, list[sqlite3.Row]]:
               AND pre_dc_home IS NOT NULL AND pre_dc_draw IS NOT NULL
               AND pre_dc_away IS NOT NULL
               AND pre_dc_lam IS NOT NULL AND pre_dc_mu IS NOT NULL
+        """ + timestamp_filter + """
             ORDER BY league, season, kickoff_utc, match_id
         """).fetchall()
     latest_season: dict[str, int] = {}

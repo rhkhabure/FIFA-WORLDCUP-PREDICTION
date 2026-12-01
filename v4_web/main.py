@@ -135,6 +135,7 @@ from security import allowed_hosts, require_admin
 from monitoring import readiness_report, sqlite_probe
 from database_migrations import NBA_MIGRATIONS, apply_migrations
 from performance import record_request_timing
+from model_contract import validate_football_contract
 
 _PROJECT_IMPORTS_READY = time.perf_counter()
 
@@ -194,6 +195,7 @@ if MODEL_PATH.is_file() and SCALER_PATH.is_file():
     nn_T = ckpt.get("temperature", 1.0)
     with open(SCALER_PATH, "rb") as f:
         nn_scaler = pickle.load(f)
+    validate_football_contract(ckpt, nn_scaler)
     print(f"Loaded football_v4.pth  T={nn_T:.3f}")
 else:
     print("WARNING: football_v4.pth or scaler not found")
@@ -300,6 +302,15 @@ async def lifespan(app):
             ("game_time_utc", "TEXT"),
             ("model_version", "TEXT NOT NULL DEFAULT 'nba-elo-static-v0'"),
             ("pregame_logged_at", "TEXT"),
+            ("game_time_original_utc", "TEXT"),
+            ("game_time_source", "TEXT"),
+            ("game_time_source_url", "TEXT"),
+            ("game_time_evidence_at", "TEXT"),
+            ("game_competition_type", "TEXT"),
+            ("game_provenance_status", "TEXT"),
+            ("pregame_provenance_status", "TEXT"),
+            ("pregame_evidence_source", "TEXT"),
+            ("pregame_evidence_at", "TEXT"),
         ):
             try:
                 _nba_db.execute(

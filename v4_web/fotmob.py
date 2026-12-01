@@ -152,6 +152,16 @@ def has_key() -> bool:
     return bool(API_KEY)
 
 
+def get_lineup_cache_age(match_id: str | int) -> float | None:
+    """Return the persisted lineup response age in seconds, when available."""
+    from predictions import get_provider_api_cache
+
+    cached = get_provider_api_cache(f"fotmob:lineup:{match_id}")
+    if not cached:
+        return None
+    return max(0.0, time.time() - float(cached["fetched_at"]))
+
+
 def get_lineup(
     match_id: str | int, kickoff_utc: str | None = None
 ) -> dict | None:

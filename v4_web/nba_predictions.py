@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from constants import EAT, nba_team
+from feature_provenance import ensure_feature_provenance_table, record_feature_provenance
 
 log = logging.getLogger(__name__)
 
@@ -33,11 +34,25 @@ def set_db(conn: sqlite3.Connection | None) -> None:
     _db = conn
     if conn is None:
         return
+    ensure_feature_provenance_table(conn)
     columns = {
         row[1] for row in conn.execute("PRAGMA table_info(predictions)")
     }
     if "pregame_logged_at" not in columns:
         conn.execute("ALTER TABLE predictions ADD COLUMN pregame_logged_at TEXT")
+    for column in (
+        "game_time_original_utc",
+        "game_time_source",
+        "game_time_source_url",
+        "game_time_evidence_at",
+        "game_competition_type",
+        "game_provenance_status",
+        "pregame_provenance_status",
+        "pregame_evidence_source",
+        "pregame_evidence_at",
+    ):
+        if column not in columns:
+            conn.execute(f"ALTER TABLE predictions ADD COLUMN {column} TEXT")
     conn.execute("""
         CREATE UNIQUE INDEX IF NOT EXISTS idx_nba_prediction_game
         ON predictions(game_id)
@@ -190,6 +205,8 @@ def log_pregame(
     model_version: str = "nba-elo-static-v0",
     *,
     now: datetime | None = None,
+    feature_snapshot: dict | None = None,
+    source_metadata: dict | None = None,
 ) -> bool:
     """
     Insert a prediction only for an unstarted game, preserving its original snapshot.
@@ -231,7 +248,7 @@ def log_pregame(
             return False
         if existing.get("home_score") is not None or existing.get("away_score") is not None:
             return False
-        return _execute("""
+        result = _execute("""
             UPDATE predictions
             SET home_team=?, away_team=?, home_team_id=?, away_team_id=?,
                 conference=?, game_time_utc=?, model_version=?, created_at=?,
@@ -251,8 +268,14 @@ def log_pregame(
             pregame_logged_at,
             existing["id"],
         ))
+        if result:
+            _record_pregame_provenance(
+                game_id, model_version, feature_snapshot, source_metadata,
+                kickoff, captured_at
+            )
+        return result
 
-    return _execute("""
+    result = _execute("""
         INSERT OR IGNORE INTO predictions
             (league, game_id, home_team, away_team,
              home_team_id, away_team_id, conference, game_time_utc, model_version,
@@ -278,6 +301,66 @@ def log_pregame(
         None,   # brier filled in by log_result()
         created_at,
     ))
+    if result:
+        _record_pregame_provenance(
+            game_id, model_version, feature_snapshot, source_metadata,
+            kickoff, captured_at
+        )
+    return result
+
+
+def _record_pregame_provenance(
+    game_id: str,
+    model_version: str,
+    feature_snapshot: dict | None,
+    source_metadata: dict | None,
+    cutoff_at: str,
+    generated_at: datetime,
+) -> None:
+    if _db is None:
+        return
+    record_feature_provenance(
+        _db,
+        league="nba",
+        prediction_id=game_id,
+        snapshot_kind="nba_pregame",
+        model_version=model_version,
+        feature_values=feature_snapshot or {},
+        source_metadata=source_metadata or {
+            "provider": "nba.com",
+            "source_timestamps": {},
+        },
+        cutoff_at=cutoff_at,
+        generated_at=generated_at.astimezone(timezone.utc).isoformat(),
+        missing_flags={"feature_snapshot": not bool(feature_snapshot)},
+    )
+    _db.commit()
+
+
+def record_live_feature_provenance(
+    game_id: str,
+    feature_cols: list[str],
+    feature_vector: list[float] | None,
+    model_version: str,
+    *,
+    cutoff_at: str | None = None,
+) -> None:
+    """Persist one live neural feature snapshot when the vector is available."""
+    if _db is None or not feature_vector:
+        return
+    values = dict(zip(feature_cols, feature_vector))
+    record_feature_provenance(
+        _db,
+        league="nba",
+        prediction_id=str(game_id),
+        snapshot_kind="nba_live",
+        model_version=model_version,
+        feature_values=values,
+        source_metadata={"provider": "nba_live_snapshot"},
+        cutoff_at=cutoff_at,
+        missing_flags={},
+    )
+    _db.commit()
 
 
 def log_result(game_id: str, home_score: int, away_score: int) -> bool:

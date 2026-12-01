@@ -26,6 +26,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 from scipy.special import expit  # sigmoid
+from model_contract import validate_nba_contract
 
 log = logging.getLogger(__name__)
 
@@ -165,6 +166,12 @@ class NBAModel:
             # Scaler
             with open(SCALER_PATH, "rb") as f:
                 self._scaler = pickle.load(f)
+            validate_nba_contract(
+                self._config,
+                state_dict,
+                self._scaler,
+                FEATURE_COLS,
+            )
 
             # Temperature
             with open(TEMP_PATH, "rb") as f:
@@ -390,6 +397,8 @@ class NBAModel:
                 "elo_prior_weight": 1.0,
                 "confidence":       "low",
                 "source":           "elo_fallback",
+                "feature_vector":   None,
+                "feature_cols":     list(FEATURE_COLS),
             }
 
         vec  = self._build_feature_vector(snapshot)
@@ -414,6 +423,8 @@ class NBAModel:
             "elo_prior_weight": round(float(vec[FEATURE_COLS.index("elo_prior_weight")]), 3),
             "confidence":       confidence,
             "source":           "neural_net",
+            "feature_vector":   vec.astype(float).tolist(),
+            "feature_cols":     list(FEATURE_COLS),
         }
 
     def predict_live_batch(self, snapshots: list[dict]) -> list[dict]:

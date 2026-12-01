@@ -28,6 +28,7 @@ predictions (
     pre_dc_lam      REAL,
     pre_dc_mu       REAL,
     pre_logged_at   TEXT,
+    pre_input_metadata TEXT, -- JSON provenance and prior-fallback flags
 
     -- Snapshot 2: post-lineup adjusted odds (logged when lineup confirmed)
     adj_home        REAL,
@@ -56,11 +57,12 @@ import os
 import re
 import sqlite3
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from footballdata import _clean_name
 from database_migrations import FOOTBALL_MIGRATIONS, apply_migrations
+from feature_provenance import ensure_feature_provenance_table, record_feature_provenance
 
 DB_DIR  = Path(__file__).resolve().parent / "data"
 DB_DIR.mkdir(parents=True, exist_ok=True)
@@ -103,6 +105,7 @@ def init_db():
                 pre_dc_lam       REAL,
                 pre_dc_mu        REAL,
                 pre_logged_at    TEXT,
+                pre_input_metadata TEXT,
 
                 adj_home         REAL,
                 adj_draw         REAL,
@@ -112,6 +115,10 @@ def init_db():
                 absent_home      TEXT,
                 absent_away      TEXT,
                 adj_logged_at    TEXT,
+                adj_status       TEXT,
+                adj_reason       TEXT,
+                adj_source       TEXT,
+                adj_source_at    TEXT,
 
                 actual_result    TEXT,
                 actual_hg        INTEGER,
@@ -131,6 +138,11 @@ def init_db():
             ("pre_rating_lam_factor", "REAL NOT NULL DEFAULT 1.0"),
             ("pre_rating_mu_factor", "REAL NOT NULL DEFAULT 1.0"),
             ("rating_version", "TEXT NOT NULL DEFAULT 'dc-static-v0'"),
+            ("pre_input_metadata", "TEXT"),
+            ("adj_status", "TEXT"),
+            ("adj_reason", "TEXT"),
+            ("adj_source", "TEXT"),
+            ("adj_source_at", "TEXT"),
         ):
             try:
                 conn.execute(f"ALTER TABLE predictions ADD COLUMN {column} {definition}")
@@ -168,7 +180,23 @@ def init_db():
                 payload TEXT NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS adjustment_attempts (
+                attempt_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                match_id          TEXT NOT NULL,
+                status            TEXT NOT NULL,
+                reason            TEXT NOT NULL,
+                source            TEXT NOT NULL,
+                provider_match_id TEXT,
+                source_at         TEXT,
+                observed_at       TEXT NOT NULL,
+                latency_ms        REAL,
+                cache_age_seconds REAL,
+                details_json      TEXT
+            )
+        """)
         apply_migrations(conn, FOOTBALL_MIGRATIONS)
+        ensure_feature_provenance_table(conn)
         conn.commit()
 
 
@@ -302,6 +330,7 @@ def log_pre_lineup(
     rating_lam_factor: float = 1.0,
     rating_mu_factor: float = 1.0,
     rating_version: str = "dc-static-v0",
+    input_metadata: dict | None = None,
 ):
     """
     Insert snapshot 1 (pre-lineup DC prior).
@@ -322,10 +351,12 @@ def log_pre_lineup(
                 UPDATE predictions SET
                     pre_dc_home=?, pre_dc_draw=?, pre_dc_away=?,
                     pre_dc_lam=?, pre_dc_mu=?, pre_logged_at=?,
+                    pre_input_metadata=?,
                     league=?, pre_rating_lam_factor=?, pre_rating_mu_factor=?,
                     rating_version=?
                 WHERE match_id=?
             """, (dc_home, dc_draw, dc_away, dc_lam, dc_mu, now,
+                  json.dumps(input_metadata, sort_keys=True) if input_metadata else None,
                   league, rating_lam_factor, rating_mu_factor,
                   rating_version, match_id))
         else:
@@ -335,13 +366,34 @@ def log_pre_lineup(
                      league,
                      pre_dc_home, pre_dc_draw, pre_dc_away,
                      pre_dc_lam, pre_dc_mu, pre_logged_at,
+                     pre_input_metadata,
                      pre_rating_lam_factor, pre_rating_mu_factor, rating_version)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, (match_id, home_team, away_team, kickoff_utc, season,
                   league,
                   dc_home, dc_draw, dc_away, dc_lam, dc_mu, now,
+                  json.dumps(input_metadata, sort_keys=True) if input_metadata else None,
                   rating_lam_factor, rating_mu_factor, rating_version))
         conn.commit()
+    with _conn() as provenance_conn:
+        record_feature_provenance(
+            provenance_conn,
+            league=league,
+            prediction_id=match_id,
+            snapshot_kind="football_pre_lineup",
+            model_version=rating_version,
+            feature_values={
+                "dc_home": dc_home,
+                "dc_draw": dc_draw,
+                "dc_away": dc_away,
+                "dc_lam": dc_lam,
+                "dc_mu": dc_mu,
+            },
+            source_metadata=input_metadata,
+            cutoff_at=kickoff_utc,
+            missing_flags={"source_timestamps": True},
+        )
+        provenance_conn.commit()
 
 
 def log_post_lineup(
@@ -349,6 +401,11 @@ def log_post_lineup(
     adj_home: float, adj_draw: float, adj_away: float,
     adj_lam: float, adj_mu: float,
     absent_home: list[str], absent_away: list[str],
+    source: str = "fotmob",
+    provider_match_id: str | None = None,
+    latency_ms: float | None = None,
+    cache_age_seconds: float | None = None,
+    feature_snapshot: dict | None = None,
 ):
     """
     Insert snapshot 2 (post-lineup adjusted odds).
@@ -371,11 +428,126 @@ def log_post_lineup(
                 adj_home=?, adj_draw=?, adj_away=?,
                 adj_lam=?, adj_mu=?,
                 absent_home=?, absent_away=?,
-                adj_logged_at=?
+                adj_logged_at=?, adj_status=?, adj_reason=?,
+                adj_source=?, adj_source_at=?
             WHERE match_id=?
         """, (adj_home, adj_draw, adj_away, adj_lam, adj_mu,
               json.dumps(absent_home), json.dumps(absent_away),
-              now, match_id))
+              now, "complete", None, source, now, match_id))
+        conn.commit()
+    with _conn() as provenance_conn:
+        record_feature_provenance(
+            provenance_conn,
+            league="pl",
+            prediction_id=match_id,
+            snapshot_kind="football_post_lineup",
+            model_version="lineup-adjusted-v1",
+            feature_values=feature_snapshot or {
+                "adj_home": adj_home,
+                "adj_draw": adj_draw,
+                "adj_away": adj_away,
+                "adj_lam": adj_lam,
+                "adj_mu": adj_mu,
+            },
+            source_metadata={
+                "provider": source,
+                "provider_match_id": provider_match_id,
+                "cache_age_seconds": cache_age_seconds,
+                "source_timestamps": {
+                    "lineup_provider": (
+                        (
+                            datetime.now(timezone.utc)
+                            - timedelta(seconds=cache_age_seconds)
+                        ).isoformat()
+                        if cache_age_seconds is not None
+                        else None
+                    ),
+                },
+            },
+            missing_flags={"source_timestamps": True},
+        )
+        provenance_conn.commit()
+    record_adjustment_attempt(
+        match_id=match_id,
+        status="complete",
+        reason="lineup_confirmed",
+        source=source,
+        provider_match_id=provider_match_id,
+        source_at=now,
+        latency_ms=latency_ms,
+        cache_age_seconds=cache_age_seconds,
+    )
+
+
+def log_adjustment_attempt(
+    match_id: str,
+    status: str,
+    reason: str,
+    source: str = "fotmob",
+    source_at: str | None = None,
+    provider_match_id: str | None = None,
+    latency_ms: float | None = None,
+    cache_age_seconds: float | None = None,
+    details: dict | None = None,
+):
+    """Persist an adjustment outcome without fabricating adjusted probabilities."""
+    now = datetime.now(timezone.utc).isoformat()
+    with _conn() as conn:
+        conn.execute(
+            """UPDATE predictions
+               SET adj_status=?, adj_reason=?, adj_source=?, adj_source_at=?
+               WHERE match_id=? AND adj_logged_at IS NULL""",
+            (status, reason, source, source_at or now, match_id),
+        )
+        conn.commit()
+    record_adjustment_attempt(
+        match_id=match_id,
+        status=status,
+        reason=reason,
+        source=source,
+        provider_match_id=provider_match_id,
+        source_at=source_at or now,
+        observed_at=now,
+        latency_ms=latency_ms,
+        cache_age_seconds=cache_age_seconds,
+        details=details,
+    )
+
+
+def record_adjustment_attempt(
+    match_id: str,
+    status: str,
+    reason: str,
+    source: str = "fotmob",
+    provider_match_id: str | None = None,
+    source_at: str | None = None,
+    observed_at: str | None = None,
+    latency_ms: float | None = None,
+    cache_age_seconds: float | None = None,
+    details: dict | None = None,
+):
+    """Append one immutable adjustment-attempt provenance record."""
+    observed = observed_at or datetime.now(timezone.utc).isoformat()
+    with _conn() as conn:
+        conn.execute(
+            """INSERT INTO adjustment_attempts
+               (match_id, status, reason, source, provider_match_id,
+                source_at, observed_at, latency_ms, cache_age_seconds,
+                details_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                match_id,
+                status,
+                reason,
+                source,
+                provider_match_id,
+                source_at or observed,
+                observed,
+                latency_ms,
+                cache_age_seconds,
+                json.dumps(details, sort_keys=True) if details else None,
+            ),
+        )
         conn.commit()
 
 

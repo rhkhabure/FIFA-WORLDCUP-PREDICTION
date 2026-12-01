@@ -40,6 +40,15 @@ class NBARatingUpdateTests(unittest.TestCase):
                      home_win_prob, home_score, away_score, created_at, conference)
                 VALUES (?, 'nba', 1, 2, 0.5, 110, 100, ?, 'East')
             """, (f"002260{index:05d}", f"2026-11-{index % 28 + 1:02d}"))
+            db.execute(
+                "UPDATE predictions SET game_time_utc=?, pregame_logged_at=? "
+                "WHERE game_id=?",
+                (
+                    f"2026-11-{index % 28 + 1:02d}T12:00:00Z",
+                    f"2026-11-{index % 28 + 1:02d}T11:00:00Z",
+                    f"002260{index:05d}",
+                ),
+            )
         for prefix in ("001", "003", "004", "005"):
             db.execute("""
                 INSERT INTO predictions

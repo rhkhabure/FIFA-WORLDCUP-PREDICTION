@@ -154,6 +154,17 @@ def _enrich_game(game: dict) -> dict:
             game,
             pregame["home_win_prob"],
             _model.elo_rating_version,
+            feature_snapshot={
+                "home_elo": pregame["home_elo"],
+                "away_elo": pregame["away_elo"],
+                "elo_diff": pregame["elo_diff"],
+            },
+            source_metadata={
+                "provider": "nba.com",
+                "source_timestamps": {
+                    "schedule_observed_at": game.get("source_fetched_at"),
+                },
+            },
         )
 
     enriched = {
@@ -1502,6 +1513,14 @@ async def nba_live_poll(game_id: str, game_date: str = ""):
             "home_win_prob": 0.5, "away_win_prob": 0.5,
             "elo_prior_weight": 1.0, "confidence": "low", "source": "fallback",
         }
+    if snapshot and pred.get("feature_vector"):
+        pred_log.record_live_feature_provenance(
+            game_id,
+            pred.get("feature_cols", []),
+            pred["feature_vector"],
+            "nba-neural-live-v1",
+            cutoff_at=game.get("game_time_utc"),
+        )
 
     home_score = game.get("home_score", 0)
     away_score = game.get("away_score", 0)

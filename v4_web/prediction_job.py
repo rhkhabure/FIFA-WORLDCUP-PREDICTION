@@ -31,15 +31,22 @@ from pathlib import Path
 def _imports():
     from fpl import get_upcoming_fixtures
     from footballdata import get_live_match_data
-    from fotmob import get_fotmob_match_id, get_lineup, has_key as fotmob_ok
+    from fotmob import (
+        get_fotmob_match_id,
+        get_lineup,
+        get_lineup_cache_age,
+        has_key as fotmob_ok,
+    )
     from lineup_adjustment import compute_lineup_adjusted_odds, get_absent_key_players
     from predictions import (init_db, log_pre_lineup, log_post_lineup,
+                             log_adjustment_attempt,
                              log_result, get_all_predictions)
     return (get_upcoming_fixtures, get_live_match_data,
             get_fotmob_match_id, get_lineup, fotmob_ok,
+            get_lineup_cache_age,
             compute_lineup_adjusted_odds, get_absent_key_players,
             init_db, log_pre_lineup, log_post_lineup,
-            log_result, get_all_predictions)
+            log_result, get_all_predictions, log_adjustment_attempt)
 
 
 def _dc_probs(home_name: str, away_name: str, priors_db: dict,
@@ -48,7 +55,11 @@ def _dc_probs(home_name: str, away_name: str, priors_db: dict,
     Compute DC pre-game probabilities for a fixture.
     Returns (home%, draw%, away%, lam, mu) or None if teams not in priors.
     """
-    from v4_backend.feature_builder import TEAM_NAME_ALIASES
+    try:
+        from v4_backend.feature_builder import TEAM_NAME_ALIASES
+    except ModuleNotFoundError:
+        # Keep fixture logging testable when this module is imported from v4_web.
+        TEAM_NAME_ALIASES = {}
     from routes.match import get_effective_gamma
     from model_updates import get_football_match_factors
     from scipy.stats import poisson
@@ -125,6 +136,48 @@ def _dc_probs(home_name: str, away_name: str, priors_db: dict,
     )
 
 
+def _dc_input_metadata(
+    home_name: str,
+    away_name: str,
+    priors_db: dict,
+    league_key: str,
+) -> dict:
+    """Describe alias and prior fallback decisions made for a prediction."""
+    try:
+        from v4_backend.feature_builder import TEAM_NAME_ALIASES
+    except ModuleNotFoundError:
+        TEAM_NAME_ALIASES = {}
+
+    teams = priors_db.get(league_key, {}).get("teams", {})
+    priors_path = Path(__file__).resolve().parents[1] / "v4_backend" / "v4_priors.json"
+    priors_captured_at = (
+        datetime.fromtimestamp(priors_path.stat().st_mtime, timezone.utc).isoformat()
+        if priors_path.is_file()
+        else None
+    )
+    home_canonical = TEAM_NAME_ALIASES.get(home_name, home_name)
+    away_canonical = TEAM_NAME_ALIASES.get(away_name, away_name)
+    return {
+        "source": "v4_priors",
+        "league": league_key,
+        "source_timestamps": {
+            "priors_artifact": priors_captured_at,
+        },
+        "home": {
+            "original": home_name,
+            "canonical": home_canonical,
+            "alias_used": home_canonical != home_name,
+            "prior_fallback": home_canonical not in teams,
+        },
+        "away": {
+            "original": away_name,
+            "canonical": away_canonical,
+            "alias_used": away_canonical != away_name,
+            "prior_fallback": away_canonical not in teams,
+        },
+    }
+
+
 def _log_fd_predictions(
     priors_db: dict,
     season: int,
@@ -176,6 +229,9 @@ def _log_fd_predictions(
                     rating_version="dc-rating-v1" if (
                         lam_factor != 1.0 or mu_factor != 1.0
                     ) else "dc-static-v0",
+                    input_metadata=_dc_input_metadata(
+                        home, away, priors_db, league_cfg["priors"]
+                    ),
                 )
                 league_logged += 1
             except Exception as e:
@@ -198,9 +254,10 @@ async def run_prediction_job(priors_db: dict, league_key: str):
     """
     (get_upcoming_fixtures, get_live_match_data,
      get_fotmob_match_id, get_lineup, fotmob_ok,
+     get_lineup_cache_age,
      compute_lineup_adjusted_odds, get_absent_key_players,
      init_db, log_pre_lineup, log_post_lineup,
-     log_result, get_all_predictions) = _imports()
+     log_result, get_all_predictions, log_adjustment_attempt) = _imports()
 
     init_db()
     now_utc = datetime.now(timezone.utc)
@@ -242,6 +299,9 @@ async def run_prediction_job(priors_db: dict, league_key: str):
                 rating_version="dc-rating-v1" if (
                     lam_factor != 1.0 or mu_factor != 1.0
                 ) else "dc-static-v0",
+                input_metadata=_dc_input_metadata(
+                    home, away, priors_db, "ENG-Premier League"
+                ),
             )
         except Exception as e:
             print(f"[prediction_job] log_pre PL error {mid}: {e}")
@@ -278,6 +338,9 @@ async def run_prediction_job(priors_db: dict, league_key: str):
                         rating_version="dc-rating-v1" if (
                             lam_factor != 1.0 or mu_factor != 1.0
                         ) else "dc-static-v0",
+                        input_metadata=_dc_input_metadata(
+                            home, away, priors_db, "ESP-La Liga"
+                        ),
                     )
                     ll_logged += 1
                 except Exception as e:
@@ -323,14 +386,27 @@ async def run_prediction_job(priors_db: dict, league_key: str):
             mid   = p["match_id"]
             home  = p["home_team"]
             away  = p["away_team"]
+            fotmob_id = None
+            attempt_started = time.perf_counter()
 
             try:
                 today_str = now_utc.strftime("%Y%m%d")
                 fotmob_id = get_fotmob_match_id(home, away, today_str)
                 if not fotmob_id:
+                    log_adjustment_attempt(mid, "unavailable", "match_id_not_found")
                     continue
                 lineup = get_lineup(fotmob_id, p.get("kickoff_utc"))
+                latency_ms = (time.perf_counter() - attempt_started) * 1000
+                cache_age_seconds = get_lineup_cache_age(fotmob_id)
                 if not lineup or not lineup.get("home_players"):
+                    log_adjustment_attempt(
+                        mid,
+                        "unavailable",
+                        "lineup_not_confirmed",
+                        provider_match_id=str(fotmob_id),
+                        latency_ms=latency_ms,
+                        cache_age_seconds=cache_age_seconds,
+                    )
                     continue
 
                 # Has a confirmed lineup — compute adjusted odds
@@ -349,11 +425,38 @@ async def run_prediction_job(priors_db: dict, league_key: str):
                     adj_home=adj[0], adj_draw=adj[1], adj_away=adj[2],
                     adj_lam=adj_lam, adj_mu=adj_mu,
                     absent_home=absent_h, absent_away=absent_a,
+                    source="fotmob",
+                    provider_match_id=str(fotmob_id),
+                    latency_ms=latency_ms,
+                    cache_age_seconds=cache_age_seconds,
                 )
                 print(f"[prediction_job] lineup logged: {home} v {away}")
 
             except Exception as e:
+                log_adjustment_attempt(
+                    mid,
+                    "error",
+                    type(e).__name__,
+                    provider_match_id=str(fotmob_id) if fotmob_id else None,
+                    latency_ms=(time.perf_counter() - attempt_started) * 1000,
+                )
                 print(f"[prediction_job] lineup error {mid}: {e}")
+    else:
+        # Do not leave active fixtures silently indistinguishable from an
+        # unattempted adjustment when the lineup provider is not configured.
+        existing = get_all_predictions(season)
+        for prediction in existing:
+            if (
+                prediction["pre_logged_at"]
+                and not prediction["adj_logged_at"]
+                and not prediction["actual_result"]
+                and prediction.get("league", "pl") != "seriea"
+            ):
+                log_adjustment_attempt(
+                    prediction["match_id"],
+                    "unavailable",
+                    "provider_not_configured",
+                )
 
     # ── Step 3: Log results for finished matches ───────────────────────────
     from footballdata import find_finished_match_by_teams
