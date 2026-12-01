@@ -47,6 +47,112 @@ The NBA model has its own lifecycle and feature contract; see
 training artifacts and temporal test folds, result-driven Elo adjustment, and
 documented provenance gaps.
 
+### 1.0 Seven-phase diagnostic and retraining program
+
+The model-quality work follows seven ordered phases. Each phase preserves
+production state and separates evidence collection from model changes. Missing
+historical facts are quarantined rather than reconstructed from unrelated
+sources, and candidate artifacts are never promoted from incomplete samples.
+
+#### Phase 1 - Production preservation - complete
+
+The production baseline was preserved before diagnostics. The snapshot process
+records model artifacts, scalers, priors, calibration files, prediction
+databases, Git metadata, SHA-256 hashes, SQLite integrity checks and table
+counts. It remains the comparison and rollback reference.
+
+#### Phase 2 - Settlement and provenance verification - complete
+
+Settlement audits checked authoritative scores, prediction timing, duplicate
+identifiers, stale unsettled rows and invalid timestamps. Football
+post-kickoff predictions and NBA rows without verified pregame timestamps were
+excluded from trusted evaluation, not silently rewritten.
+
+The evidence hierarchy is:
+
+| Evidence | Primary use |
+|---|---|
+| Official league, UEFA, club or competition match centre | Football identity, fixtures, lineups, availability and results |
+| NBA.com schedule, game page or box score | NBA game time, identity and results |
+| ESPN or another reputable provider | Secondary corroboration |
+| Application logs and database timestamps | When this application generated a prediction |
+
+#### Phase 3 - Performance and calibration measurement - complete
+
+Accuracy, Brier score, log loss, calibration, confidence-band behavior,
+league breakdowns and rolling performance were measured. Trusted metrics
+exclude post-kickoff football predictions and NBA predictions without verified
+pregame timestamps. The findings were recent NBA degradation with
+overconfidence and incomplete football adjusted-input coverage. Calibration
+results remained diagnostic and were not promoted.
+
+#### Phase 4 - Learning-loop audit - complete
+
+The feedback audit excluded post-kickoff football rows, restricted NBA
+acceptance to verified pregame rows, identified stale football rating and NBA
+Elo state, and confirmed that neural weights remain offline artifacts. An NBA
+calibration candidate improved one evaluation while football calibration
+regressed; neither candidate was promoted.
+
+#### Phase 5 - Data quality, remediation and provenance - conditionally complete
+
+The remediation work delivered:
+
+1. Fail-closed contract validation for the ordered 11-feature football and
+   16-feature NBA inputs.
+2. Classification of all 173 football prior fallbacks as canonical teams
+   missing trained priors, not alias mismatches.
+3. Classification of all 465 missing adjusted football probability sets:
+   271 not-started fixtures and 194 legacy rows whose original attempt reason
+   was not persisted. No adjusted probabilities were imputed.
+4. Immutable provider-attempt telemetry containing provider, status, reason,
+   provider match ID, source/observed times, latency, cache age and details.
+5. NBA provenance fields, official-evidence collection, dry-run repair,
+   response hashing and quarantine handling. The audit found 102 missing NBA
+   game times and 141 missing application prediction timestamps.
+6. Feature provenance for new football live neural and NBA single/batch neural
+   inference, including ordered vectors, model version, schema hash, source
+   metadata, cutoff/generated times and missing/fallback flags.
+7. Versioned baseline generation and drift reports for missingness, quantiles,
+   range violations, PSI and KS statistics.
+
+The remediation gates pass: contracts, cutoff ordering, timestamp quarantine
+and adjusted-input classification are valid. The operational drift gate is
+deferred because the current football database contains zero complete runtime
+feature vectors, the NBA database contains one, and the original verified NBA
+16-feature training dataset is unavailable locally. Scaler statistics and
+current inference rows are not valid replacements, and historical vectors are
+not fabricated.
+
+#### Phase 6 - Candidate retraining and evaluation - preparation only
+
+Phase 6 may prepare larger chronological training and holdout sets, exclude
+quarantined rows, train candidates offline, and compare them using accuracy,
+Brier score, log loss, calibration and league/season slices. It may not
+overwrite production weights or promote artifacts while the deferred drift
+gate is incomplete.
+
+#### Phase 7 - Safe promotion and monitoring - not started
+
+Promotion requires verified holdout improvement, complete provenance and drift
+reports, passing model contracts, a rollback snapshot and a defined
+post-promotion monitoring window. A candidate that fails any gate remains an
+offline artifact.
+
+#### Current stopping point
+
+The project is at **conditional Phase 5 closure / Phase 6 preparation**. The
+remaining operational evidence is:
+
+1. at least 30 complete runtime observations for every monitored football
+   feature;
+2. at least 30 complete runtime observations for every monitored NBA feature;
+3. a verified or reproducibly rebuilt NBA training-feature dataset; and
+4. complete football and NBA drift reports passed into the final validator.
+
+Phase 6 offline preparation may continue. Phase 7 promotion and production
+replacement remain blocked until these requirements pass.
+
 ### 1.1 Continuous integration
 
 The repository's CI workflow is `.github/workflows/ci.yml`. It runs on every
@@ -360,7 +466,8 @@ statistics and requires at least 30 persisted observations per feature. It
 fails closed when no defensible training baseline or runtime observations
 exist; scaler mean and scale alone are not treated as a training distribution.
 Run the final gate with one `--drift-report` argument per sports report after
-both reports are complete.
+both reports are complete. This is a production-promotion gate, not a blocker
+for Phase 6 offline preparation.
 
 Collect official evidence outside the repository with:
 

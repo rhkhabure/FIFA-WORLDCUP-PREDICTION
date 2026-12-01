@@ -37,6 +37,103 @@ flickering on fast requests and respects reduced-motion browser preferences.
 
 ---
 
+## Seven-phase diagnostic and retraining status
+
+The prediction-quality work follows a seven-phase, fail-closed program. It
+preserves production state, quarantines unsupported historical repairs, and
+keeps candidate model artifacts separate from production until the evidence
+gates pass.
+
+### Phase 1 - Preserve the production baseline - complete
+
+Model artifacts, scalers, priors, calibration files, prediction databases,
+Git metadata, hashes, SQLite integrity checks and table counts were captured
+before diagnostic work. The snapshot remains the comparison and rollback
+reference.
+
+### Phase 2 - Verify settlement and provenance - complete
+
+Completed-game settlement, scores, duplicate identifiers, stale rows and
+prediction timing were audited. Football post-kickoff predictions and NBA
+rows without verified pregame timestamps were excluded from trusted metrics,
+not silently repaired.
+
+Primary evidence is the official league, UEFA, club or competition match
+centre for football and NBA.com for NBA schedule/game-time/result facts.
+ESPN is secondary corroboration. Only application logs or database timestamps
+can prove when this application generated a prediction.
+
+### Phase 3 - Measure performance and calibration - complete
+
+Accuracy, Brier score, log loss, calibration, confidence bands, league
+breakdowns and rolling performance were measured. The findings were recent NBA
+degradation with overconfidence and incomplete football adjusted coverage.
+Calibration candidates were diagnostic only and were not promoted.
+
+### Phase 4 - Audit the learning loop - complete
+
+Post-kickoff football rows were removed from feedback metrics, NBA acceptance
+was restricted to verified pregame rows, and stale football rating/NBA Elo
+state was identified for controlled chronological refresh. Neural weights
+remain offline artifacts. An NBA calibration candidate improved one evaluation
+while football calibration regressed; neither was promoted.
+
+### Phase 5 - Repair data quality and provenance - conditionally complete
+
+Completed remediation includes:
+
+- Fail-closed 11-feature football and 16-feature NBA contract checks.
+- Classification of all 173 football prior fallbacks as canonical missing-prior
+  cases rather than alias errors.
+- Classification of all 465 missing adjusted football probability sets:
+  271 not-started fixtures and 194 legacy rows without persisted attempt
+  reasons. No probabilities were imputed.
+- Immutable provider-attempt telemetry with status, reason, provider ID,
+  source/observed times, latency and cache age.
+- NBA official-evidence collection, dry-run repair, hashing and quarantine.
+  The audit found 102 missing game times and 141 missing application prediction
+  timestamps; unsupported values remain quarantined.
+- Feature provenance with ordered vectors, model version, schema hash, source
+  metadata, cutoff/generated times and missing/fallback flags.
+- New football live neural-vector capture and NBA single/batch neural-vector
+  capture.
+- Versioned baseline generation and drift reports for missingness, quantiles,
+  ranges, PSI and KS.
+
+The remediation controls pass, but the operational drift gate is deferred:
+the football database currently has zero complete runtime vectors, NBA has one,
+and the verified NBA 16-feature training dataset is not present locally.
+Scaler statistics and current inference rows are not accepted as substitutes.
+
+### Phase 6 - Candidate retraining and evaluation - preparation only
+
+Phase 6 may prepare larger chronological training/holdout sets, exclude
+quarantined rows, train candidates offline, and compare them with accuracy,
+Brier score, log loss, calibration and league/season slices. It may not replace
+production weights or promote artifacts.
+
+### Phase 7 - Safe promotion and monitoring - not started
+
+Promotion requires verified holdout improvement, complete provenance and drift
+reports, passing contracts, a rollback snapshot and a defined monitoring
+window. Any failed gate leaves the candidate offline.
+
+### Current stopping point
+
+The project is at **conditional Phase 5 closure / Phase 6 preparation**.
+Remaining evidence requirements are:
+
+1. at least 30 complete runtime observations for every monitored football
+   feature;
+2. at least 30 complete runtime observations for every monitored NBA feature;
+3. a verified or reproducibly rebuilt NBA training-feature dataset; and
+4. complete football and NBA drift reports passed into the final validator.
+
+Phase 6 offline preparation may continue. Phase 7 promotion and production
+replacement remain blocked until those requirements pass.
+
+---
+
 ## Quick start
 
 ```bash
@@ -521,7 +618,8 @@ Phase 5 drift monitoring requires a versioned training-feature summary and
 fails closed when one or more sports lack a trusted baseline or at least 30
 runtime observations per feature. The final validator checks model contracts,
 timestamp quarantine, adjusted-input classification, cutoff ordering, and
-all supplied drift reports before Phase 6 can begin.
+all supplied drift reports before production promotion. Phase 6 preparation and
+offline evaluation may proceed while this operational gate is deferred.
 
 Evidence-backed repairs are dry-run by default:
 
