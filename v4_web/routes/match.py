@@ -66,7 +66,7 @@ from predictions import (
     get_match_snapshot,
     save_match_snapshot,
 )
-from feature_provenance import record_feature_provenance
+from feature_provenance import note_capture_failure, record_feature_provenance
 from model_contract import FOOTBALL_FEATURE_COLS
 from scoreline_matrix import build_scoreline_svg
 from simulate import simulate_cl_tournament, simulate_pl_season
@@ -262,7 +262,68 @@ def dc_pregame(home_team: str, away_team: str, league: str) -> list | None:
 
 
 # ── Neural net live ───────────────────────────────────────────────────────────
-def nn_live(home_team, away_team, league, minute, home_score, away_score):
+LIVE_CAPTURE_STATUSES = ("In Play", "Half Time")
+
+
+def football_live_bucket(minute: int, status: str | None) -> int:
+    """Training snapshot grid: 0, 5, ..., 90 (half time maps to 45)."""
+    if status == "Half Time":
+        return 45
+    return max(0, min(90, (int(minute) // 5) * 5))
+
+
+def capture_football_live_provenance(
+    *, league, home_team, away_team, minute, status, feat, now=None,
+) -> bool:
+    """Persist at most one live vector per match and minute bucket.
+
+    Only in-progress matches are captured; finished or not-started views are
+    not runtime observations (plan WS2.1/2.2). Failures are counted, not raised.
+    """
+    if status not in LIVE_CAPTURE_STATUSES:
+        return False
+    now = now or datetime.now(timezone.utc)
+    generated_at = now.isoformat()
+    bucket = football_live_bucket(minute, status)
+    try:
+        with _conn() as conn:
+            inserted = record_feature_provenance(
+                conn,
+                league=league,
+                prediction_id=(
+                    f"football-live:{league}:{home_team}:{away_team}:"
+                    f"{now.strftime('%Y-%m-%d')}"
+                ),
+                snapshot_kind="football_live_neural",
+                model_version="football-neural-live-v4",
+                feature_values=dict(zip(FOOTBALL_FEATURE_COLS, feat)),
+                source_metadata={
+                    "provider": "live_scoreboard",
+                    "source_timestamp_missing": True,
+                    "home_team": home_team,
+                    "away_team": away_team,
+                    "minute": minute,
+                    "status": status,
+                    "minute_bucket": bucket,
+                },
+                captured_at=generated_at,
+                generated_at=generated_at,
+                cutoff_at=generated_at,
+                missing_flags={"source_timestamp_missing": True},
+                # lead_changes is approximated at serving time (known skew).
+                fallback_flags={},
+                dedup_key=f"m{bucket:02d}",
+            )
+            conn.commit()
+            return inserted
+    except Exception:
+        note_capture_failure("football_live_neural")
+        log.exception("Football live feature provenance capture failed")
+        return False
+
+
+def nn_live(home_team, away_team, league, minute, home_score, away_score,
+            status=None):
     if nn_model is None or nn_scaler is None or dc_lookup is None:
         return None
     goals_so_far  = home_score + away_score
@@ -280,34 +341,10 @@ def nn_live(home_team, away_team, league, minute, home_score, away_score):
     X = nn_scaler.transform(np.array([feat], dtype="float32")).astype("float32")
     with torch.no_grad():
         logits = nn_model(torch.tensor(X)).numpy()[0]
-    generated_at = datetime.now(timezone.utc).isoformat()
-    try:
-        with _conn() as conn:
-            record_feature_provenance(
-                conn,
-                league=league,
-                prediction_id=(
-                    f"football-live:{league}:{home_team}:{away_team}:"
-                    f"{minute}:{home_score}:{away_score}"
-                ),
-                snapshot_kind="football_live_neural",
-                model_version="football-neural-live-v4",
-                feature_values=dict(zip(FOOTBALL_FEATURE_COLS, feat)),
-                source_metadata={
-                    "provider": "live_scoreboard",
-                    "source_timestamp_missing": True,
-                    "home_team": home_team,
-                    "away_team": away_team,
-                    "minute": minute,
-                },
-                captured_at=generated_at,
-                generated_at=generated_at,
-                cutoff_at=generated_at,
-                missing_flags={"source_timestamp_missing": True},
-            )
-            conn.commit()
-    except Exception:
-        log.exception("Football live feature provenance capture failed")
+    capture_football_live_provenance(
+        league=league, home_team=home_team, away_team=away_team,
+        minute=minute, status=status, feat=feat,
+    )
     z = logits / nn_T; z -= z.max()
     p = np.exp(z); p /= p.sum()
     return [round(float(p[2])*100,1), round(float(p[1])*100,1), round(float(p[0])*100,1)]
@@ -807,7 +844,7 @@ async def match(request: Request):
                     float(recorded_prediction["pre_dc_away"]),
                 ]
             posterior = nn_live(home_name, away_name, active_league,
-                               int(minute), h_score, a_score)
+                               int(minute), h_score, a_score, status=status)
             absent_home = snap["absent_home"]
             absent_away = snap["absent_away"]
 
@@ -887,7 +924,7 @@ async def match(request: Request):
         prior = dc_pregame(home_name, away_name, active_league)
         if status not in ("Not Started",):
             posterior = nn_live(home_name, away_name, active_league,
-                               int(minute), h_score, a_score)
+                               int(minute), h_score, a_score, status=status)
         home_theme     = get_theme_for_team(home_name)
         away_theme     = get_theme_for_team(away_name)
         home_colour    = home_theme["primary"]
@@ -946,6 +983,7 @@ async def match(request: Request):
                     posterior = nn_live(
                         home_name, away_name, active_league,
                         safe_min, featured["h_score"], featured["a_score"],
+                        status=featured["status"],
                     )
 
         # Lineup-adjusted odds (only when confirmed lineups available)
@@ -1289,7 +1327,7 @@ async def match(request: Request):
                 safe_min = int(minute) if minute else 0
                 posterior = nn_live(
                     home_name, away_name, active_league,
-                    safe_min, h_score, a_score,
+                    safe_min, h_score, a_score, status=status,
                 )
 
         # Always try football-data.org — works for FINISHED matches
@@ -1389,7 +1427,8 @@ async def match(request: Request):
 
             if status not in ("Not Started","","") and safe_minute > 0:
                 posterior = nn_live(home_name, away_name, active_league,
-                                    safe_minute, h_score, a_score)
+                                    safe_minute, h_score, a_score,
+                                    status=status)
 
             # Scoreline probability matrix (always shown -- pre-game prediction)
             matrix_svg = build_scoreline_svg(

@@ -219,10 +219,12 @@ from fan_votes import (
     get_vote_summary,
     init_fan_votes,
 )
+from feature_provenance import capture_failure_counts
 from predictions import (DB_PATH as FOOTBALL_PREDICTIONS_DB, init_db,
                          log_pre_lineup, log_post_lineup,
                          log_result, get_all_predictions,
-                         save_match_snapshot, get_match_snapshot)
+                         save_match_snapshot, get_match_snapshot,
+                         adjusted_logged_before_kickoff)
 
 _nba_db = None
 
@@ -1487,6 +1489,8 @@ async def admin_metrics(request: Request):
         "duration_ms_max": round(metrics["duration_ms_max"], 2),
         "slow_requests": metrics["slow_requests"],
         "status_counts": dict(metrics["status_counts"]),
+        # Swallowed feature-provenance capture failures since start (WS2.6).
+        "provenance_capture_failures": capture_failure_counts(),
     })
 
 
@@ -1694,9 +1698,13 @@ async def history_page(request: Request):
                     int(prediction["pre_pred"] == prediction["actual_result"])
                     if prediction["pre_pred"] else None
                 )
+                # Adjusted snapshots saved at/after kickoff are not pregame
+                # predictions; they are shown as unscored.
                 prediction["adj_correct"] = (
                     int(prediction["adj_pred"] == prediction["actual_result"])
-                    if prediction["adj_pred"] else None
+                    if prediction["adj_pred"]
+                    and adjusted_logged_before_kickoff(prediction)
+                    else None
                 )
 
         # Apply league filter
@@ -1731,7 +1739,7 @@ async def history_page(request: Request):
                         "adj_accuracy": 0, "adj_correct": 0, "adj_total": 0}
             pre_total   = len(fin)
             pre_correct = sum(1 for p in fin if p.get("pre_correct") == 1)
-            adj_set     = [p for p in fin if p.get("adj_logged_at")]
+            adj_set     = [p for p in fin if p.get("adj_correct") is not None]
             adj_correct = sum(1 for p in adj_set if p.get("adj_correct") == 1)
             return {
                 "total_logged"  : len(preds),

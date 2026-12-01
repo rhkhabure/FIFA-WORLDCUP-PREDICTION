@@ -374,26 +374,76 @@ def log_pre_lineup(
                   dc_home, dc_draw, dc_away, dc_lam, dc_mu, now,
                   json.dumps(input_metadata, sort_keys=True) if input_metadata else None,
                   rating_lam_factor, rating_mu_factor, rating_version))
-        conn.commit()
-    with _conn() as provenance_conn:
+        metadata = dict(input_metadata or {})
+        dc_inputs = metadata.get("dc_inputs")
+        feature_values = (
+            {
+                **dc_inputs,
+                "rating_lam_factor": rating_lam_factor,
+                "rating_mu_factor": rating_mu_factor,
+            }
+            if dc_inputs else {}
+        )
         record_feature_provenance(
-            provenance_conn,
+            conn,
             league=league,
             prediction_id=match_id,
             snapshot_kind="football_pre_lineup",
             model_version=rating_version,
-            feature_values={
-                "dc_home": dc_home,
-                "dc_draw": dc_draw,
-                "dc_away": dc_away,
-                "dc_lam": dc_lam,
-                "dc_mu": dc_mu,
+            # Model inputs, not outputs (plan WS2.3). Outputs are kept in the
+            # metadata so the row still documents what was published.
+            feature_values=feature_values,
+            source_metadata={
+                **metadata,
+                "outputs": {
+                    "dc_home": dc_home,
+                    "dc_draw": dc_draw,
+                    "dc_away": dc_away,
+                    "dc_lam": dc_lam,
+                    "dc_mu": dc_mu,
+                },
             },
-            source_metadata=input_metadata,
+            captured_at=now,
+            generated_at=now,
             cutoff_at=kickoff_utc,
-            missing_flags={"source_timestamps": True},
+            missing_flags={
+                "source_timestamps": True,
+                "dc_inputs": not dc_inputs,
+            },
+            fallback_flags={
+                "home_prior_fallback": bool(
+                    metadata.get("home", {}).get("prior_fallback")
+                ),
+                "away_prior_fallback": bool(
+                    metadata.get("away", {}).get("prior_fallback")
+                ),
+            },
         )
-        provenance_conn.commit()
+        conn.commit()
+
+
+def _parse_utc(value: str | None) -> datetime | None:
+    """Parse a stored timestamp (``...Z`` or ``+00:00``) into aware UTC."""
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def adjusted_logged_before_kickoff(prediction: dict) -> bool:
+    """True only when the lineup-adjusted snapshot was saved before kickoff.
+
+    Adjusted rows saved after kickoff are not pregame predictions and must not
+    count towards adjusted accuracy.
+    """
+    logged = _parse_utc(prediction.get("adj_logged_at"))
+    kickoff = _parse_utc(prediction.get("kickoff_utc"))
+    return bool(logged and kickoff and logged < kickoff)
 
 
 def log_post_lineup(
@@ -406,23 +456,53 @@ def log_post_lineup(
     latency_ms: float | None = None,
     cache_age_seconds: float | None = None,
     feature_snapshot: dict | None = None,
-):
+    now: datetime | None = None,
+) -> bool:
     """
     Insert snapshot 2 (post-lineup adjusted odds).
-    Skips if match_id already has an adj_logged_at entry.
+
+    Returns True when the snapshot was written. Skips if the match already has
+    an adj_logged_at entry, and refuses to write at or after kickoff.
+    The prediction update and its feature provenance share one transaction.
     """
-    now = datetime.now(timezone.utc).isoformat()
+    now_dt = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    now_iso = now_dt.isoformat()
     with _conn() as conn:
         existing = conn.execute(
-            "SELECT adj_logged_at FROM predictions WHERE match_id=?",
+            "SELECT adj_logged_at, kickoff_utc, league FROM predictions "
+            "WHERE match_id=?",
             (match_id,)
         ).fetchone()
 
         if not existing:
-            return  # pre snapshot must exist first
+            return False  # pre snapshot must exist first
         if existing["adj_logged_at"]:
-            return  # already logged — never overwrite
+            return False  # already logged — never overwrite
 
+        kickoff = _parse_utc(existing["kickoff_utc"])
+        if kickoff is None or now_dt >= kickoff:
+            reason = "after_kickoff" if kickoff else "kickoff_unknown"
+            conn.execute(
+                """UPDATE predictions
+                   SET adj_status=?, adj_reason=?, adj_source=?, adj_source_at=?
+                   WHERE match_id=? AND adj_logged_at IS NULL""",
+                ("rejected", reason, source, now_iso, match_id),
+            )
+            conn.commit()
+            record_adjustment_attempt(
+                match_id=match_id,
+                status="rejected",
+                reason=reason,
+                source=source,
+                provider_match_id=provider_match_id,
+                source_at=now_iso,
+                observed_at=now_iso,
+                latency_ms=latency_ms,
+                cache_age_seconds=cache_age_seconds,
+            )
+            return False
+
+        league = existing["league"] or "pl"
         conn.execute("""
             UPDATE predictions SET
                 adj_home=?, adj_draw=?, adj_away=?,
@@ -433,12 +513,10 @@ def log_post_lineup(
             WHERE match_id=?
         """, (adj_home, adj_draw, adj_away, adj_lam, adj_mu,
               json.dumps(absent_home), json.dumps(absent_away),
-              now, "complete", None, source, now, match_id))
-        conn.commit()
-    with _conn() as provenance_conn:
+              now_iso, "complete", None, source, now_iso, match_id))
         record_feature_provenance(
-            provenance_conn,
-            league="pl",
+            conn,
+            league=league,
             prediction_id=match_id,
             snapshot_kind="football_post_lineup",
             model_version="lineup-adjusted-v1",
@@ -455,28 +533,30 @@ def log_post_lineup(
                 "cache_age_seconds": cache_age_seconds,
                 "source_timestamps": {
                     "lineup_provider": (
-                        (
-                            datetime.now(timezone.utc)
-                            - timedelta(seconds=cache_age_seconds)
-                        ).isoformat()
+                        (now_dt - timedelta(seconds=cache_age_seconds)).isoformat()
                         if cache_age_seconds is not None
                         else None
                     ),
                 },
             },
-            missing_flags={"source_timestamps": True},
+            captured_at=now_iso,
+            generated_at=now_iso,
+            cutoff_at=existing["kickoff_utc"],
+            missing_flags={"source_timestamps": cache_age_seconds is None},
         )
-        provenance_conn.commit()
+        conn.commit()
     record_adjustment_attempt(
         match_id=match_id,
         status="complete",
         reason="lineup_confirmed",
         source=source,
         provider_match_id=provider_match_id,
-        source_at=now,
+        source_at=now_iso,
+        observed_at=now_iso,
         latency_ms=latency_ms,
         cache_age_seconds=cache_age_seconds,
     )
+    return True
 
 
 def log_adjustment_attempt(
@@ -701,7 +781,10 @@ def get_accuracy_stats(
     finished = [p for p in preds if p.get("actual_result")]
 
     pre_scored = [p for p in finished if p.get("pre_correct") is not None]
-    adj_scored = [p for p in finished if p.get("adj_correct") is not None]
+    adj_scored = [
+        p for p in finished
+        if p.get("adj_correct") is not None and adjusted_logged_before_kickoff(p)
+    ]
 
     def acc(lst, key):
         if not lst:

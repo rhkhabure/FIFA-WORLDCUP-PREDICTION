@@ -4,15 +4,55 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import sqlite3
+import threading
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Mapping
 
 SCHEMA_VERSION = "feature-provenance-v1"
 
+log = logging.getLogger(__name__)
+_failure_lock = threading.Lock()
+_capture_failures: Counter = Counter()
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def normalize_utc(value: str | datetime | None) -> str | None:
+    """Return one canonical UTC format (``isoformat`` with ``+00:00``).
+
+    Accepts ``...Z``, ``+00:00`` and other offsets. Naive values are treated as
+    UTC. Unparseable values raise ValueError rather than being stored as-is.
+    """
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        parsed = value
+    else:
+        parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
+def note_capture_failure(snapshot_kind: str) -> None:
+    """Count a swallowed provenance-capture failure (shown in /admin/metrics)."""
+    with _failure_lock:
+        _capture_failures[snapshot_kind] += 1
+
+
+def capture_failure_counts() -> dict[str, int]:
+    with _failure_lock:
+        return dict(sorted(_capture_failures.items()))
+
+
+def reset_capture_failures() -> None:
+    with _failure_lock:
+        _capture_failures.clear()
 
 
 def ensure_feature_provenance_table(connection: sqlite3.Connection) -> None:
@@ -39,6 +79,17 @@ def ensure_feature_provenance_table(connection: sqlite3.Connection) -> None:
         """CREATE INDEX IF NOT EXISTS idx_feature_provenance_prediction
            ON feature_provenance (league, prediction_id, snapshot_kind)"""
     )
+    columns = {
+        row[1] for row in connection.execute("PRAGMA table_info(feature_provenance)")
+    }
+    if "dedup_key" not in columns:
+        connection.execute("ALTER TABLE feature_provenance ADD COLUMN dedup_key TEXT")
+    # One live vector per game and time bucket (plan WS2.1).
+    connection.execute(
+        """CREATE UNIQUE INDEX IF NOT EXISTS idx_feature_provenance_dedup
+           ON feature_provenance (snapshot_kind, prediction_id, dedup_key)
+           WHERE dedup_key IS NOT NULL"""
+    )
 
 
 def record_feature_provenance(
@@ -55,21 +106,34 @@ def record_feature_provenance(
     cutoff_at: str | None = None,
     missing_flags: Mapping[str, object] | None = None,
     fallback_flags: Mapping[str, object] | None = None,
-) -> None:
+    dedup_key: str | None = None,
+) -> bool:
+    """Insert one provenance row; returns False when a dedup_key already exists.
+
+    Timestamps are stored in one canonical UTC format (plan WS2.8).
+    """
     ensure_feature_provenance_table(connection)
+    missing_flags = dict(missing_flags or {})
+    try:
+        cutoff_at = normalize_utc(cutoff_at)
+    except (TypeError, ValueError):
+        # Never lose the prediction over a malformed deadline; record the gap.
+        cutoff_at = None
+        missing_flags["cutoff_unparseable"] = True
     values = dict(feature_values or {})
     schema = list(values.keys())
     schema_hash = hashlib.sha256(
         json.dumps(schema, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
     status = "complete" if values else "incomplete"
-    connection.execute(
-        """INSERT INTO feature_provenance
+    verb = "INSERT OR IGNORE" if dedup_key is not None else "INSERT"
+    cursor = connection.execute(
+        f"""{verb} INTO feature_provenance
            (league, prediction_id, snapshot_kind, model_version,
             schema_version, feature_schema_hash, feature_values_json,
             source_metadata_json, captured_at, generated_at, cutoff_at,
-            status, missing_flags_json, fallback_flags_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            status, missing_flags_json, fallback_flags_json, dedup_key)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             league,
             str(prediction_id),
@@ -79,11 +143,13 @@ def record_feature_provenance(
             schema_hash,
             json.dumps(values, sort_keys=True) if values else None,
             json.dumps(dict(source_metadata or {}), sort_keys=True),
-            captured_at or _now(),
-            generated_at or _now(),
+            normalize_utc(captured_at) or _now(),
+            normalize_utc(generated_at) or _now(),
             cutoff_at,
             status,
-            json.dumps(dict(missing_flags or {}), sort_keys=True),
+            json.dumps(missing_flags, sort_keys=True),
             json.dumps(dict(fallback_flags or {}), sort_keys=True),
+            dedup_key,
         ),
     )
+    return cursor.rowcount == 1

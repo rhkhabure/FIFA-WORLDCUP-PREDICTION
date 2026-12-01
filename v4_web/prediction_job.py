@@ -49,11 +49,42 @@ def _imports():
             log_result, get_all_predictions, log_adjustment_attempt)
 
 
-def _dc_probs(home_name: str, away_name: str, priors_db: dict,
-              league_key: str) -> tuple | None:
+def select_lineup_candidates(predictions: list[dict], now_utc: datetime):
+    """Fixtures that should be checked for a confirmed lineup right now.
+
+    Only fixtures inside the pregame lineup window qualify (from
+    fotmob.LINEUP_LEAD_BEFORE_KICKOFF before kickoff until kickoff). Earlier
+    fixtures are not attempted, so they do not flood the attempt log, and
+    later ones are no longer pregame. Returns (prediction, YYYYMMDD) pairs,
+    where the date is the fixture's own UTC kickoff date.
     """
-    Compute DC pre-game probabilities for a fixture.
-    Returns (home%, draw%, away%, lam, mu) or None if teams not in priors.
+    from fotmob import _parse_kickoff, lineup_window_is_open
+
+    candidates = []
+    for p in predictions:
+        if not p.get("pre_logged_at") or p.get("adj_logged_at"):
+            continue
+        if p.get("actual_result"):
+            continue
+        if p.get("league", "pl") == "seriea":
+            continue
+        if not lineup_window_is_open(p.get("kickoff_utc"), now_utc):
+            continue
+        kickoff = _parse_kickoff(p.get("kickoff_utc"))
+        candidates.append((p, kickoff.strftime("%Y%m%d")))
+    return candidates
+
+
+DRAW_PROPENSITY_PREGAME = 0.10
+
+
+def _resolve_dc_inputs(
+    home_name: str, away_name: str, priors_db: dict, league_key: str
+) -> dict:
+    """Resolve the Dixon-Coles inputs used for one fixture.
+
+    Single source for both the prediction and its provenance record, so the
+    logged inputs are exactly the ones the model used (plan WS2.3).
     """
     try:
         from v4_backend.feature_builder import TEAM_NAME_ALIASES
@@ -61,8 +92,6 @@ def _dc_probs(home_name: str, away_name: str, priors_db: dict,
         # Keep fixture logging testable when this module is imported from v4_web.
         TEAM_NAME_ALIASES = {}
     from routes.match import get_effective_gamma
-    from model_updates import get_football_match_factors
-    from scipy.stats import poisson
 
     league_data = priors_db.get(league_key, {})
     teams       = league_data.get("teams", {})
@@ -79,14 +108,45 @@ def _dc_probs(home_name: str, away_name: str, priors_db: dict,
     q25a = float(np.percentile(all_alpha, 25))
     q75b = float(np.percentile(all_beta,  75))
 
-    h_alpha = h.get("alpha", q25a)
-    h_beta  = h.get("beta",  q75b)
-    a_alpha = a.get("alpha", q25a)
-    a_beta  = a.get("beta",  q75b)
+    return {
+        "home_canonical": hk,
+        "away_canonical": ak,
+        "home_alpha": float(h.get("alpha", q25a)),
+        "home_beta": float(h.get("beta", q75b)),
+        "away_alpha": float(a.get("alpha", q25a)),
+        "away_beta": float(a.get("beta", q75b)),
+        "home_prior_fallback": "alpha" not in h or "beta" not in h,
+        "away_prior_fallback": "alpha" not in a or "beta" not in a,
+        "gamma": float(get_effective_gamma(meta.get("gamma_home_advantage", 1.25))),
+        "rho": float(meta.get("rho_draw_correction", 0.0)),
+        "draw_propensity": DRAW_PROPENSITY_PREGAME,
+    }
 
-    gamma = get_effective_gamma(meta.get("gamma_home_advantage", 1.25))
-    rho   = meta.get("rho_draw_correction",  0.0)
-    dp    = 0.10   # draw propensity
+
+def _priors_sha256(priors_path: Path) -> str | None:
+    import hashlib
+
+    if not priors_path.is_file():
+        return None
+    return hashlib.sha256(priors_path.read_bytes()).hexdigest()
+
+
+def _dc_probs(home_name: str, away_name: str, priors_db: dict,
+              league_key: str) -> tuple | None:
+    """
+    Compute DC pre-game probabilities for a fixture.
+    Returns (home%, draw%, away%, lam, mu) or None if teams not in priors.
+    """
+    from model_updates import get_football_match_factors
+    from scipy.stats import poisson
+
+    inputs = _resolve_dc_inputs(home_name, away_name, priors_db, league_key)
+    hk, ak = inputs["home_canonical"], inputs["away_canonical"]
+    h_alpha, h_beta = inputs["home_alpha"], inputs["home_beta"]
+    a_alpha, a_beta = inputs["away_alpha"], inputs["away_beta"]
+    gamma = inputs["gamma"]
+    rho   = inputs["rho"]
+    dp    = inputs["draw_propensity"]
 
     from constants import MATCH_LEAGUES
     rating_league = next(
@@ -157,9 +217,22 @@ def _dc_input_metadata(
     )
     home_canonical = TEAM_NAME_ALIASES.get(home_name, home_name)
     away_canonical = TEAM_NAME_ALIASES.get(away_name, away_name)
+    try:
+        resolved = _resolve_dc_inputs(home_name, away_name, priors_db, league_key)
+        dc_inputs = {
+            key: resolved[key]
+            for key in (
+                "home_alpha", "home_beta", "away_alpha", "away_beta",
+                "gamma", "rho", "draw_propensity",
+            )
+        }
+    except Exception:
+        dc_inputs = None
     return {
         "source": "v4_priors",
         "league": league_key,
+        "priors_sha256": _priors_sha256(priors_path),
+        "dc_inputs": dc_inputs,
         "source_timestamps": {
             "priors_artifact": priors_captured_at,
         },
@@ -362,27 +435,19 @@ async def run_prediction_job(priors_db: dict, league_key: str):
     # ── Step 2: Check for confirmed lineups → snapshot 2 ───────────────────
     if fotmob_ok():
         existing = get_all_predictions(season)
-        needs_lineup = [
-            p for p in existing
-            if p["pre_logged_at"] and not p["adj_logged_at"]
-            and not p["actual_result"]  # not finished yet
-            and p.get("league", "pl") != "seriea"
-        ]
+        needs_lineup = select_lineup_candidates(existing, now_utc)
 
-        # Pre-warm FotMob date cache ONCE before the loop.
-        # get_fotmob_match_id() calls get_matches_by_date internally —
-        # without this, it fires one API call per fixture (50+ calls = 429).
-        # _refresh_date_cache_if_stale() fetches only if cache is stale,
-        # so this is at most 1 credit per cycle, not 50.
-        if needs_lineup:
+        # Pre-warm the FotMob date feed once per fixture date before the loop.
+        # get_fotmob_match_id() reads this cache; without it every fixture
+        # would trigger its own date request.
+        for date_str in sorted({d for _, d in needs_lineup}):
             try:
                 from fotmob import _refresh_date_cache_if_stale
-                today_str = now_utc.strftime("%Y%m%d")
-                _refresh_date_cache_if_stale(today_str)
+                _refresh_date_cache_if_stale(date_str)
             except Exception as e:
                 print(f"[prediction_job] FotMob cache warm error: {e}")
 
-        for p in needs_lineup:
+        for p, fixture_date in needs_lineup:
             mid   = p["match_id"]
             home  = p["home_team"]
             away  = p["away_team"]
@@ -390,8 +455,7 @@ async def run_prediction_job(priors_db: dict, league_key: str):
             attempt_started = time.perf_counter()
 
             try:
-                today_str = now_utc.strftime("%Y%m%d")
-                fotmob_id = get_fotmob_match_id(home, away, today_str)
+                fotmob_id = get_fotmob_match_id(home, away, fixture_date)
                 if not fotmob_id:
                     log_adjustment_attempt(mid, "unavailable", "match_id_not_found")
                     continue
@@ -420,7 +484,7 @@ async def run_prediction_job(priors_db: dict, league_key: str):
                 absent_h = get_absent_key_players(home, lineup["home_players"])
                 absent_a = get_absent_key_players(away, lineup["away_players"])
 
-                log_post_lineup(
+                written = log_post_lineup(
                     match_id=mid,
                     adj_home=adj[0], adj_draw=adj[1], adj_away=adj[2],
                     adj_lam=adj_lam, adj_mu=adj_mu,
@@ -430,7 +494,8 @@ async def run_prediction_job(priors_db: dict, league_key: str):
                     latency_ms=latency_ms,
                     cache_age_seconds=cache_age_seconds,
                 )
-                print(f"[prediction_job] lineup logged: {home} v {away}")
+                if written:
+                    print(f"[prediction_job] lineup logged: {home} v {away}")
 
             except Exception as e:
                 log_adjustment_attempt(

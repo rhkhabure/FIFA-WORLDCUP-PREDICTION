@@ -201,7 +201,7 @@
         <div class="stat-val" style="color:{% if stats.adj_accuracy >= 55 %}#10b981{% elif stats.adj_accuracy >= 40 %}#f59e0b{% else %}#ef4444{% endif %}">
             {{ stats.adj_accuracy }}%
         </div>
-        <div class="stat-sub">{{ stats.adj_correct }}/{{ stats.adj_total }} with lineup data</div>
+        <div class="stat-sub">{{ stats.adj_correct }}/{{ stats.adj_total }} lineup snapshots saved before kickoff</div>
         {% else %}
         <div class="stat-val" style="color:var(--text-muted)">—</div>
         <div class="stat-sub">No lineup data yet</div>

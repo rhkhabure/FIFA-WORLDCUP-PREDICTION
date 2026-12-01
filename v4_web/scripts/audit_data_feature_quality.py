@@ -93,35 +93,47 @@ def _scaler_width(path: Path) -> int | None:
         return None
 
 
-def _artifact_feature_count(path: Path) -> int | None:
+def _artifact_feature_cols(path: Path) -> list[str] | None:
     if not path.is_file():
         return None
     try:
         raw = torch.load(path, map_location="cpu", weights_only=True)
         if isinstance(raw, dict) and isinstance(raw.get("feature_cols"), list):
-            return len(raw["feature_cols"])
+            return [str(name) for name in raw["feature_cols"]]
     except Exception:
         return None
     return None
 
 
+def _artifact_feature_count(path: Path) -> int | None:
+    cols = _artifact_feature_cols(path)
+    return len(cols) if cols is not None else None
+
+
 def artifact_contract() -> dict:
     from nba_model import FEATURE_COLS as nba_feature_cols
-    from common import FEATURE_COLS as football_feature_cols
+    from model_contract import FOOTBALL_FEATURE_COLS
+
+    football_feature_cols = list(FOOTBALL_FEATURE_COLS)
+    nba_feature_cols = list(nba_feature_cols)
 
     football_scaler = FOOTBALL_MODEL_DIR / "scaler_v4.pkl"
     football_weights = FOOTBALL_MODEL_DIR / "football_v4.pth"
     nba_config_path = NBA_MODEL_DIR / "model_config.json"
     nba_config = json.loads(nba_config_path.read_text(encoding="utf-8"))
     nba_declared = nba_config.get("model_config", {}).get("n_features")
-    nba_feature_config = nba_config.get("feature_cols", [])
+    nba_feature_config = list(nba_config.get("feature_cols", []))
+    football_artifact_cols = _artifact_feature_cols(football_weights)
+    football_order_matches = football_artifact_cols == football_feature_cols
     contract = {
         "football": {
+            "runtime_source": "model_contract.FOOTBALL_FEATURE_COLS",
             "runtime_feature_count": len(football_feature_cols),
             "artifact_feature_count": _artifact_feature_count(football_weights),
             "scaler_feature_count": _scaler_width(football_scaler),
             "weight_input_count": _weight_input_width(football_weights),
-            "matches": (
+            "feature_order_matches_artifact": football_order_matches,
+            "matches": football_order_matches and (
                 len(football_feature_cols)
                 == _artifact_feature_count(football_weights)
                 == _scaler_width(football_scaler)
@@ -135,7 +147,7 @@ def artifact_contract() -> dict:
             "scaler_feature_count": _scaler_width(NBA_MODEL_DIR / "scaler_v3.pkl"),
             "weight_input_count": _weight_input_width(NBA_MODEL_DIR / "win_prob_net_v3.pth"),
             "feature_order_matches_config": nba_feature_cols == nba_feature_config,
-            "matches": (
+            "matches": nba_feature_cols == nba_feature_config and (
                 len(nba_feature_cols) == len(nba_feature_config)
                 == nba_declared == _scaler_width(NBA_MODEL_DIR / "scaler_v3.pkl")
                 == _weight_input_width(NBA_MODEL_DIR / "win_prob_net_v3.pth")
@@ -208,13 +220,22 @@ def feature_provenance_quality(path: Path) -> dict:
         rows = read_rows(path, "SELECT * FROM feature_provenance")
     except sqlite3.OperationalError:
         return {"status": "not_persisted"}
+    # cutoff_at is the decision deadline (kickoff/tip for pregame snapshots,
+    # the generation time for live ones). A vector generated after its
+    # deadline is the violation.
     violations = 0
+    checked = 0
+    cutoff_missing = 0
     source_timestamp_observations = 0
     for row in rows:
         generated = parse_timestamp(row["generated_at"])
         cutoff = parse_timestamp(row["cutoff_at"])
-        if cutoff and generated and cutoff > generated:
-            violations += 1
+        if not (cutoff and generated):
+            cutoff_missing += 1
+        else:
+            checked += 1
+            if generated > cutoff:
+                violations += 1
         try:
             metadata = json.loads(row["source_metadata_json"] or "{}")
             timestamps = metadata.get("source_timestamps", {})
@@ -231,7 +252,9 @@ def feature_provenance_quality(path: Path) -> dict:
             Counter(row["snapshot_kind"] for row in rows).items()
         )),
         "by_status": dict(sorted(Counter(row["status"] for row in rows).items())),
-        "cutoff_after_generation_violations": violations,
+        "generated_after_cutoff_violations": violations,
+        "cutoff_ordering_checked": checked,
+        "cutoff_missing": cutoff_missing,
         "source_timestamp_observations": source_timestamp_observations,
         "missing_source_timestamp_flags": sum(
             '"source_timestamps": true' in (row["missing_flags_json"] or "")

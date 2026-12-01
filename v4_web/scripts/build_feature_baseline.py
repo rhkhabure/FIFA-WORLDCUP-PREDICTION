@@ -34,11 +34,52 @@ def _histogram(values: np.ndarray) -> tuple[list[float], list[float]]:
     )
 
 
+SPLIT_METHODS = ("group_shuffle_two_stage",)
+
+
+def select_split(frame: pd.DataFrame, spec: dict) -> np.ndarray:
+    """Return the row positions of the requested subset of a training split.
+
+    ``group_shuffle_two_stage`` reproduces the training notebooks: a
+    GroupShuffleSplit holds out ``test_size`` of groups, then a second one
+    holds out ``val_size`` of the remainder for validation.
+    """
+    from sklearn.model_selection import GroupShuffleSplit
+
+    method = spec.get("method")
+    if method not in SPLIT_METHODS:
+        raise ValueError(f"Unsupported split method: {method!r}")
+    subset = spec.get("subset", "train")
+    if subset not in ("train", "val", "test"):
+        raise ValueError(f"Unsupported split subset: {subset!r}")
+    groups = frame[spec["group_col"]].to_numpy()
+    positions = np.arange(len(frame))
+    seed = int(spec["seed"])
+    first = GroupShuffleSplit(
+        n_splits=1, test_size=float(spec["test_size"]), random_state=seed
+    )
+    trainval, test = next(first.split(positions, groups=groups))
+    if subset == "test":
+        return test
+    second = GroupShuffleSplit(
+        n_splits=1, test_size=float(spec["val_size"]), random_state=seed
+    )
+    train_rel, val_rel = next(second.split(trainval, groups=groups[trainval]))
+    return trainval[train_rel] if subset == "train" else trainval[val_rel]
+
+
+def _positions_sha256(positions: np.ndarray) -> str:
+    ordered = np.sort(np.asarray(positions, dtype=np.int64))
+    return hashlib.sha256(ordered.tobytes()).hexdigest()
+
+
 def build_baseline(
     source: Path,
     feature_cols: list[str],
     version: str,
     source_label: str,
+    split_spec: dict | None = None,
+    known_skews: list[str] | None = None,
 ) -> dict:
     if source.suffix.lower() == ".parquet":
         frame = pd.read_parquet(source)
@@ -46,6 +87,16 @@ def build_baseline(
         frame = pd.read_csv(source)
     else:
         raise ValueError(f"Unsupported training source format: {source.suffix}")
+    source_rows = int(len(frame))
+    split_sha256 = None
+    if split_spec is not None:
+        positions = select_split(frame, split_spec)
+        split_sha256 = _positions_sha256(positions)
+        frame = frame.iloc[positions]
+    known_skews = list(known_skews or [])
+    unknown = [name for name in known_skews if name not in feature_cols]
+    if unknown:
+        raise ValueError(f"Known skews are not baseline features: {unknown}")
 
     missing = [column for column in feature_cols if column not in frame.columns]
     if missing:
@@ -77,8 +128,12 @@ def build_baseline(
         "version": version,
         "source": source_label,
         "source_sha256": _sha256(source),
+        "source_rows": source_rows,
         "rows": int(len(frame)),
+        "split_spec": split_spec,
+        "split_sha256": split_sha256,
         "feature_columns": feature_cols,
+        "known_skews": known_skews,
         "features": features,
     }
 
@@ -92,12 +147,35 @@ def main() -> int:
     parser.add_argument("--version", required=True)
     parser.add_argument("--source-label", required=True)
     parser.add_argument("--json-out", type=Path, required=True)
+    parser.add_argument(
+        "--split-spec",
+        type=Path,
+        help="JSON split definition; the baseline covers only that subset.",
+    )
+    parser.add_argument(
+        "--allow-full-source",
+        action="store_true",
+        help="Build from every row (no split). Not valid for drift gates.",
+    )
+    parser.add_argument(
+        "--known-skews",
+        default="",
+        help="Comma-separated features with documented train/serve skew.",
+    )
     args = parser.parse_args()
+    if not args.split_spec and not args.allow_full_source:
+        parser.error("--split-spec is required (or pass --allow-full-source)")
+    split_spec = (
+        json.loads(args.split_spec.read_text(encoding="utf-8"))
+        if args.split_spec else None
+    )
+    known_skews = [v.strip() for v in args.known_skews.split(",") if v.strip()]
     feature_cols = [value.strip() for value in args.feature_cols.split(",") if value.strip()]
     if not feature_cols:
         raise ValueError("--feature-cols must contain at least one column")
     baseline = build_baseline(
-        args.source, feature_cols, args.version, args.source_label
+        args.source, feature_cols, args.version, args.source_label,
+        split_spec=split_spec, known_skews=known_skews,
     )
     args.json_out.parent.mkdir(parents=True, exist_ok=True)
     args.json_out.write_text(json.dumps(baseline, indent=2, sort_keys=True), encoding="utf-8")

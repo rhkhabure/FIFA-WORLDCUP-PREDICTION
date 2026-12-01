@@ -319,6 +319,21 @@ Order of priority:
   telemetry only began 2026-12-01 08:40 UTC; since then every attempt
   (5,967 across 221 fixtures by 15:14 UTC) has ended `match_id_not_found`.
   So this is a recent regression, not a feature that never worked.
+- **Root cause (found 2026-12-01):** since the 2026-11-20 commit, the FotMob
+  date feed and lineup fetch were allowed only from kickoff to kickoff + 4 h
+  (`_match_window_is_active`). A lineup could therefore only be found after
+  kickoff: all 41 adjusted rows logged since then are post-kickoff (51 of 67
+  timestamped adjusted rows overall), and they were counted in the adjusted
+  accuracy on `/history`. Separately, the job looked up every upcoming fixture
+  with today's date, so fixtures on other days always ended
+  `match_id_not_found`, about 27 times each.
+- **Fix (done 2026-12-01):** lineup window opens 90 min before kickoff; the job
+  only attempts fixtures inside that window, using the fixture's own date;
+  `log_post_lineup` refuses to write at or after kickoff (`rejected` /
+  `after_kickoff`), records the real league and writes provenance in the same
+  transaction; adjusted accuracy counts only snapshots saved before kickoff.
+  Post-kickoff rows stay in the table, unscored. Step 3 (provider change) is
+  only needed if pregame lineups still fail after this fix.
 - Step 1 (diagnosis, read-only): find what changed around 2026-11-29 to
   2026-12-01 (code changes in `prediction_job.py`/`fotmob.py`, the telemetry
   change itself, parse.bot credits or response format), and trace how a
@@ -387,11 +402,22 @@ A candidate is promoted only when **all** hold on the verified holdout:
 ## Implementation order
 
 1. Batch 1 (small, safe): WS0.1, 0.2, 0.5, 0.6, WS1 closure record, WS6 caveats.
-   **Done 2026-12-01** (uncommitted): pre-change backup and frozen manifests in
+   **Done 2026-12-01** (commit 0789a97): pre-change backup and frozen manifests in
    `C:\Users\rhkha\Documents\MeliosDira-backups\`; `scripts/runtime_smoke.py`
    added and wired into a new CI job; caveat shown on NBA hub, match, history
    and team pages (flag `NBA_PREGAME_CAVEAT` in `constants.py`).
 2. WS3 drift tooling + WS2 capture fixes, with tests.
+   **Done 2026-12-01**, together with P6.4 steps 1, 2 and 4 (see P6.4).
+   Extra defects found and fixed while doing it:
+   - The audit's cutoff check was inverted (it flagged `cutoff_at >
+     generated_at`, i.e. every valid pregame row). It now flags vectors
+     generated after their deadline.
+   - NBA live provenance used tip-off as `cutoff_at`; live rows now use the
+     generation time, like football.
+   - Football live provenance put minute and score in `prediction_id`, so
+     every poll looked like a separate game. It is now one id per match/day.
+   - The contract audit now compares feature names and order, not counts.
+   Not changed: existing rows (legacy; excluded by schema hash and filters).
 3. WS0.3, 0.7 (local paths and backups) and WS4 live capture.
 4. WS5 NBA rebuild and P6.4 lineup diagnosis, in parallel with 2–3.
 5. WS0.8 GPU training venv when the first neural retrain starts.

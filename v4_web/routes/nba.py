@@ -1521,7 +1521,8 @@ async def nba_live_poll(game_id: str, game_date: str = ""):
             pred.get("feature_cols", []),
             pred["feature_vector"],
             "nba-neural-live-v1",
-            cutoff_at=game.get("game_time_utc"),
+            game_status=status,
+            fallback_flags=snapshot.get("fallback_flags"),
         )
 
     home_score = game.get("home_score", 0)

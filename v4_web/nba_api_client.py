@@ -1113,6 +1113,14 @@ def _snapshot_from_scoreboard(
         "away_in_bonus":           0,
         "home_avail_delta":        home_avail_delta,
         "away_avail_delta":        away_avail_delta,
+        # Defaults above are not observations; provenance records them so the
+        # drift monitor can exclude these vectors (plan WS2.7).
+        "fallback_flags": {
+            "scoreboard_only": True,
+            "lead_changes_norm_default": True,
+            "possession_default": True,
+            "bonus_default": True,
+        },
     }
 
 

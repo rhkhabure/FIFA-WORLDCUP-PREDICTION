@@ -20,7 +20,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from constants import EAT, nba_team
-from feature_provenance import ensure_feature_provenance_table, record_feature_provenance
+from feature_provenance import (
+    ensure_feature_provenance_table,
+    note_capture_failure,
+    record_feature_provenance,
+)
 
 log = logging.getLogger(__name__)
 
@@ -337,30 +341,64 @@ def _record_pregame_provenance(
     _db.commit()
 
 
+def nba_live_bucket(values: dict) -> str | None:
+    """Quarter x 3-minute block, e.g. ``q2b1`` (plan WS2.1)."""
+    try:
+        quarter = int(values["quarter"])
+        elapsed_pct = float(values["quarter_time_elapsed_pct"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    period_len = 300.0 if quarter >= 5 else 720.0
+    blocks = int(period_len // 180)
+    block = min(int(max(elapsed_pct, 0.0) * period_len // 180), blocks - 1)
+    return f"q{quarter}b{block}"
+
+
 def record_live_feature_provenance(
     game_id: str,
     feature_cols: list[str],
     feature_vector: list[float] | None,
     model_version: str,
     *,
-    cutoff_at: str | None = None,
-) -> None:
-    """Persist one live neural feature snapshot when the vector is available."""
-    if _db is None or not feature_vector:
-        return
+    game_status: str | None = None,
+    fallback_flags: dict | None = None,
+    now: datetime | None = None,
+) -> bool:
+    """Persist one live vector per game and time bucket while the game is live.
+
+    Finished or pre-game views are not runtime observations (plan WS2.2).
+    cutoff_at is the generation time: a live vector's decision point is now.
+    Returns True when a new row was written.
+    """
+    if _db is None or not feature_vector or game_status != "live":
+        return False
     values = dict(zip(feature_cols, feature_vector))
-    record_feature_provenance(
-        _db,
-        league="nba",
-        prediction_id=str(game_id),
-        snapshot_kind="nba_live",
-        model_version=model_version,
-        feature_values=values,
-        source_metadata={"provider": "nba_live_snapshot"},
-        cutoff_at=cutoff_at,
-        missing_flags={},
-    )
-    _db.commit()
+    bucket = nba_live_bucket(values)
+    if bucket is None:
+        return False
+    generated_at = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
+    try:
+        inserted = record_feature_provenance(
+            _db,
+            league="nba",
+            prediction_id=str(game_id),
+            snapshot_kind="nba_live",
+            model_version=model_version,
+            feature_values=values,
+            source_metadata={"provider": "nba_live_snapshot", "bucket": bucket},
+            captured_at=generated_at,
+            generated_at=generated_at,
+            cutoff_at=generated_at,
+            missing_flags={},
+            fallback_flags=fallback_flags or {},
+            dedup_key=bucket,
+        )
+        _db.commit()
+        return inserted
+    except Exception:
+        note_capture_failure("nba_live")
+        log.exception("NBA live feature provenance capture failed")
+        return False
 
 
 def log_result(game_id: str, home_score: int, away_score: int) -> bool:

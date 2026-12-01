@@ -43,6 +43,9 @@ DATE_CACHE_TTL = 24 * 60 * 60
 MATCH_DETAIL_CACHE_TTL = 10 * 60
 LINEUP_RETRY_TTL = 15 * 60
 MATCH_WINDOW_AFTER_KICKOFF = 4 * 60 * 60
+# Lineups are usually published about an hour before kickoff. The lineup
+# adjustment is a pregame snapshot, so lookups must be allowed before kickoff.
+LINEUP_LEAD_BEFORE_KICKOFF = 90 * 60
 _api_cache_lock = threading.RLock()
 
 
@@ -124,8 +127,21 @@ def _match_window_is_active(kickoff_utc: str | None) -> bool:
     return kickoff <= now <= kickoff + timedelta(seconds=MATCH_WINDOW_AFTER_KICKOFF)
 
 
+def lineup_window_is_open(kickoff_utc: str | None, now: datetime | None = None) -> bool:
+    """True from LINEUP_LEAD_BEFORE_KICKOFF before kickoff until kickoff."""
+    kickoff = _parse_kickoff(kickoff_utc)
+    if not kickoff:
+        return False
+    now = now or datetime.now(timezone.utc)
+    lead = timedelta(seconds=LINEUP_LEAD_BEFORE_KICKOFF)
+    return kickoff - lead <= now < kickoff
+
+
 def _match_date_has_active_fixture(date_str: str) -> bool:
-    """Use logged kickoff times as the authority for whether today's feed is needed."""
+    """Use logged kickoff times as the authority for whether a date feed is needed.
+
+    A date is active from the pregame lineup window until the live window ends.
+    """
     from predictions import get_all_predictions
 
     now = datetime.now(timezone.utc)
@@ -140,7 +156,9 @@ def _match_date_has_active_fixture(date_str: str) -> bool:
         kickoff = _parse_kickoff(prediction.get("kickoff_utc"))
         if not kickoff or kickoff.strftime("%Y%m%d") != date_str:
             continue
-        if kickoff <= now <= kickoff + timedelta(seconds=MATCH_WINDOW_AFTER_KICKOFF):
+        opens = kickoff - timedelta(seconds=LINEUP_LEAD_BEFORE_KICKOFF)
+        closes = kickoff + timedelta(seconds=MATCH_WINDOW_AFTER_KICKOFF)
+        if opens <= now <= closes:
             return True
     return False
 
@@ -168,11 +186,16 @@ def get_lineup(
     """
     Fetch confirmed lineup for a match.
 
-    Lineup requests are match-window-gated. Confirmed lineups persist; empty
-    responses are retried after a short cooldown.
+    Lineup requests are allowed in the pregame lineup window and the live
+    match window. Confirmed lineups persist; empty responses are retried after
+    a short cooldown.
     """
     key = str(match_id)
-    if not API_KEY or not _match_window_is_active(kickoff_utc):
+    if not API_KEY:
+        return None
+    if not (
+        lineup_window_is_open(kickoff_utc) or _match_window_is_active(kickoff_utc)
+    ):
         return None
 
     ts_key = f"{key}_ts"

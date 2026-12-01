@@ -513,29 +513,52 @@ football pre-lineup and adjusted snapshots, and new NBA pregame predictions,
 record model version, ordered feature-schema hash, feature values when
 available, source metadata, generated time, cutoff time, and missing/fallback
 flags. Existing predictions without these records remain legacy-unverified.
-The Phase 5 audit reports coverage and flags any cutoff-after-generation
-violations.
+The Phase 5 audit reports coverage and flags any vector generated after its
+`cutoff_at`. `cutoff_at` is the decision deadline: kickoff or tip-off for
+pregame snapshots, and the generation time for live snapshots. Zero checkable
+rows is reported as `not_measurable`, which fails the gate.
 
-Feature drift monitoring requires a versioned training-distribution summary:
+Live vectors are deduplicated to one row per game and time bucket (football:
+the training grid 0, 5, …, 90; NBA: quarter × 3-minute block) and are only
+captured while a game is in progress. Vectors built from defaults (for example
+the NBA scoreboard fallback) carry `fallback_flags_json` and are excluded from
+drift by default. Timestamps are written in one UTC form (`+00:00`).
+
+Feature drift monitoring requires a versioned training-distribution summary
+built from the training split, not the whole file:
 
 ```powershell
 python v4_web/scripts/build_feature_baseline.py `
   --source data\processed\features_v4.parquet `
+  --split-spec v4_web\scripts\split_specs\football_live_v4_train.json `
   --feature-cols goal_diff,minute_norm,is_second_half,home_rank_norm,away_rank_norm,rank_diff,is_knockout,lead_changes_norm,is_neutral_venue,score_state,strength_x_time `
+  --known-skews lead_changes_norm `
   --version football-v4-training-YYYYMMDD `
   --source-label "data/processed/features_v4.parquet" `
   --json-out C:\path\outside\repo\football-training-feature-summary.json
 
 python v4_web/scripts/monitor_feature_drift.py `
   --db C:\path\outside\repo\predictions.db `
-  --baseline-json C:\path\outside\repo\training-feature-summary.json `
+  --baseline-json C:\path\outside\repo\football-training-feature-summary.json `
+  --snapshot-kind football_live_neural `
+  --model-version football-neural-live-v4 `
+  --schema-hash <feature_schema_hash from feature_provenance> `
+  --min-vectors 200 `
   --json-out C:\path\outside\repo\feature-drift.json
 ```
 
-The monitor reports missingness, quantiles, range violations, PSI, and KS
-statistics and requires at least 30 persisted observations per feature. It
-fails closed when no defensible training baseline or runtime observations
-exist; scaler mean and scale alone are not treated as a training distribution.
+The split spec reproduces the training notebooks' two-stage
+`GroupShuffleSplit` (seed 42) and selects the 84,343 training rows the scaler
+was fitted on; the baseline records the split hash. The monitor refuses to run
+without the snapshot-kind, model-version and schema-hash filters and reports
+vectors and distinct games. Gates per feature: at least 30 distinct games
+(and `--min-vectors 200` for live models); PSI < 0.10 pass, 0.10–0.25 warn,
+> 0.25 fail; more than 1 % of values outside the training range fails;
+features constant in training get the range check only; KS is reported but
+not gated, because live vectors from one game are autocorrelated. Features
+listed as known skews report `known_skew`: they block promotion of that model
+but not Phase 5 closure. Scaler mean and scale alone are not treated as a
+training distribution.
 Run the final gate with one `--drift-report` argument per sports report after
 both reports are complete. This is a production-promotion gate, not a blocker
 for Phase 6 offline preparation.

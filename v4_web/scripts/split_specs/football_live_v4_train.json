@@ -1,0 +1,8 @@
+{
+  "method": "group_shuffle_two_stage",
+  "group_col": "match_id",
+  "seed": 42,
+  "test_size": 0.20,
+  "val_size": 0.25,
+  "subset": "train"
+}

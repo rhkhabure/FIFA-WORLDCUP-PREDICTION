@@ -8,6 +8,32 @@ import sqlite3
 from pathlib import Path
 
 from audit_data_feature_quality import build_report
+from monitor_feature_drift import PASSING_STATUSES
+
+
+def cutoff_ordering_gate(provenance: dict) -> dict:
+    """Zero checkable rows is not a pass: ordering is then not measurable."""
+    if provenance.get("status") != "persisted":
+        return {"status": "not_measurable", "reason": "table not persisted"}
+    checked = int(provenance.get("cutoff_ordering_checked", 0))
+    if checked == 0:
+        return {"status": "not_measurable", "reason": "no rows with cutoff and generation times"}
+    violations = int(provenance.get("generated_after_cutoff_violations", 0))
+    return {
+        "status": "pass" if violations == 0 else "fail",
+        "checked": checked,
+        "violations": violations,
+    }
+
+
+def drift_report_gate(report: dict) -> bool:
+    """A drift report counts only if it was filtered and its status passes."""
+    filters = report.get("filters") or {}
+    filtered = all(
+        filters.get(key)
+        for key in ("snapshot_kind", "model_version", "feature_schema_hash")
+    )
+    return filtered and report.get("status") in PASSING_STATUSES
 
 
 def validate(
@@ -20,13 +46,12 @@ def validate(
     gates = {
         "football_contract": report["artifact_contract"]["football"]["matches"],
         "nba_contract": report["artifact_contract"]["nba"]["matches"],
-        "cutoff_ordering": (
-            report["football_feature_provenance"].get(
-                "cutoff_after_generation_violations", 0
-            ) == 0
-            if report["football_feature_provenance"].get("status") == "persisted"
-            else False
-        ),
+        "football_cutoff_ordering": cutoff_ordering_gate(
+            report["football_feature_provenance"]
+        )["status"] == "pass",
+        "nba_cutoff_ordering": cutoff_ordering_gate(
+            report["nba_feature_provenance"]
+        )["status"] == "pass",
         "nba_unverified_timestamps_quarantined": (
             report["nba"].get("game_provenance_status") != "not_persisted"
             and report["nba"].get("pregame_provenance_status") != "not_persisted"
@@ -42,14 +67,31 @@ def validate(
         drift_reports_data = [
             json.loads(path.read_text(encoding="utf-8")) for path in drift_reports
         ]
-        gates["drift_report_complete"] = all(
-            report.get("status") == "complete" for report in drift_reports_data
+        gates["drift_reports_pass"] = all(
+            drift_report_gate(drift) for drift in drift_reports_data
         )
+        drift_statuses = {
+            str(path): drift.get("status")
+            for path, drift in zip(drift_reports, drift_reports_data)
+        }
+        promotion_blocks = sorted({
+            name
+            for drift in drift_reports_data
+            for name in drift.get("promotion_blocked_by_known_skews", [])
+        })
     else:
-        gates["drift_report_complete"] = False
+        gates["drift_reports_pass"] = False
+        drift_statuses = {}
+        promotion_blocks = []
     return {
         "status": "pass" if all(gates.values()) else "blocked",
         "gates": gates,
+        "cutoff_ordering": {
+            "football": cutoff_ordering_gate(report["football_feature_provenance"]),
+            "nba": cutoff_ordering_gate(report["nba_feature_provenance"]),
+        },
+        "drift_report_statuses": drift_statuses,
+        "promotion_blocked_by_known_skews": promotion_blocks,
         "read_only": True,
     }
 
