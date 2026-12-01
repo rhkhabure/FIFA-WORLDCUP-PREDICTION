@@ -33,3 +33,6 @@ v4_web/*.db.bak*
 
 # GPU training environment
 .venv-train/
+
+# NBA training rebuild outputs (plan WS5); large, regenerated locally
+data/nba_rebuild/

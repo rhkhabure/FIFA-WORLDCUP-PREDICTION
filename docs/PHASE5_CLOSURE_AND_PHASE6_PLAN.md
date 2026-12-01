@@ -430,7 +430,18 @@ A candidate is promoted only when **all** hold on the verified holdout:
    Not done here: pregame-model baselines (WS4 last bullet), which belong with
    WS5/P6.1–P6.2.
 4. WS5 NBA rebuild and P6.4 lineup diagnosis, in parallel with 2–3.
+   **WS5 done 2026-12-02: outcome "Match" (fingerprint-verified).** Fold
+   2022-23 exact; other folds within 0.2 %; scaler rows −0.04 %; all 16
+   feature means/SDs within tolerance (worst 1.5 % of scale); Elo end state
+   RMSE 9.4 vs `elo_ratings_v3.json`. Blocker 3 closes as *verified*. New
+   findings: the row rule and two feature definitions differ between training
+   and serving (`lead_changes_norm`, `possession`), and training Elo used
+   season regression (carry ≈ 0.67) that the live pregame model lacks. Both go
+   into P6.1 and P6.5. Baselines for both sports are in
+   `C:/Users/rhkha/Documents/MeliosDira-backups/baselines/`.
 5. WS0.8 GPU training venv when the first neural retrain starts.
+   **Done 2026-12-02:** `.venv-train` with torch 2.14.1+cu130 on the RTX 4060;
+   `requirements-train.txt` documents the setup.
 6. WS7 closure check → Phase 5 closed.
 7. Phase 6, starting with P6.1.
 8. WS8 docs alongside each step.

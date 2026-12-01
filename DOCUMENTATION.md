@@ -203,6 +203,25 @@ mean/standard deviation) and the walk-forward test-fold sizes (171,070,
 a substitute baseline. If the rebuild does not match, the NBA live model is
 treated as unverifiable and must be retrained on the rebuilt data.
 
+*Update 2026-12-02: rebuilt and fingerprint-verified.* Kaggle v57 was
+downloaded and verified (`nba_stats_pbp.sqlite` SHA-256 `fb9ee298…a0dc815d`,
+18,256,950 rows, quick_check ok; `nba_stats.sqlite` `f1d509d3…9d18be`).
+`v4_web/scripts/rebuild_nba_training_features.py` reproduces the training
+rows: the 2022-23 fold has exactly 171,070 rows, the other folds are within
+0.2 %, and seasons 2018-19 to 2023-24 give 962,453 rows (scaler 962,871;
+−0.04 %, three games lack play-by-play in v57). A scaler fitted on the
+rebuilt rows differs from `scaler_v3` by at most 1.5 % of scale in mean and
+0.5 % in standard deviation. The Elo replay (K 20, no margin-of-victory term,
+about two-thirds carried over each season) ends within 9.4 points RMSE of
+`elo_ratings_v3.json` (correlation 0.998). The original training code is
+still absent, so the row rule was recovered from the data: one row per
+play-by-play action that carries a score. That rule differs from the live
+app's walker, which adds two NBA skews (`lead_changes_norm`, `possession`) to
+those below. The dataset manifest and fingerprint report are kept in
+`data/nba_rebuild/` (git-ignored) and copied to the evidence folder; the
+drift baseline is built from seasons 2018-19 to 2023-24
+(`split_specs/nba_live_v3_train.json`).
+
 **Known training/serving skews.** A drift alert on these is expected:
 
 - Football `lead_changes_norm`: training counts the first goal as a lead

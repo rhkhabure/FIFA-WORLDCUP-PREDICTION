@@ -247,6 +247,28 @@ analysis. A reproducible retraining run should add the training code and a
 dataset manifest (source/version, season coverage, row/match counts,
 split-by-season protocol and seeds) next to these model artifacts.
 
+### 5.4 Rebuild from Kaggle v57 (2026-12-02)
+
+The training rows have since been rebuilt and verified against the recorded
+artifacts with `v4_web/scripts/rebuild_nba_training_features.py` (manifest:
+`data/nba_rebuild/nba_training_manifest_v57.json`). Recovered facts:
+
+- Rows: one per play-by-play action carrying a score (scoring plays and
+  score-bearing markers such as period start/end); regular season and
+  playoffs, play-in excluded. The 2022-23 fold reproduces exactly (171,070).
+- `scaler_v3` was fitted on seasons 2018-19 to 2023-24 (the fold-3 training
+  seasons); 2024-25 was held out.
+- `lead_changes_norm` divides by score-bearing rows; `possession` is set on
+  every such row (team-less rows give 0).
+- Elo features come from a chronological replay from 1996-97 with K 20, no
+  margin-of-victory term and about two-thirds of each rating carried into the
+  next season; its 2024-25 end state matches `elo_ratings_v3.json`
+  (RMSE 9.4, correlation 0.998).
+
+The live app differs from training on `lead_changes_norm`, `possession`
+(walker rules), the Elo features (no season regression since 2024-25),
+`is_playoffs` (always 0) and the availability deltas (always 0).
+
 ## 6. What was adjusted after evaluation
 
 There are two different kinds of adjustment to distinguish.

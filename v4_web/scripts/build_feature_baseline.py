@@ -34,7 +34,7 @@ def _histogram(values: np.ndarray) -> tuple[list[float], list[float]]:
     )
 
 
-SPLIT_METHODS = ("group_shuffle_two_stage",)
+SPLIT_METHODS = ("group_shuffle_two_stage", "season_subset")
 
 
 def select_split(frame: pd.DataFrame, spec: dict) -> np.ndarray:
@@ -49,6 +49,13 @@ def select_split(frame: pd.DataFrame, spec: dict) -> np.ndarray:
     method = spec.get("method")
     if method not in SPLIT_METHODS:
         raise ValueError(f"Unsupported split method: {method!r}")
+    if method == "season_subset":
+        # Chronological splits (NBA walk-forward): keep the listed seasons.
+        seasons = set(spec["seasons"])
+        mask = frame[spec.get("season_col", "season")].isin(seasons).to_numpy()
+        if not mask.any():
+            raise ValueError("season_subset selected no rows")
+        return np.flatnonzero(mask)
     subset = spec.get("subset", "train")
     if subset not in ("train", "val", "test"):
         raise ValueError(f"Unsupported split subset: {subset!r}")
