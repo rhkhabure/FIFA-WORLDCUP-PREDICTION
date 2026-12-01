@@ -454,6 +454,8 @@ class NBAModel:
                 "elo_prior_weight": round(float(vecs[i][FEATURE_COLS.index("elo_prior_weight")]), 3),
                 "confidence":       "high" if dist > 0.25 else "medium" if dist > 0.10 else "low",
                 "source":           "neural_net",
+                "feature_vector":  vecs[i].astype(float).tolist(),
+                "feature_cols":    list(FEATURE_COLS),
             })
         return results
 

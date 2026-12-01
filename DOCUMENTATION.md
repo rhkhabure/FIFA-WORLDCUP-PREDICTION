@@ -342,6 +342,13 @@ violations.
 Feature drift monitoring requires a versioned training-distribution summary:
 
 ```powershell
+python v4_web/scripts/build_feature_baseline.py `
+  --source data\processed\features_v4.parquet `
+  --feature-cols goal_diff,minute_norm,is_second_half,home_rank_norm,away_rank_norm,rank_diff,is_knockout,lead_changes_norm,is_neutral_venue,score_state,strength_x_time `
+  --version football-v4-training-YYYYMMDD `
+  --source-label "data/processed/features_v4.parquet" `
+  --json-out C:\path\outside\repo\football-training-feature-summary.json
+
 python v4_web/scripts/monitor_feature_drift.py `
   --db C:\path\outside\repo\predictions.db `
   --baseline-json C:\path\outside\repo\training-feature-summary.json `
@@ -349,10 +356,11 @@ python v4_web/scripts/monitor_feature_drift.py `
 ```
 
 The monitor reports missingness, quantiles, range violations, PSI, and KS
-statistics. It fails closed when no defensible training baseline exists; a
-scaler's mean and scale alone are not treated as a training distribution.
-Run the final gate with `validate_phase5_remediation.py` after the drift report
-is complete.
+statistics and requires at least 30 persisted observations per feature. It
+fails closed when no defensible training baseline or runtime observations
+exist; scaler mean and scale alone are not treated as a training distribution.
+Run the final gate with one `--drift-report` argument per sports report after
+both reports are complete.
 
 Collect official evidence outside the repository with:
 

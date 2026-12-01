@@ -63,7 +63,7 @@ def histogram_rates(values: list[float], bins: list[float]) -> list[float]:
     return [count / total for count in counts] if total else []
 
 
-def read_inference(path: Path) -> dict[str, list[float]]:
+def read_inference(path: Path) -> tuple[dict[str, list[float]], int]:
     connection = sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True)
     try:
         rows = connection.execute(
@@ -85,12 +85,12 @@ def read_inference(path: Path) -> dict[str, list[float]]:
                 continue
             if math.isfinite(number):
                 features.setdefault(name, []).append(number)
-    return features
+    return features, len(rows)
 
 
 def monitor(db_path: Path, baseline_path: Path) -> dict:
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-    inference = read_inference(db_path)
+    inference, inference_rows = read_inference(db_path)
     feature_reports = {}
     for name, expected in baseline.get("features", {}).items():
         observed = inference.get(name, [])
@@ -124,10 +124,17 @@ def monitor(db_path: Path, baseline_path: Path) -> dict:
                 )
             ),
         }
+    minimum_observations = 30
+    usable = bool(baseline.get("features")) and all(
+        report["observations"] >= minimum_observations
+        for report in feature_reports.values()
+    )
     return {
-        "status": "complete" if baseline.get("features") else "blocked",
+        "status": "complete" if usable else "blocked",
         "baseline_version": baseline.get("version"),
         "baseline_source": baseline.get("source"),
+        "inference_rows": inference_rows,
+        "minimum_observations_per_feature": minimum_observations,
         "features": feature_reports,
     }
 

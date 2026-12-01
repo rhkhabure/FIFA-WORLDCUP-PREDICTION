@@ -17,6 +17,7 @@ Routes registered in main.py via:
 
 # ── Standard library ──────────────────────────────────────────────────────────
 import json
+import logging
 import time
 from datetime import datetime, timezone, timedelta
 from collections import defaultdict
@@ -59,7 +60,14 @@ from fotmob import (
 )
 from fpl import get_upcoming_fixtures, get_team_map
 from lineup_adjustment import compute_lineup_adjusted_odds, get_absent_key_players
-from predictions import get_all_predictions, get_match_snapshot, save_match_snapshot
+from predictions import (
+    _conn,
+    get_all_predictions,
+    get_match_snapshot,
+    save_match_snapshot,
+)
+from feature_provenance import record_feature_provenance
+from model_contract import FOOTBALL_FEATURE_COLS
 from scoreline_matrix import build_scoreline_svg
 from simulate import simulate_cl_tournament, simulate_pl_season
 from timeline import build_match_timeline_svg
@@ -87,6 +95,7 @@ templates        = None
 TEAM_NAME_ALIASES= {}
 LEAGUE_KEY       = "ENG-Premier League"
 LEAGUE_CONTEXTS  = {}
+log = logging.getLogger(__name__)
 
 
 def setup(p_db, model, scaler, t, lookup, tmpl, aliases, lkey, lctx):
@@ -271,6 +280,34 @@ def nn_live(home_team, away_team, league, minute, home_score, away_score):
     X = nn_scaler.transform(np.array([feat], dtype="float32")).astype("float32")
     with torch.no_grad():
         logits = nn_model(torch.tensor(X)).numpy()[0]
+    generated_at = datetime.now(timezone.utc).isoformat()
+    try:
+        with _conn() as conn:
+            record_feature_provenance(
+                conn,
+                league=league,
+                prediction_id=(
+                    f"football-live:{league}:{home_team}:{away_team}:"
+                    f"{minute}:{home_score}:{away_score}"
+                ),
+                snapshot_kind="football_live_neural",
+                model_version="football-neural-live-v4",
+                feature_values=dict(zip(FOOTBALL_FEATURE_COLS, feat)),
+                source_metadata={
+                    "provider": "live_scoreboard",
+                    "source_timestamp_missing": True,
+                    "home_team": home_team,
+                    "away_team": away_team,
+                    "minute": minute,
+                },
+                captured_at=generated_at,
+                generated_at=generated_at,
+                cutoff_at=generated_at,
+                missing_flags={"source_timestamp_missing": True},
+            )
+            conn.commit()
+    except Exception:
+        log.exception("Football live feature provenance capture failed")
     z = logits / nn_T; z -= z.max()
     p = np.exp(z); p /= p.sum()
     return [round(float(p[2])*100,1), round(float(p[1])*100,1), round(float(p[0])*100,1)]

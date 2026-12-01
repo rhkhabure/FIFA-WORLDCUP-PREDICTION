@@ -518,9 +518,10 @@ missing-input flags. Legacy predictions without provenance remain excluded
 from trusted leakage and drift analysis.
 
 Phase 5 drift monitoring requires a versioned training-feature summary and
-fails closed when one is unavailable. The final validator checks model
-contracts, timestamp quarantine, cutoff ordering, and drift-report
-availability before Phase 6 can begin.
+fails closed when one or more sports lack a trusted baseline or at least 30
+runtime observations per feature. The final validator checks model contracts,
+timestamp quarantine, adjusted-input classification, cutoff ordering, and
+all supplied drift reports before Phase 6 can begin.
 
 Evidence-backed repairs are dry-run by default:
 
