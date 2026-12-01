@@ -44,3 +44,26 @@ jobs:
         env:
           PYTHONPATH: v4_web
         run: python -m unittest discover -s v4_web/tests -p "test_*.py"
+
+  runtime-requirements:
+    # Installs only the app's own requirements (not the root development
+    # requirements) so a missing runtime dependency fails CI.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: v4_web/requirements.txt
+
+      - name: Install runtime dependencies only
+        run: python -m pip install -r v4_web/requirements.txt
+
+      - name: Load both prediction models
+        run: python v4_web/scripts/runtime_smoke.py

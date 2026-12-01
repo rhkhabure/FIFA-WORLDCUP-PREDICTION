@@ -1,0 +1,18 @@
+{# Interim notice while the NBA pregame Elo model is under review.
+   Controlled by NBA_PREGAME_CAVEAT in constants.py; remove it only when a
+   corrected pregame model has passed the Phase 7 promotion gates. #}
+{% if nba_pregame_caveat %}
+<div class="ui-state ui-state-warning" role="note" data-testid="nba-pregame-caveat">
+    <i class="ti ti-alert-triangle ui-state-icon" aria-hidden="true"></i>
+    <div>
+        <div class="ui-state-title">Pregame odds under review</div>
+        <div class="ui-state-description">
+            This season our pregame NBA win probabilities have been
+            over-confident: favourites have won much less often than the
+            percentages suggest. Treat them as rough indicators while the
+            rating model is corrected. Live in-game probabilities come from a
+            separate model.
+        </div>
+    </div>
+</div>
+{% endif %}

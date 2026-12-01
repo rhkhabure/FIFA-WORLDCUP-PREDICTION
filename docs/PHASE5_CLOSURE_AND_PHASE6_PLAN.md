@@ -1,0 +1,400 @@
+# Phase 5 closure and Phase 6 preparation plan
+
+Status: **approved 2026-12-01 with owner decisions D1–D5 (see end); implementation in progress**
+Date: 2026-12-01
+
+Owner decisions in force:
+- **D1:** the evidence environment is the owner's laptop. Render (and Railway)
+  deployment is shelved until the app runs well locally.
+- **D2:** thresholds accepted as proposed.
+- **D3:** option B — add NBA pregame caveats now.
+- **D4:** fix the lineup adjustment (do not retire it).
+- **D5:** NBA rebuild approved.
+- Compute: heavy jobs run on the laptop's NVIDIA RTX 4060 (8 GB) where a GPU
+  helps (see "Compute environment").
+Scope: closes the three active Phase 5 blockers, fixes the defects found in the
+2026-12-01 repository review, and defines Phase 6 work and Phase 7 gates.
+
+---
+
+## 0. Summary
+
+The current Phase 5 position ("remediation complete, drift gate deferred") is
+correct in spirit, but four facts change how it should be closed:
+
+1. **Two blockers can be closed with real data, not just deferred.**
+   - The football training split is exactly reproducible
+     (`GroupShuffleSplit(random_state=42)` → 84,343 training rows, which equals
+     `scaler_v4.n_samples_seen_`; feature means agree to within 4e-5).
+     A training-split football baseline can be built and *verified* today.
+   - The NBA training baseline can be **reproducibly rebuilt** from the
+     documented Kaggle play-by-play source and verified against the scaler
+     fingerprint (962,871 rows, per-feature mean/std) and the walk-forward
+     fold sizes (171,070 / 167,957 / 166,954). The scaler is used only as a
+     *check*, never as a substitute, which respects the existing rule.
+2. **The runtime-vector blockers are structural, not just a lack of time.**
+   Vectors are only captured when someone opens a live match page, every poll
+   creates a row, deploys wipe the databases, and the Render build cannot load
+   the scalers. Waiting will not close these gates; capture has to change.
+3. **The drift tooling would pass a drifted model.** The validator accepts a
+   report once it has 30 rows; PSI/KS values are never compared to thresholds.
+   The gate must be fixed before it is trusted.
+4. **The urgent quality problem is outside the drift gate.** NBA pregame Elo is
+   worse than a coin flip (Brier 0.288 vs 0.250 over 245 settled games; 80–90 %
+   confidence picks win 50.9 %). Pregame models (Dixon–Coles, Elo) have no
+   runtime feature monitoring at all. Phase 6 should start there.
+
+---
+
+## 1. Principles carried forward (unchanged)
+
+- Quarantined historical gaps stay quarantined. No timestamps, probabilities or
+  feature vectors are fabricated or imputed.
+- Scaler statistics and inference rows are never used *as* a training baseline.
+  (They may be used to *verify* a rebuilt baseline — see WS5.)
+- Every model change happens offline. Production artifacts change only through
+  the Phase 7 gates.
+- Every script that reads production data is read-only by default; writes need
+  `--apply` plus a reviewed manifest.
+
+New principles added by this plan:
+
+- **One observation = one game at one time bucket**, not one page view or poll.
+  Gates count distinct games.
+- **A candidate must beat naive baselines**, not just the incumbent.
+- **The evidence environment is named and persistent.** Observations recorded
+  on a disposable filesystem do not count.
+
+---
+
+## 2. Workstreams and order
+
+```
+WS0 Infrastructure prerequisites ──┬─> WS2 Capture correctness ─> WS4 Runtime collection ─┐
+                                   │                                                     ├─> WS7 Phase 5 closure
+WS1 Freeze & record (no code) ─────┤   WS3 Drift tooling fixes ──────────────────────────┤
+                                   │   WS5 NBA baseline rebuild ─────────────────────────┘
+                                   └─> WS6 Interim NBA safety decision (owner decision)
+WS7 ─> Phase 6 (P6.1 NBA Elo, P6.2 football priors, P6.3 football live NN, P6.4 lineups)
+WS8 Documentation cleanup runs alongside everything
+```
+
+WS1, WS3 and WS5 can start immediately and run in parallel. WS4 cannot begin
+counting until WS0 and WS2 are deployed.
+
+---
+
+## WS0 — Infrastructure prerequisites (blocks evidence collection)
+
+| # | Task | Files | Acceptance |
+|---|---|---|---|
+| 0.1 | Add `scikit-learn==1.9.0` (the version that pickled both scalers) and `pandas` to the runtime requirements | `v4_web/requirements.txt` | Clean venv from `v4_web/requirements.txt` imports `main` and loads both scalers |
+| 0.2 | CI installs **`v4_web/requirements.txt` on its own** in a second job and runs an import smoke test of `main` plus `/health/ready` | `.github/workflows/ci.yml` | CI fails if a runtime dependency is missing |
+| 0.3 | Make both DB paths configurable (`FOOTBALL_PREDICTIONS_DB_PATH`, `NBA_PREDICTIONS_DB_PATH`), defaulting to current paths | `predictions.py`, `main.py`, `nba_predictions.py`, scripts | Tests pass with defaults and with overrides |
+| 0.4 | Evidence storage is the laptop's local SQLite files (D1). Mark `render.yaml`, `railway.toml` and `Procfile` as shelved in the docs; no hosting work in this plan | docs | Docs say local is the evidence environment |
+| 0.5 | Stop tracking live databases and logs: `git rm --cached` `v4_web/data/predictions.db`, `v4_web/server.log`, `v3_web/server.log`, `predictions.db.bak-before-elo-fix`; add to `.gitignore`; delete the inert `gitignore` file | `.gitignore` | Files stay on disk locally; `git status` clean; a Phase 1-style snapshot is taken first |
+| 0.6 | Delete `runtime.txt` (3.12; only used by hosting, which is shelved) | `runtime.txt` | No conflicting Python version file |
+| 0.7 | Scheduled local backups: Windows Task Scheduler runs `backup_databases.py` daily to a folder outside the repo (ideally synced to cloud storage) | `v4_web/scripts/` helper + docs | A dated backup appears daily and passes integrity check |
+| 0.8 | GPU training environment (see "Compute environment") | `requirements-train.txt`, docs | `torch.cuda.is_available()` is `True` in the training venv |
+
+Risk: 0.5 removes the DB from future commits but history still contains it.
+That is acceptable (no secrets inside); rewriting history is out of scope.
+Because the DB no longer travels with `git push`, 0.7 replaces it as the backup.
+
+Note: the laptop currently runs Python 3.14 with newer packages than the
+pinned `v4_web/requirements.txt` (built for Render on 3.11). Aligning the pins
+with the laptop environment is deferred to the future deployment work.
+
+### Compute environment
+
+- The app keeps CPU-only torch; inference is tiny and needs no GPU.
+- A separate training venv (`.venv-train`, git-ignored) gets a CUDA build of
+  torch for the RTX 4060 (8 GB). Used for: P6.3 football live NN, P6.5 NBA
+  live NN, and any calibration/hyper-parameter sweeps over neural models.
+- GPU does **not** speed up: the WS5 rebuild (SQLite reads and play-by-play
+  walking are CPU/disk-bound), Elo grid searches, or Dixon–Coles SLSQP fits.
+  These run on the CPU, with multiprocessing where useful.
+- Training scripts must select `cuda` when available, fall back to CPU, set
+  seeds, and record the device and torch/CUDA versions in the run manifest.
+
+---
+
+## WS1 — Freeze and record (documentation only)
+
+This is your existing closure path, with two amendments.
+
+1. **Freeze quarantine.** Keep every unverifiable football/NBA timestamp and
+   adjusted input excluded. Record counts at freeze time (102 NBA game times,
+   141 NBA prediction timestamps, 194 legacy adjusted rows, 20 football
+   post-kickoff rows) and a hash of the quarantine manifest.
+2. **Football baseline — amended.** Accept `features_v4.parquet`, but build the
+   baseline from the **reproduced training split** (84,343 rows), not the whole
+   file. Record the reproduction check (row count and mean agreement with
+   `scaler_v4`). Record `is_knockout` and `is_neutral_venue` as constant
+   (always 0) in training; they are range-checked only, excluded from PSI/KS.
+3. **NBA baseline — amended.** Record it as *not yet available*, with WS5 as the
+   route to a reproducibly rebuilt, fingerprint-verified baseline. Keep the
+   rule that scaler stats and inference rows are not substitutes.
+4. **Known training/serving skews (new).** Record these as known defects so a
+   drift alert on them is expected, not surprising:
+   - Football `lead_changes_norm`: training counts the first goal as a lead
+     change; serving counts one only when both teams have scored.
+   - Football training goal times are synthetic (minutes 44 and 75).
+   - NBA `home_avail_delta` / `away_avail_delta`: constant 0 in training
+     (scaler mean 0, scale 1); they carry no information.
+   - NBA Elo spread: training Elo standard deviation ≈ 91; the serving file
+     `elo_ratings_v3.json` ≈ 131, accepted state ≈ 116.
+
+Deliverable: a dated "Phase 5 closure record" section in `DOCUMENTATION.md`.
+
+---
+
+## WS2 — Capture correctness
+
+| # | Defect | Fix | Test |
+|---|---|---|---|
+| 2.1 | Live provenance writes a row per poll; one game can supply all 30 observations | Deterministic key `(snapshot_kind, game_id, time_bucket)` with `INSERT OR IGNORE`; football bucket = training grid (0, 5, …, 90); NBA bucket = quarter × 3-minute block | Repeated polls in one bucket produce one row |
+| 2.2 | NBA captures post-game views (the only row is a finished game, 0 s left) | Capture only while status is in progress | Finished game produces no row |
+| 2.3 | Football pregame provenance stores DC **outputs** | Store DC inputs: α/β for both teams, γ, ρ, rating factors, prior-fallback flags, priors hash; keep outputs under a separate key | Row contains inputs; schema hash differs from the old one |
+| 2.4 | `log_post_lineup` hard-codes `league="pl"` | Pass the real league | Serie A lineup row records `seriea` |
+| 2.5 | Provenance written in a separate transaction after the prediction commit | Same connection, same transaction | Simulated failure rolls back both |
+| 2.6 | Capture failures are swallowed (`log.exception` only) | Also increment a counter shown in `/admin/metrics` and the audit | Counter rises on a forced failure |
+| 2.7 | `NBA scoreboard fallback` silently sets `lead_changes_norm=0`, `possession=0.5`, bonuses 0 | Record these in `fallback_flags_json`; drift monitor excludes fallback vectors by default | Fallback vector carries flags |
+| 2.8 | Mixed timestamp formats (`…000Z` vs `+00:00`) compared as strings | Normalise to one UTC format at write; compare parsed datetimes in audits | Ordering test across both formats |
+
+Existing rows are left as they are (they are legacy and excluded by schema hash).
+
+---
+
+## WS3 — Drift tooling fixes
+
+| # | Defect | Fix |
+|---|---|---|
+| 3.1 | Monitor pools all `complete` rows regardless of kind/model | Required filters: `--snapshot-kind`, `--model-version`, `--schema-hash`; refuse to run without them |
+| 3.2 | Counts rows, not games | Report `distinct_games` and `vectors`; gate on **≥30 distinct games per feature** (and ≥200 vectors for live models) |
+| 3.3 | `missing_rate` is 1.0/0.0 | Real rate: rows missing the feature ÷ rows of that schema |
+| 3.4 | Validator never checks PSI/KS | Thresholds per feature: PSI < 0.10 pass, 0.10–0.25 warn, > 0.25 fail; KS reported, not gated (live samples are autocorrelated); range violations > 1 % fail |
+| 3.5 | Constant features break histograms | Constant-in-training features: range check only |
+| 3.6 | Baseline built from all rows | `build_feature_baseline.py` takes a split definition (`--split-spec` JSON with seed and test sizes) and writes the split hash into the baseline |
+| 3.7 | `cutoff_ordering` passes on an empty table | Zero rows ⇒ `not_measurable` ⇒ gate fails |
+| 3.8 | Contract audit imports legacy `common.py` (Streamlit) and compares counts only | Use `model_contract.FOOTBALL_FEATURE_COLS`; compare names and order |
+| 3.9 | Known skews (WS1.4) would fail the gate with no context | Allow a documented `known_skews` list in the baseline file; such features report `known_skew` instead of pass — they still block **promotion of that model**, not Phase 5 closure |
+
+Tests: unit tests for each threshold path, a synthetic "drifted" fixture that
+must fail, and a "same distribution" fixture that must pass.
+
+---
+
+## WS4 — Collect real runtime observations
+
+The live models currently get vectors only from page views. Add server-side
+capture so collection does not depend on traffic.
+
+- **Football:** the existing 30-minute prediction job gets a live sub-task
+  that, for fixtures in progress, polls the score provider at most once per
+  5-minute bucket and runs the same `nn_live` feature builder. One row per
+  game × bucket (WS2.1).
+- **NBA:** a live sub-task polls the scoreboard + play-by-play once per
+  bucket for in-progress games and runs `predict_live`.
+- **Provider budgets:** FPL and football-data.org rate limits are respected
+  through the existing cache and retry layer; FotMob/parse.bot is not used.
+- **Expected time to reach the gate (after WS0 + WS2 are deployed):**
+  football ≈ 1 weekend (five leagues, ~40 fixtures); NBA ≈ 5–7 nights.
+  These estimates assume the laptop runs the app through match windows
+  (NBA games are roughly 02:00–08:00 EAT). Sleep or shutdown pauses capture;
+  missed games are simply not observed — nothing is backfilled.
+- A small "uptime log" records when the capture job ran, so gaps in coverage
+  are visible and are not confused with provider failures.
+- **Pregame models also get monitored** (new): Dixon–Coles inputs per
+  fixture and Elo inputs per NBA game are already captured by WS2.3; add
+  their baselines (priors-fit season data; Elo replay distribution).
+
+These are real observations made by the running application. Nothing is
+backfilled into history.
+
+---
+
+## WS5 — Rebuild the NBA training baseline
+
+Source: Kaggle "NBA Stats Dataset: 1996 – Present", version 57 (CC0), already
+documented in `v4_web/nba/sql/README.md`. Seasons 2018-19 to 2024-25 (training
+folds) plus playoffs (training data includes them: scaler `is_playoffs` mean
+0.065).
+
+Steps:
+1. Provision `nba_stats_pbp.sqlite` and `nba_stats.sqlite`, verify size, table,
+   row count (18,256,950) and `PRAGMA quick_check`. Record SHA-256.
+2. Write `v4_web/scripts/rebuild_nba_training_features.py` using the **serving**
+   feature code (`_walk_pbp` and the snapshot builder) so training and serving
+   share one definition. Elo features come from a chronological replay with the
+   v3 parameters.
+3. Verify against the fingerprint:
+   - total rows within ±0.5 % of 962,871 on the reconstructed training split;
+   - per-feature mean and standard deviation within tolerance of `scaler_v3`
+     (proposed: |Δmean| ≤ 0.05 × scale, |Δstd| ≤ 5 %);
+   - fold test-set row counts within ±0.5 % of 171,070 / 167,957 / 166,954;
+   - Elo replay end-state close to `elo_ratings_v3.json`.
+4. Outcomes:
+   - **Match** → record as "reproducibly rebuilt, fingerprint-verified";
+     build the NBA baseline from it; blocker 3 closes.
+   - **No match** → record which features differ. The NBA live model is then
+     treated as *unverifiable* and must be **retrained** in Phase 6 on the
+     rebuilt dataset before it can pass any gate. Blocker 3 closes as
+     "replaced by rebuild", not as "verified".
+5. Write a dataset manifest (source version, hashes, seasons, row/game counts,
+   code commit) — this is also the missing NBA training manifest noted in
+   `NBA_MODEL.md`.
+
+Effort: about one day of work plus several hours of processing on a 5.5 GB
+SQLite file. No live API calls are needed.
+
+---
+
+## WS6 — Interim NBA pregame safety (owner decision D3)
+
+Public NBA pregame probabilities are miscalibrated now. Options:
+
+| Option | What changes | Pros | Cons |
+|---|---|---|---|
+| A. No change until Phase 7 | Nothing | Keeps the "no production change" rule intact | Users keep seeing 80–90 % picks that win ~50 % |
+| B. Display caveat | Template text on NBA pregame odds noting calibration review | No model change; honest | Probabilities still wrong |
+| C. Shrink toward 50 % | `p' = 0.5 + w(p − 0.5)` with `w` fitted on verified settled games | Brier improves immediately | It *is* a model change; needs a rollback snapshot and an explicit exception record |
+
+**Decision (D3): B now**, and the Elo fix (P6.1) is the first Phase 6
+candidate so the real fix arrives quickly through the normal gates. The caveat
+appears wherever NBA pregame probabilities are shown, states that recent
+pregame probabilities have been over-confident and are under review, and is
+removed only when a P6.1 candidate is promoted.
+
+---
+
+## WS7 — Phase 5 closure criteria
+
+Phase 5 closes when all of these are true:
+
+- [ ] WS0.1–0.2 deployed; Render build loads both scalers (verified by `/health/ready`).
+- [ ] WS1 closure record written and committed.
+- [ ] WS2 fixes merged with tests.
+- [ ] WS3 fixes merged with tests; validator rejects a synthetic drifted report.
+- [ ] Football baseline built from the reproduced training split.
+- [ ] NBA baseline status resolved by WS5 (verified *or* "rebuild replaces original").
+- [ ] Runtime capture proven by at least one real live football and one real
+      live NBA game producing bucketed rows on persistent storage.
+
+Not required to close Phase 5 (carried forward as Phase 7 operational gates):
+reaching 30 distinct games per feature and passing drift thresholds.
+
+---
+
+## Phase 6 — candidate work (offline only)
+
+Order of priority:
+
+### P6.1 NBA pregame Elo (highest impact)
+- Candidates: season-start regression to the mean (carry 0.70–0.80), home
+  advantage refit (expect 50–75 points rather than 100), K grid (15–30),
+  optional margin-of-victory multiplier.
+- Data: 2024-25, 2025-26 and current-season results, walk-forward in date order.
+- Report Brier, log loss, ECE, reliability table; compare against the incumbent,
+  50/50 and the home-rate baseline.
+
+### P6.2 Football Dixon–Coles priors
+- Priors cover 2021/22–2024/25; the current season is 2026/27. The 173
+  missing-prior fallbacks are mostly teams without trained priors.
+- Refit with 2025/26 data, add a promoted-team prior rule (for example the
+  average of last season's relegated sides), and re-evaluate the draw
+  adjustment (`DRAW_PROPENSITY`).
+- Compare against incumbent, uniform (⅓ each) and league base-rate baselines.
+
+### P6.3 Football live neural net
+- Rebuild the dataset with **one lead-change definition shared by training and
+  serving** (computed from the goal timeline in both places).
+- Use real goal minutes from Understat shot data instead of 44/75.
+- Drop or populate `is_knockout` / `is_neutral_venue`.
+- Retrain with the same split protocol; evaluate on match-grouped holdout.
+
+### P6.4 Lineup adjustment (D4: fix)
+- Corrected 2026-12-01: the pipeline did work earlier — 112 adjusted
+  predictions were logged between 2026-09-12 and 2026-11-29. Attempt
+  telemetry only began 2026-12-01 08:40 UTC; since then every attempt
+  (5,967 across 221 fixtures by 15:14 UTC) has ended `match_id_not_found`.
+  So this is a recent regression, not a feature that never worked.
+- Step 1 (diagnosis, read-only): find what changed around 2026-11-29 to
+  2026-12-01 (code changes in `prediction_job.py`/`fotmob.py`, the telemetry
+  change itself, parse.bot credits or response format), and trace how a
+  fixture is mapped to a FotMob match ID.
+- Step 2: fix the mapping (canonical names, date window in EAT vs UTC,
+  league filters) with unit tests built from recorded provider payloads.
+- Step 3: if parse.bot credits remain the limit, evaluate a replacement lineup
+  provider; any new provider needs its own key, rate-limit budget and tests.
+- Step 4: stop re-attempting a fixture after a terminal failure so telemetry
+  is not flooded (~27 attempts per fixture in the first 6.5 hours).
+- The lineup weights remain a heuristic; adjusted predictions are evaluated
+  separately and only from rows produced after the fix.
+
+### P6.5 NBA live neural net
+- Only if WS5 shows the rebuilt dataset does not match, or drift on Elo spread
+  is confirmed. Retrain on the rebuilt dataset.
+
+---
+
+## Phase 7 — gate definitions (amended)
+
+A candidate is promoted only when **all** hold on the verified holdout:
+
+1. Beats the incumbent **and** every naive baseline on Brier and log loss.
+2. Expected calibration error ≤ 0.03 (binary) / ≤ 0.04 (multiclass), and no
+   confidence band over-confident by more than 5 points with n ≥ 30.
+3. No league/season slice worse than the incumbent by more than a set margin.
+4. Contracts pass; provenance captured; rollback snapshot taken.
+5. Drift: the model's runtime features pass WS3 thresholds on ≥30 distinct
+   games (no `known_skew` features left for that model).
+6. Post-promotion monitoring window: 4 weeks (football) / 3 weeks (NBA), with
+   automatic rollback criteria written before promotion.
+
+---
+
+## WS8 — Documentation cleanup
+
+- README: fix the split Tailwind instructions; reorder diagnostic commands into
+  phase order; add Bundesliga/Ligue 1 pages; fix the baseline filename mismatch.
+- DOCUMENTATION.md: renumber sections (1.8–1.12 are duplicated); move loader and
+  info pages out of "Mathematical models"; update route map, file tree, schema
+  (`feature_provenance`, `adjustment_attempts`, `pre_input_metadata`,
+  `adj_status`…); correct "football-data.org free tier is PL-only"; add Ligue 1
+  to the result flow; review FotMob status and the "one-user SQLite" decision.
+- NBA_MODEL.md: replace the 2026-11-06 performance figures with current ones
+  and the calibration finding.
+- FOOTBALL_MODEL.md: state that the live lead-change shortcut conflicts with training.
+- Mention `railway.toml` or remove it; explain the legacy `app.py`/`common.py`.
+
+---
+
+## Decisions needed from you
+
+## Decisions (made 2026-12-01)
+
+| ID | Decision | Outcome |
+|---|---|---|
+| D1 | Evidence environment and storage | **Owner's laptop, local SQLite.** Hosting shelved |
+| D2 | Thresholds: 30 distinct games; PSI 0.10/0.25; ECE limits | **Accepted** |
+| D3 | Interim NBA safety | **B: caveats now**, P6.1 first |
+| D4 | Lineup adjustment | **Fix** |
+| D5 | Kaggle download (≈5.5 GB) for WS5 | **Approved** |
+
+---
+
+## Implementation order
+
+1. Batch 1 (small, safe): WS0.1, 0.2, 0.5, 0.6, WS1 closure record, WS6 caveats.
+   **Done 2026-12-01** (uncommitted): pre-change backup and frozen manifests in
+   `C:\Users\rhkha\Documents\MeliosDira-backups\`; `scripts/runtime_smoke.py`
+   added and wired into a new CI job; caveat shown on NBA hub, match, history
+   and team pages (flag `NBA_PREGAME_CAVEAT` in `constants.py`).
+2. WS3 drift tooling + WS2 capture fixes, with tests.
+3. WS0.3, 0.7 (local paths and backups) and WS4 live capture.
+4. WS5 NBA rebuild and P6.4 lineup diagnosis, in parallel with 2–3.
+5. WS0.8 GPU training venv when the first neural retrain starts.
+6. WS7 closure check → Phase 5 closed.
+7. Phase 6, starting with P6.1.
+8. WS8 docs alongside each step.

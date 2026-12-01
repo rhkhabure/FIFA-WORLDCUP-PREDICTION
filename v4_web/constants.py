@@ -151,3 +151,8 @@ NBA_TEAM_IDS: list = [
     for div_ids in conf.values()
     for tid in div_ids
 ]
+
+# Interim notice on NBA pregame probabilities (Phase 5 closure, decision D3).
+# The pregame Elo model was measured as over-confident on 2026-12-01. Set to
+# False only when a corrected pregame model passes the Phase 7 promotion gates.
+NBA_PREGAME_CAVEAT = True

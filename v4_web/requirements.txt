@@ -7,3 +7,7 @@ nba_api==1.11.4
 torch==2.9.0+cpu
 numpy>=1.26.4
 scipy>=1.13.0
+# Both model scalers were pickled with scikit-learn 1.9.0; keep this pin
+# in step with the pickles or re-export them.
+scikit-learn==1.9.0
+pandas>=2.2

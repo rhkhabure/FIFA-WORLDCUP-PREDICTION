@@ -132,6 +132,13 @@ Remaining evidence requirements are:
 Phase 6 offline preparation may continue. Phase 7 promotion and production
 replacement remain blocked until those requirements pass.
 
+The Phase 5 closure record (frozen quarantine, baseline status, known
+training/serving skews) is in [`DOCUMENTATION.md`](DOCUMENTATION.md), and the
+plan for closing the remaining blockers is in
+[`docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md`](docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md).
+The application currently runs on the owner's machine; hosted deployment is
+shelved.
+
 ---
 
 ## Quick start

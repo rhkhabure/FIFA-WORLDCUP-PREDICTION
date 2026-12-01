@@ -426,6 +426,8 @@
         <!-- ══ LEFT: pregame analysis ══════════════════════════════════ -->
         <div style="display:flex;flex-direction:column;gap:12px">
 
+            {% include "_nba_pregame_caveat.html" %}
+
             <div class="m-card">
                 <div class="m-label">Verified pregame win probability</div>
                 {% if game.pregame_verified %}

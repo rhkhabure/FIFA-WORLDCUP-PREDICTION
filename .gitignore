@@ -24,3 +24,12 @@ v4_web/predictions.db
 
 # Local database backups
 backups/
+
+# Live databases, backups and logs stay on the owner's machine (evidence
+# environment). Back them up with v4_web/scripts/backup_databases.py.
+v4_web/data/predictions.db
+v4_web/*.db.bak*
+*.log
+
+# GPU training environment
+.venv-train/

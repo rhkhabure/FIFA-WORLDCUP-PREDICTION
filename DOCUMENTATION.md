@@ -153,6 +153,77 @@ remaining operational evidence is:
 Phase 6 offline preparation may continue. Phase 7 promotion and production
 replacement remain blocked until these requirements pass.
 
+#### Phase 5 closure record (2026-12-01)
+
+The full plan, owner decisions and closure criteria are in
+[`docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md`](docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md).
+This record freezes the state at the start of that plan.
+
+**Evidence environment.** The owner's laptop is the evidence environment and
+its local SQLite files are the evidence store. Hosted deployment (Render,
+Railway) is shelved until the application runs well locally. The live
+prediction databases are no longer tracked in Git; they are protected by
+`backup_databases.py` backups kept outside the repository.
+
+**Frozen quarantine.** These records stay excluded from trusted evaluation.
+Nothing is imputed, reconstructed from unrelated sources, or backfilled:
+
+| Item | Count |
+|---|---|
+| NBA predictions without an official game time | 102 |
+| NBA predictions without an application prediction timestamp | 141 |
+| Football predictions logged after kickoff | 20 |
+| Football rows missing adjusted probabilities | 465 (271 fixtures not started at audit time; 194 legacy rows without a persisted attempt reason) |
+
+Read-only manifests produced at freeze time are kept outside the repository
+(`phase5-closure-20261201/`) with these SHA-256 hashes:
+
+| File | SHA-256 |
+|---|---|
+| `nba-provenance.json` | `38722edc9afe57169b2e0c572a4a14f50ef33e62f6402049c08b7f2c5042d211` |
+| `adjusted-input-provenance.json` | `22cfeb8bc7040812c7f0a5a58a5a96ce179793d7c25f8c378052d457c5eb3ca4` |
+| `phase5-data-feature-quality.json` | `c0bbd1f7f0a6fc26af50edad3eb40c34d6ecf1d02d4e09cbeadc2c24124315f6` |
+| `phase5-validation.json` (status `blocked`) | `bdae197c8cb58e3344443bac1d9088551b38ef6cb103b292fafa5f645d32075a` |
+
+**Football training baseline.** The baseline will be built from the
+reproduced training split of `data/processed/features_v4.parquet`, not the
+whole file. Re-running the notebook's `GroupShuffleSplit(random_state=42)`
+split yields 84,343 training rows, equal to `scaler_v4.n_samples_seen_`, and
+the training-row feature means match the scaler means to within 4e-5. This
+verifies that the split is the one the production model was trained on.
+`is_knockout` and `is_neutral_venue` are 0 in every training row; they are
+range-checked only and excluded from distribution tests.
+
+**NBA training baseline.** Not available at freeze time: the original
+16-feature training dataset is absent. It will be rebuilt from the documented
+Kaggle play-by-play source (version 57) using the serving feature code, then
+verified against the `scaler_v3` fingerprint (962,871 rows and per-feature
+mean/standard deviation) and the walk-forward test-fold sizes (171,070,
+167,957 and 166,954). The scaler is used only to check the rebuild, never as
+a substitute baseline. If the rebuild does not match, the NBA live model is
+treated as unverifiable and must be retrained on the rebuilt data.
+
+**Known training/serving skews.** A drift alert on these is expected:
+
+- Football `lead_changes_norm`: training counts the first goal as a lead
+  change; live serving counts one only once both teams have scored. At 1–0
+  the model was trained on 1.0 but receives 0.0.
+- Football training goal times are synthetic (minutes 44 and 75).
+- NBA `home_avail_delta` and `away_avail_delta` were constant 0 in training.
+- NBA Elo spread: training Elo standard deviation ≈ 91; the serving file
+  `elo_ratings_v3.json` ≈ 131 and the accepted replay state ≈ 116.
+
+**Measured pregame quality at freeze time.** Over 245 settled NBA games
+(including quarantined rows, so diagnostic only) the pregame Elo Brier score
+was 0.288, worse than a constant 50% forecast (0.250). Picks the model rated
+80–90% likely won 50.9% of the time. NBA pregame pages now carry a caveat
+until a corrected model passes the Phase 7 gates.
+
+**Gate status.** Remediation controls pass. The drift gate remains
+**deferred, not passed**: it carries forward as a Phase 7 operational gate and
+is evaluated per model once the drift tooling fixes and live capture in the
+plan are in place.
+
 ### 1.1 Continuous integration
 
 The repository's CI workflow is `.github/workflows/ci.yml`. It runs on every

@@ -33,6 +33,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
 from constants import (
+    NBA_PREGAME_CAVEAT,
     NBA_TEAMS,
     NBA_CONFERENCES,
     NBA_TEAM_IDS,
@@ -86,6 +87,7 @@ router    = APIRouter()
 templates = Jinja2Templates(
     directory=Path(__file__).resolve().parent.parent / "templates"
 )
+templates.env.globals["nba_pregame_caveat"] = NBA_PREGAME_CAVEAT
 
 # ── Module-level refs (set by nba_setup() from main.py lifespan) ─────────────
 _model: NBAModel | None = None
