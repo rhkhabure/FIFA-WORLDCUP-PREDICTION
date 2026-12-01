@@ -14,11 +14,14 @@ import math
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db_paths import football_db_path, nba_db_path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_ROOT = ROOT / "v4_web"
-FOOTBALL_DB = WEB_ROOT / "data" / "predictions.db"
-NBA_DB = WEB_ROOT / "predictions.db"
+FOOTBALL_DB = football_db_path()
+NBA_DB = nba_db_path()
 WINDOWS = (7, 14, 30, 90)
 LABELS = ("H", "D", "A")
 

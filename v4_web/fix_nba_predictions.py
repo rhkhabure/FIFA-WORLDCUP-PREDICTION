@@ -3,8 +3,10 @@
 import sqlite3
 import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
+from db_paths import nba_db_path  # noqa: E402
 
-DB = Path(__file__).parent / "predictions.db"
+DB = nba_db_path()
 
 if not DB.is_file():
     sys.exit(f"NBA predictions database not found: {DB}")

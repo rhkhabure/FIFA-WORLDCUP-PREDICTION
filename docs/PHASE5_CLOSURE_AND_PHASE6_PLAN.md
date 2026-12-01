@@ -419,6 +419,16 @@ A candidate is promoted only when **all** hold on the verified holdout:
    - The contract audit now compares feature names and order, not counts.
    Not changed: existing rows (legacy; excluded by schema hash and filters).
 3. WS0.3, 0.7 (local paths and backups) and WS4 live capture.
+   **Done 2026-12-01.** `db_paths.py` with `FOOTBALL_PREDICTIONS_DB_PATH` /
+   `NBA_PREDICTIONS_DB_PATH`; task "MeliosDira DB backup" registered (daily
+   12:00, 30-day retention, `backup-log.txt`); `live_capture.py` loops started
+   from the app lifespan with a `capture_runs` uptime table. Deviation from the
+   WS4 text: football-data.org has no live minute, so only Premier League
+   vectors (FPL minute) are clean observations; the other four leagues are
+   captured with a kickoff-estimated minute and flagged, which the drift gate
+   excludes by default. Page views no longer write football live provenance.
+   Not done here: pregame-model baselines (WS4 last bullet), which belong with
+   WS5/P6.1–P6.2.
 4. WS5 NBA rebuild and P6.4 lineup diagnosis, in parallel with 2–3.
 5. WS0.8 GPU training venv when the first neural retrain starts.
 6. WS7 closure check → Phase 5 closed.

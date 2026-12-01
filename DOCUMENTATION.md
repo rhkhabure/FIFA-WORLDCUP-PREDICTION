@@ -563,6 +563,34 @@ Run the final gate with one `--drift-report` argument per sports report after
 both reports are complete. This is a production-promotion gate, not a blocker
 for Phase 6 offline preparation.
 
+#### Local storage, backups and live capture (Phase 5 batch 3)
+
+Database locations default to `v4_web/data/predictions.db` (football) and
+`v4_web/predictions.db` (NBA). Override them with `FOOTBALL_PREDICTIONS_DB_PATH`
+and `NBA_PREDICTIONS_DB_PATH` in the environment or the repo-root `.env`; the
+app and every script resolve paths through `v4_web/db_paths.py`.
+
+Daily backups run from Windows Task Scheduler as the current user:
+
+```powershell
+pwsh v4_web/scripts/register_backup_task.ps1 -OutputDir C:\Users\<you>\Documents\MeliosDira-backups
+```
+
+The task runs at 12:00 local time (or as soon as the laptop is awake after a
+missed run), keeps 30 days, never prunes after a failed run, and appends one
+line per database to `backup-log.txt` in the output folder.
+
+Live feature vectors are captured by background loops started with the app
+(`v4_web/live_capture.py`), not by page views; set `LIVE_CAPTURE_ENABLED=0` to
+turn them off. Football is polled every 150 s and NBA every 180 s, and
+providers are only called when a logged fixture is inside its match window.
+Premier League vectors use the FPL feed's live minute. football-data.org gives
+no live minute, so other leagues use a minute estimated from kickoff and are
+flagged `minute_estimated_from_kickoff`; the drift monitor excludes flagged
+vectors by default. Every run, including runs with no live games, is written
+to `capture_runs` in that sport's database, so gaps in coverage (laptop asleep
+or app stopped) are visible. Nothing is backfilled.
+
 Collect official evidence outside the repository with:
 
 ```powershell

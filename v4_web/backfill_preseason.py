@@ -22,6 +22,9 @@ ROOT = Path(__file__).parent
 _name = "elo_ratings_v3.json"
 _cands = []
 import os
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
+from db_paths import nba_db_path  # noqa: E402
 if os.environ.get("NBA_ELO_PATH"):
     _cands.append(Path(os.environ["NBA_ELO_PATH"]))
 _cands.append(ROOT / "nba" / "model" / _name)
@@ -49,7 +52,7 @@ def pregame_prob(home_id, away_id):
     return 1.0 / (1.0 + 10.0 ** ((a - h) / 400.0))
 
 # ── DB ────────────────────────────────────────────────────────────────────────
-db_path = ROOT / "predictions.db"
+db_path = nba_db_path()
 conn = sqlite3.connect(str(db_path))
 conn.execute("""
     CREATE TABLE IF NOT EXISTS predictions (

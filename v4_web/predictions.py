@@ -62,11 +62,13 @@ from pathlib import Path
 
 from footballdata import _clean_name
 from database_migrations import FOOTBALL_MIGRATIONS, apply_migrations
+from db_paths import football_db_path
 from feature_provenance import ensure_feature_provenance_table, record_feature_provenance
 
-DB_DIR  = Path(__file__).resolve().parent / "data"
+# Override with FOOTBALL_PREDICTIONS_DB_PATH (see db_paths.py).
+DB_PATH = football_db_path()
+DB_DIR  = DB_PATH.parent
 DB_DIR.mkdir(parents=True, exist_ok=True)
-DB_PATH = DB_DIR / "predictions.db"
 
 
 def predicted_outcome(home_pct, draw_pct, away_pct) -> str | None:

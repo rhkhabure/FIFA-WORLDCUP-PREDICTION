@@ -274,11 +274,13 @@ def football_live_bucket(minute: int, status: str | None) -> int:
 
 def capture_football_live_provenance(
     *, league, home_team, away_team, minute, status, feat, now=None,
+    fallback_flags=None, source=None,
 ) -> bool:
     """Persist at most one live vector per match and minute bucket.
 
     Only in-progress matches are captured; finished or not-started views are
     not runtime observations (plan WS2.1/2.2). Failures are counted, not raised.
+    Called by the server-side capture job (live_capture.py), not page views.
     """
     if status not in LIVE_CAPTURE_STATUSES:
         return False
@@ -305,13 +307,14 @@ def capture_football_live_provenance(
                     "minute": minute,
                     "status": status,
                     "minute_bucket": bucket,
+                    "score_source": source,
                 },
                 captured_at=generated_at,
                 generated_at=generated_at,
                 cutoff_at=generated_at,
                 missing_flags={"source_timestamp_missing": True},
                 # lead_changes is approximated at serving time (known skew).
-                fallback_flags={},
+                fallback_flags=fallback_flags or {},
                 dedup_key=f"m{bucket:02d}",
             )
             conn.commit()
@@ -322,14 +325,14 @@ def capture_football_live_provenance(
         return False
 
 
-def nn_live(home_team, away_team, league, minute, home_score, away_score,
-            status=None):
-    if nn_model is None or nn_scaler is None or dc_lookup is None:
+def live_feature_row(home_team, away_team, league, minute, home_score, away_score):
+    """Build the 11-feature live vector exactly as served to the network."""
+    if dc_lookup is None:
         return None
     goals_so_far  = home_score + away_score
     lead_changes  = 1 if (home_score > 0 and away_score > 0) else 0
     try:
-        feat = dc_lookup.build_feature_row(
+        return dc_lookup.build_feature_row(
             home_team=home_team, away_team=away_team, league=league,
             minute=minute, home_score=home_score, away_score=away_score,
             lead_changes=lead_changes, goals_so_far=goals_so_far,
@@ -338,13 +341,23 @@ def nn_live(home_team, away_team, league, minute, home_score, away_score,
     except Exception as e:
         print(f"Feature build failed: {e}")
         return None
+
+
+def nn_live(home_team, away_team, league, minute, home_score, away_score,
+            status=None):
+    # Page views no longer write provenance: their minute can be a provider
+    # placeholder (football-data.org reports no live minute). Runtime vectors
+    # come from the server-side capture job only (plan WS4).
+    if nn_model is None or nn_scaler is None or dc_lookup is None:
+        return None
+    feat = live_feature_row(
+        home_team, away_team, league, minute, home_score, away_score
+    )
+    if feat is None:
+        return None
     X = nn_scaler.transform(np.array([feat], dtype="float32")).astype("float32")
     with torch.no_grad():
         logits = nn_model(torch.tensor(X)).numpy()[0]
-    capture_football_live_provenance(
-        league=league, home_team=home_team, away_team=away_team,
-        minute=minute, status=status, feat=feat,
-    )
     z = logits / nn_T; z -= z.max()
     p = np.exp(z); p /= p.sum()
     return [round(float(p[2])*100,1), round(float(p[1])*100,1), round(float(p[0])*100,1)]

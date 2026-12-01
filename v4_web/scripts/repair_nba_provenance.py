@@ -7,8 +7,11 @@ import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db_paths import nba_db_path  # noqa: E402
 
-DEFAULT_DB = Path(__file__).resolve().parents[1] / "predictions.db"
+DEFAULT_DB = nba_db_path()
 
 
 def parse_utc(value: object) -> datetime | None:

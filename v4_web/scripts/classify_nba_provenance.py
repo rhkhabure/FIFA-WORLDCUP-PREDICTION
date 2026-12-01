@@ -8,9 +8,12 @@ import sqlite3
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db_paths import nba_db_path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DB = ROOT / "v4_web" / "predictions.db"
+DEFAULT_DB = nba_db_path()
 
 
 def parse_timestamp(value: object) -> datetime | None:

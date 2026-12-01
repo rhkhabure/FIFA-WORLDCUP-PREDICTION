@@ -12,9 +12,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_ROOT = ROOT / "v4_web"
-DEFAULT_DB = WEB_ROOT / "data" / "predictions.db"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(WEB_ROOT))
+from db_paths import football_db_path  # noqa: E402
+
+DEFAULT_DB = football_db_path()
 
 from scripts.audit_data_feature_quality import parse_timestamp
 

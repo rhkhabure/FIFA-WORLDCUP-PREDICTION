@@ -32,10 +32,12 @@ from scipy.stats import poisson
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from config import get_env
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db_paths import football_db_path  # noqa: E402
 
 # ── Config ─────────────────────────────────────────────────────────────────
 ROOT       = Path(__file__).parent
-DB_PATH    = ROOT / "data" / "predictions.db"
+DB_PATH    = football_db_path()
 PRIORS_PATH= ROOT.parent / "v4_backend" / "v4_priors.json"
 PARSE_BOT_KEY = get_env("PARSE_BOT_KEY")
 

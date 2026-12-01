@@ -14,11 +14,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import torch
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db_paths import football_db_path, nba_db_path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_ROOT = ROOT / "v4_web"
-FOOTBALL_DB = WEB_ROOT / "data" / "predictions.db"
-NBA_DB = WEB_ROOT / "predictions.db"
+FOOTBALL_DB = football_db_path()
+NBA_DB = nba_db_path()
 FOOTBALL_MODEL_DIR = ROOT / "v4_backend" / "notebooks" / "v4_backend" / "models"
 FOOTBALL_PRIORS = ROOT / "v4_backend" / "v4_priors.json"
 NBA_MODEL_DIR = WEB_ROOT / "nba" / "model"

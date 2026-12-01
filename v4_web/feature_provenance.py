@@ -153,3 +153,54 @@ def record_feature_provenance(
         ),
     )
     return cursor.rowcount == 1
+
+
+def record_capture_run(
+    connection: sqlite3.Connection,
+    *,
+    capture_kind: str,
+    started_at: str,
+    finished_at: str,
+    candidate_games: int,
+    live_games: int,
+    vectors_written: int,
+    duplicates: int,
+    errors: int,
+    note: str | None = None,
+) -> None:
+    """Append one row to the capture uptime log (plan WS4).
+
+    Every scheduled run is logged, including runs with no live games, so gaps
+    (laptop asleep, app stopped) are distinguishable from provider failures.
+    """
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS capture_runs (
+            run_id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            capture_kind    TEXT NOT NULL,
+            started_at      TEXT NOT NULL,
+            finished_at     TEXT NOT NULL,
+            candidate_games INTEGER NOT NULL,
+            live_games      INTEGER NOT NULL,
+            vectors_written INTEGER NOT NULL,
+            duplicates      INTEGER NOT NULL,
+            errors          INTEGER NOT NULL,
+            note            TEXT
+        )
+    """)
+    connection.execute(
+        """INSERT INTO capture_runs
+           (capture_kind, started_at, finished_at, candidate_games, live_games,
+            vectors_written, duplicates, errors, note)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            capture_kind,
+            normalize_utc(started_at),
+            normalize_utc(finished_at),
+            candidate_games,
+            live_games,
+            vectors_written,
+            duplicates,
+            errors,
+            note,
+        ),
+    )

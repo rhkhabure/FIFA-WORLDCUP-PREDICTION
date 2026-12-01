@@ -220,6 +220,9 @@ from fan_votes import (
     init_fan_votes,
 )
 from feature_provenance import capture_failure_counts
+from db_paths import nba_db_path
+
+NBA_PREDICTIONS_DB = nba_db_path()  # override with NBA_PREDICTIONS_DB_PATH
 from predictions import (DB_PATH as FOOTBALL_PREDICTIONS_DB, init_db,
                          log_pre_lineup, log_post_lineup,
                          log_result, get_all_predictions,
@@ -277,7 +280,7 @@ async def lifespan(app):
     # Shared predictions DB — create table if it doesn't exist yet
     try:
         import sqlite3
-        _nba_db = sqlite3.connect(str(ROOT / "predictions.db"), check_same_thread=False)
+        _nba_db = sqlite3.connect(str(NBA_PREDICTIONS_DB), check_same_thread=False)
         _nba_db.execute("""
             CREATE TABLE IF NOT EXISTS predictions (
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -363,6 +366,25 @@ async def lifespan(app):
         warm_and_schedule_jobs(), name="startup-background-jobs"
     )
     app.state.startup_background_task = background_task
+
+    # Server-side live feature capture (plan WS4). Disable with
+    # LIVE_CAPTURE_ENABLED=0 (for example when running a second local copy).
+    capture_tasks = []
+    if get_env("LIVE_CAPTURE_ENABLED", "1") != "0":
+        from live_capture import (
+            FOOTBALL_POLL_SECONDS, NBA_POLL_SECONDS, capture_loop,
+        )
+        capture_tasks = [
+            asyncio.create_task(
+                capture_loop("football_live", FOOTBALL_POLL_SECONDS),
+                name="football-live-capture",
+            ),
+            asyncio.create_task(
+                capture_loop("nba_live", NBA_POLL_SECONDS),
+                name="nba-live-capture",
+            ),
+        ]
+        print("[startup] Live feature capture scheduled (football 150 s, NBA 180 s)")
     print(
         "[startup] application ready in "
         f"{time.perf_counter() - startup_started:.2f}s"
@@ -372,7 +394,9 @@ async def lifespan(app):
         yield
     finally:
         background_task.cancel()
-        await asyncio.gather(background_task, return_exceptions=True)
+        for task in capture_tasks:
+            task.cancel()
+        await asyncio.gather(background_task, *capture_tasks, return_exceptions=True)
         # SQLite handles its own flush.
 
 from fastapi.staticfiles import StaticFiles
@@ -454,7 +478,7 @@ def _readiness():
         football_model_loaded=nn_model is not None,
         nba_model_loaded=nba_model.loaded,
         football_db_ready=sqlite_probe(FOOTBALL_PREDICTIONS_DB),
-        nba_db_ready=_nba_db is not None and sqlite_probe(ROOT / "predictions.db"),
+        nba_db_ready=_nba_db is not None and sqlite_probe(NBA_PREDICTIONS_DB),
     )
     return JSONResponse(report, status_code=200 if report["ready"] else 503)
 

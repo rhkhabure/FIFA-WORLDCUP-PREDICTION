@@ -23,6 +23,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from database_maintenance import backup_database, integrity_check
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from db_paths import football_db_path, nba_db_path  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,8 +33,8 @@ FOOTBALL_MODEL_DIR = ROOT / "v4_backend" / "notebooks" / "v4_backend" / "models"
 NBA_MODEL_DIR = WEB_ROOT / "nba" / "model"
 
 PRODUCTION_DATABASES = {
-    "football_predictions": WEB_ROOT / "data" / "predictions.db",
-    "nba_predictions": WEB_ROOT / "predictions.db",
+    "football_predictions": football_db_path(),
+    "nba_predictions": nba_db_path(),
 }
 
 
