@@ -1370,9 +1370,11 @@ def league_team_page(
                     f"/league-team?league={league_key}&team={quote(row['team_name'])}"
                 )
             crest_url = team_info.get("crest") or get_crest_proxy_url(team_key)
+            espn_squad, espn_squad_pending = _espn_squad(team_key, league_key)
             ctx = {
                 "request": request,
                 **league_ctx(league_key),
+                **_espn_squad_context(team_key, league_key, espn_squad, espn_squad_pending),
                 "profile": profile,
                 "coach": profile.get("coach") or TEAM_MANAGERS.get(
                     team_key, "Not available"
@@ -1567,8 +1569,10 @@ def team_profile(request: Request, team_id: int, season: int = 2025):
     last_5       = get_last_n_results(all_results, n=5)
     next_fixture = get_next_fixture(all_results) or next_fixture
 
+    espn_squad, espn_squad_pending = _espn_squad(team_name, "pl")
     ctx = {
         "request"        : request,
+        **_espn_squad_context(team_name, "pl", espn_squad, espn_squad_pending),
         "profile"        : profile,
         "coach"          : coach,
         "team_colour"    : team_colour,
@@ -1928,6 +1932,48 @@ def _football_player_league(league: str) -> str:
     if league not in MATCH_LEAGUES or league not in ESPN_SLUGS:
         raise HTTPException(status_code=404, detail="Unknown league")
     return league
+
+
+def _espn_squad(team_name: str | None, league: str, block: bool = False) -> tuple[dict | None, bool]:
+    """(squad grouped by position, pending) for a team page (plan F3).
+
+    Non-blocking by default: when ESPN's club list or roster is not cached
+    yet it is fetched in the background and ``pending`` is True, so the page
+    loads the squad afterwards from /football/squad."""
+    import espn_players
+    import football_player_view as view
+    from espn_lineups import ESPN_SLUGS
+
+    if not team_name or league not in ESPN_SLUGS:
+        return None, False
+    if espn_players.league_teams(league, block=block) is None:
+        return None, not block
+    team = espn_players.find_team(team_name, league, block=block)
+    if not team:
+        return None, False
+    roster = espn_players.team_roster(team["id"], league, block=block)
+    if roster is None:
+        return None, not block
+    return view.squad_groups(roster, league), False
+
+
+def _espn_squad_context(team_name: str, league: str, squad: dict | None, pending: bool) -> dict:
+    return {"espn_squad": squad, "espn_squad_pending": pending,
+            "espn_squad_src": f"/football/squad?league={league}&team={quote(team_name or '')}"}
+
+
+@app.get("/football/squad", response_class=HTMLResponse)
+def football_squad_fragment(request: Request, league: str = "pl", team: str = ""):
+    """A team's ESPN squad on its own, loaded by team pages when it was not
+    cached yet (plan F3)."""
+    league = _football_player_league(league)
+    if not team or len(team) > 80:
+        raise HTTPException(status_code=404, detail="Team not found")
+    squad, _ = _espn_squad(team, league, block=True)
+    return templates.TemplateResponse(
+        request=request, name="partials/espn_squad.html",
+        context={"request": request, "espn_squad": squad, "espn_squad_pending": False},
+        headers={"Cache-Control": "private, max-age=300"})
 
 
 @app.get("/football/player/{athlete_id}", response_class=HTMLResponse)

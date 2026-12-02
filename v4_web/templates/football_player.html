@@ -183,7 +183,7 @@
   <section class="pp-card" aria-labelledby="pp-career-title">
     <h2 id="pp-career-title" class="pp-section-title"><i class="ti ti-sitemap" aria-hidden="true"></i>Career</h2>
     <div id="pp-career" aria-live="polite"
-         {% if career_pending %}data-src="/football/player/{{ athlete_id }}/career?league={{ league }}"{% endif %}>
+         {% if career_pending %}data-defer-src="/football/player/{{ athlete_id }}/career?league={{ league }}"{% endif %}>
       {% include "partials/football_player_career.html" %}
     </div>
   </section>
@@ -197,5 +197,5 @@
   </p>
 {% endif %}
 </main>
-<script src="{{ url_for('static', path='football_player.js') }}?v=20261202-1" defer></script>
+<script src="{{ url_for('static', path='deferred.js') }}?v=20261202-1" defer></script>
 {% endblock %}

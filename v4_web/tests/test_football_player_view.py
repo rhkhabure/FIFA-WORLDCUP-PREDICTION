@@ -191,11 +191,11 @@ class TemplateRenderTests(unittest.TestCase):
                      "Club in our model", "Discipline and fouls", "Real Madrid", "National team",
                      "/match?match_id=2645300&amp;league=pl"):
             self.assertIn(text, html)
-        self.assertNotIn("data-src=", html)
+        self.assertNotIn("data-defer-src=", html)
 
     def test_career_pending_loads_later(self):
         html = self.render(career_pending=True, career=view.career_tables(None), clubs=[])
-        self.assertIn('data-src="/football/player/203669/career?league=pl"', html)
+        self.assertIn('data-defer-src="/football/player/203669/career?league=pl"', html)
         self.assertIn("Loading career history", html)
 
     def test_empty_sections_explain_themselves(self):

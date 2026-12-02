@@ -679,6 +679,27 @@ def lineup_adjustment_view(match_id, stored_predictions, home_name, away_name,
             "origin": "live", "logged_at": None, "source": None}
 
 
+def lineup_link_lists(lineup: dict | None, league_key: str) -> dict | None:
+    """Starters and bench for both sides, each player linking to their
+    football player page (player page plan F3). None without ESPN ids."""
+    if not lineup or not (lineup.get("home_lineup") or lineup.get("away_lineup")):
+        return None
+    sides = {}
+    for side in ("home", "away"):
+        team_id = lineup.get(f"{side}_team_id")
+        players = []
+        for player in lineup.get(f"{side}_lineup") or []:
+            href = None
+            if player.get("id") and str(player["id"]).isdigit():
+                href = f"/football/player/{player['id']}?league={league_key}"
+                if team_id and str(team_id).isdigit():
+                    href += f"&team={team_id}"
+            players.append({**player, "href": href})
+        sides[side] = {"starters": [p for p in players if p["starter"]],
+                       "bench": [p for p in players if not p["starter"]]}
+    return sides
+
+
 def espn_confirmed_lineup(home_name: str, away_name: str, league_key: str,
                           kickoff_utc: str | None) -> dict | None:
     """Confirmed starting XIs from ESPN for the match page, or None.
@@ -882,6 +903,7 @@ def match(request: Request):
     absent_away  = []
     lineup_prior_post = None
     adjustment = None
+    lineup_links = None
     home_colour  = "#14b8a6"
     away_colour  = "#f43f5e"
     home_formation = "4-3-3"
@@ -954,6 +976,7 @@ def match(request: Request):
                     home_name, away_name, active_ctx_key,
                     snap.get("kickoff_utc") or (recorded_prediction or {}).get("kickoff_utc"))
                 if espn_lineup:
+                    lineup_links = lineup_link_lists(espn_lineup, active_ctx_key)
                     home_players = espn_lineup["home_players"]
                     away_players = espn_lineup["away_players"]
                     home_formation = espn_lineup["home_formation"] or home_formation
@@ -1074,6 +1097,7 @@ def match(request: Request):
         fotmob_lineup = espn_confirmed_lineup(home_name, away_name, active_ctx_key, kickoff)
         if fotmob_lineup:
             lineup_source = "ESPN"
+            lineup_links = lineup_link_lists(fotmob_lineup, active_ctx_key)
         if not fotmob_lineup and fotmob_available():
             fotmob_id = get_fotmob_match_id(home_name, away_name)
             if fotmob_id:
@@ -1837,6 +1861,7 @@ def match(request: Request):
         "posterior"        : posterior,
         "pitch_svg"        : pitch_svg,
         "lineup_source"    : lineup_source,
+        "lineup_links"     : lineup_links,
         "timeline_svg"     : timeline_svg,
         "matrix_svg"       : matrix_svg,
         "fixtures"         : fixtures,

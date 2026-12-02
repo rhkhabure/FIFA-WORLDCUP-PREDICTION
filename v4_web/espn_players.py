@@ -198,19 +198,19 @@ def parse_teams(payload: dict) -> list[dict]:
     return parsed
 
 
-def league_teams(league: str, fetch=None) -> list[dict] | None:
+def league_teams(league: str, fetch=None, block: bool = True) -> list[dict] | None:
     slug = _slug(league)
     data = _cached_parsed(
         f"teams:{slug}", TTL["teams"],
-        lambda f: {"teams": parse_teams(f(f"{SITE}/{slug}/teams"))}, fetch)
+        lambda f: {"teams": parse_teams(f(f"{SITE}/{slug}/teams"))}, fetch, block=block)
     return data["teams"] if data else None
 
 
-def find_team(team_name: str, league: str, fetch=None) -> dict | None:
+def find_team(team_name: str, league: str, fetch=None, block: bool = True) -> dict | None:
     """The ESPN club in ``league`` best matching one of the app's team names."""
     from espn_lineups import _canonical
 
-    teams = league_teams(league, fetch) or []
+    teams = league_teams(league, fetch, block=block) or []
     wanted = _canonical(team_name)
 
     def rank(team):
@@ -286,12 +286,12 @@ def parse_roster(payload: dict) -> dict:
     return {"team": _team(payload["team"]), "players": players}
 
 
-def team_roster(team_id: str, league: str, fetch=None) -> dict | None:
+def team_roster(team_id: str, league: str, fetch=None, block: bool = True) -> dict | None:
     slug = _slug(league)
     team_id = str(int(team_id))
     return _cached_parsed(
         f"roster:{slug}:{team_id}", TTL["roster"],
-        lambda f: parse_roster(f(f"{SITE}/{slug}/teams/{team_id}/roster")), fetch)
+        lambda f: parse_roster(f(f"{SITE}/{slug}/teams/{team_id}/roster")), fetch, block=block)
 
 
 def roster_player(roster: dict | None, athlete_id: str) -> dict | None:

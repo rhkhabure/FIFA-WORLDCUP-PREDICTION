@@ -310,3 +310,43 @@ Checks:
 - 330 tests pass, 19 of them new.
 - The match page has 2 clipped pitch labels now that real lineup names are
   shown. This is the pitch name-overlap issue and is listed for later.
+
+**F3 results (2026-12-02).**
+
+New links:
+- **Match page.** Under the pitch, both starting XIs and benches are listed
+  with shirt numbers and positions. Every name links to the player's page.
+  The lists also give screen readers a text version of the pitch graphic.
+  The athlete and team ids come from the ESPN summary we already cache, so
+  there are no extra calls. The lineup adjustment still reads the plain name
+  lists, unchanged.
+- **Team pages for all five leagues** (`team.html`, used by `/team/{id}` and
+  `/league-team`): a current ESPN squad, grouped by position, with shirt
+  number, flag, age, injury tag and this season's appearances and goals or
+  saves. Each name links to the player's page.
+  - When the roster isn't cached, the page shows "Loading the current
+    squad…" and `/football/squad` fills it in afterwards. This uses the new
+    shared `static/deferred.js`, which replaces `football_player.js` and also
+    loads the player career section.
+  - The old football-data squad list remains as a fallback.
+
+Fixed while checking:
+- The "Likelihood (Lineup Adj.)" title was pale grey on white, left over from
+  the dark theme. It now uses the league colour.
+- ESPN sends substitutions as `{"didSub": false}`, which reads as true. It is
+  now parsed correctly, but no on/off markers are shown: the lineup is cached
+  once confirmed before kickoff, so substitutions would never appear.
+- Team pages never stacked on phones: a fixed `1fr 2fr 1fr` grid. They now
+  use `.mobile-stack`. That class now uses `minmax(0, 1fr)` and lets SVGs
+  scale, which fixes min-content blowout wherever it is used.
+
+Checks:
+- Full 20-page mobile audit plus team, player and match pages: 0 clipped
+  everywhere, except 2 pitch name labels on the featured live match (the
+  known pitch-label item).
+- 337 tests pass, 7 of them new.
+
+Known:
+- Team pages themselves take 7–14 s on a cold visit, because of football-data
+  calls on its free tier (10 requests a minute). This was already the case
+  before F3 and is a separate performance item.

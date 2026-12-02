@@ -222,3 +222,33 @@ def model_card(team_name: str | None, league_priors: dict | None, aliases: dict,
                      f"of the {len(members)} {league_name} clubs our model rates"
                      + (f" ({unrated} newly promoted {'club uses' if unrated == 1 else 'clubs use'} "
                         f"an estimate instead)." if unrated else "."))}
+
+
+# ── Squad lists on team pages (player page plan F3) ─────────────────────────
+
+SQUAD_GROUPS = ("Goalkeeper", "Defender", "Midfielder", "Forward", "Other")
+
+
+def squad_groups(roster: dict | None, league: str) -> dict | None:
+    """An ESPN roster grouped by position, each player linking to their page.
+    Within a group: most appearances first, then shirt number."""
+    if not roster or not roster.get("players"):
+        return None
+    team_id = (roster.get("team") or {}).get("id")
+    groups = {name: [] for name in SQUAD_GROUPS}
+    for player in roster["players"]:
+        href = f"/football/player/{player['id']}?league={league}"
+        if team_id:
+            href += f"&team={team_id}"
+        groups.setdefault(player["group"], []).append({**player, "href": href})
+
+    def order(player):
+        try:
+            number = int(player.get("jersey") or 999)
+        except ValueError:
+            number = 999
+        return (-(player["stats"].get("apps") or 0), number)
+
+    return {"team": roster.get("team") or {},
+            "groups": [(name, sorted(groups[name], key=order)) for name in SQUAD_GROUPS if groups.get(name)],
+            "count": len(roster["players"])}

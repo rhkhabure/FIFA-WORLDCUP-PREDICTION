@@ -168,12 +168,35 @@ def is_league_fixture(home: str, away: str, league: str, teams: list[str] | None
 
 # ── Lineups ─────────────────────────────────────────────────────────────────
 
+def _lineup_entry(player: dict) -> dict:
+    athlete = player.get("athlete") or {}
+    position = player.get("position") or {}
+    return {"id": str(athlete.get("id") or "") or None, "name": athlete.get("displayName"),
+            "jersey": player.get("jersey") or athlete.get("jersey") or None,
+            "position": position.get("abbreviation") or position.get("displayName") or None,
+            "starter": bool(player.get("starter")),
+            "subbed_in": _did_sub(player.get("subbedIn")), "subbed_out": _did_sub(player.get("subbedOut"))}
+
+
+def _did_sub(value) -> bool:
+    """ESPN sends {"didSub": false}; any object is truthy, so read the flag.
+    The summary is cached once the lineup is confirmed (before kickoff), so
+    these reflect that moment and are not shown on the page."""
+    if isinstance(value, dict):
+        return bool(value.get("didSub"))
+    return bool(value)
+
+
 def parse_summary(summary: dict) -> dict | None:
     """FotMob-shaped lineup dict from an ESPN summary, or None without starters."""
     sides = {}
+    details = {}
     for roster in summary.get("rosters") or []:
         side = roster.get("homeAway")
         players = roster.get("roster") or []
+        details[side] = {"team_id": str((roster.get("team") or {}).get("id") or "") or None,
+                         "players": [_lineup_entry(p) for p in players
+                                     if (p.get("athlete") or {}).get("displayName")]}
         starters = [p.get("athlete", {}).get("displayName") for p in players if p.get("starter")]
         subs = [p.get("athlete", {}).get("displayName") for p in players if not p.get("starter")]
         sides[side] = {"starters": [s for s in starters if s], "subs": [s for s in subs if s],
@@ -191,6 +214,11 @@ def parse_summary(summary: dict) -> dict | None:
         "away_players": sides["away"]["starters"],
         "home_subs": sides["home"]["subs"],
         "away_subs": sides["away"]["subs"],
+        # Player page plan F3: ids for linking names to player pages.
+        "home_team_id": details.get("home", {}).get("team_id"),
+        "away_team_id": details.get("away", {}).get("team_id"),
+        "home_lineup": details.get("home", {}).get("players", []),
+        "away_lineup": details.get("away", {}).get("players", []),
         "match_status": {"pre": "scheduled", "in": "started", "post": "finished"}.get(
             status.get("state"), status.get("state") or ""),
         "live_minute": (comp.get("status") or {}).get("displayClock"),

@@ -1343,7 +1343,9 @@ body.app-shell {
    target, and many labels were 7-11 px. Apply .mobile-stack / .mobile-two to
    any multi-column grid that must collapse. */
 @media (max-width: 640px) {
-    .mobile-stack { grid-template-columns: 1fr !important; }
+    .mobile-stack { grid-template-columns: minmax(0, 1fr) !important; }
+    .mobile-stack > * { min-width: 0; }
+    .mobile-stack svg { height: auto; max-width: 100%; }
     .mobile-two { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 
     /* Tap targets: 44 px for navigation and footer links; the split sport
@@ -1605,3 +1607,50 @@ body.app-shell {
     .pp-bars-h-label { grid-area: label; } .pp-bars-h-value { grid-area: value; }
     .pp-bars-h-track { grid-area: track; }
 }
+
+/* ── Match page: linked lineup lists under the pitch (player page plan F3) ── */
+.lineup-lists { border-top: 1px solid var(--border, #e2e8f0); display: grid; gap: 14px;
+                grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; padding: 10px 6px 4px; }
+.lineup-side { min-width: 0; }
+.lineup-side h3 { border-left: 4px solid var(--side); font-size: 13px; font-weight: 800; margin: 0 0 6px; padding-left: 8px; }
+.lineup-side ol { list-style: none; margin: 0; padding: 0; }
+.lineup-side li { align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--border, #e2e8f0) 70%, transparent);
+                  display: grid; font-size: 13px; gap: 6px; grid-template-columns: 24px minmax(0, 1fr) auto;
+                  min-height: 32px; }
+.lineup-side li a, .lineup-side li > span:nth-child(2) { color: var(--text-primary, #0f172a); overflow: hidden;
+                  text-overflow: ellipsis; white-space: nowrap; }
+.lineup-side li a { text-decoration: none; }
+.lineup-side li a:hover, .lineup-side li a:focus-visible { color: var(--league-primary, #3b0a45); text-decoration: underline; }
+.lineup-no { color: var(--text-muted, #62625b); font: 700 12px var(--font-mono, monospace); text-align: right; }
+.lineup-pos { color: var(--text-muted, #62625b); font: 11px var(--font-mono, monospace); }
+.lineup-sub { border-radius: 4px; font: 700 10px var(--font-mono, monospace); padding: 1px 4px; text-transform: uppercase; }
+.lineup-sub.out { background: #fef2f2; color: #991b1b; }
+.lineup-sub.in { background: #ecfdf5; color: #166534; }
+.lineup-side details { margin-top: 6px; }
+.lineup-side summary { color: var(--text-muted, #62625b); cursor: pointer; font: 700 12px var(--font-mono, monospace);
+                       min-height: 32px; padding-top: 6px; }
+@media (max-width: 560px) { .lineup-lists { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Team pages: ESPN squad list (player page plan F3) ───────────────────── */
+.squad-card { background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0); border-radius: 12px; padding: 16px; }
+.squad-title { align-items: baseline; display: flex; font: 700 12px var(--font-mono, monospace); gap: 8px; justify-content: space-between;
+               letter-spacing: .1em; margin: 0 0 8px; text-transform: uppercase; }
+.squad-title span, .squad-group span { color: var(--text-muted, #62625b); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.squad-group { font: 700 11px var(--font-mono, monospace); letter-spacing: .08em; margin: 12px 0 4px; text-transform: uppercase;
+               color: var(--league-primary, #3b0a45); }
+.squad-list { list-style: none; margin: 0; padding: 0; }
+.squad-list li { align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--border, #e2e8f0) 70%, transparent);
+                 column-gap: 8px; display: grid; font-size: 13px; grid-template-areas: "no name inj" "no meta stats";
+                 grid-template-columns: 24px minmax(0, 1fr) auto; min-height: 44px; padding: 4px 0; }
+.squad-list li > .squad-no { grid-area: no; } .squad-list li > a { grid-area: name; }
+.squad-list li > .squad-injury { grid-area: inj; } .squad-list li > .squad-meta { grid-area: meta; }
+.squad-list li > .squad-stats { grid-area: stats; }
+.squad-list a { color: var(--text-primary, #0f172a); font-weight: 600; overflow: hidden; text-decoration: none;
+                text-overflow: ellipsis; white-space: nowrap; }
+.squad-list a:hover, .squad-list a:focus-visible { color: var(--league-primary, #3b0a45); text-decoration: underline; }
+.squad-no { color: var(--text-muted, #62625b); font: 700 12px var(--font-mono, monospace); text-align: right; }
+.squad-meta { align-items: center; color: var(--text-muted, #62625b); display: inline-flex; font: 12px var(--font-mono, monospace); gap: 4px; }
+.squad-meta img { height: 12px; object-fit: contain; width: 18px; }
+.squad-stats { color: var(--text-secondary, #334155); font: 12px var(--font-mono, monospace); text-align: right; white-space: nowrap; }
+.squad-injury { background: #fef2f2; border-radius: 4px; color: #991b1b; font: 700 10px var(--font-mono, monospace); padding: 1px 4px; }
+.squad-loading, .squad-source { color: var(--text-muted, #62625b); font-size: 13px; margin: 8px 0 0; }

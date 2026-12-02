@@ -199,10 +199,10 @@
             {% if lineup_prior %}
             <!-- Lineup-adjusted DC odds -->
             <div class="text-center w-full">
-                <h3 class="text-xs font-bold text-slate-200 uppercase tracking-widest mb-0.5">
+                <h3 class="text-xs font-bold uppercase tracking-widest mb-0.5" style="color:var(--league-primary)">
                     Likelihood (Lineup Adj.)
                 </h3>
-                <span class="text-[10px] text-amber-400/70 font-mono">
+                <span class="text-[10px] font-mono" style="color:var(--text-muted)">
                     {% if adj_origin == "logged" %}Logged {{ adj_logged_eat or "before kickoff" }}{% if adj_source %} · {{ adj_source }} lineup{% endif %}{% else %}Estimate from the confirmed XI{% endif %}
                 </span>
             </div>
@@ -410,6 +410,39 @@
                 <p class="text-[9px] text-slate-600 font-mono text-center mt-1">
                     {% if lineup_source %}Confirmed starting XI · {{ lineup_source }}{% else %}Typical formation · confirmed XI appears about an hour before kickoff{% endif %}
                 </p>
+                {% if lineup_links %}
+                <div class="lineup-lists" aria-label="Starting lineups and benches">
+                    {% for side, team_name, colour in [("home", featured.home_name, home_colour), ("away", featured.away_name, away_colour)] %}
+                    {% set lists = lineup_links[side] %}
+                    <section class="lineup-side" style="--side:{{ colour }}">
+                        <h3>{{ team_name }}</h3>
+                        <ol>
+                            {% for player in lists.starters %}
+                            <li>
+                                <span class="lineup-no">{{ player.jersey or "" }}</span>
+                                {% if player.href %}<a href="{{ player.href }}">{{ player.name }}</a>{% else %}<span>{{ player.name }}</span>{% endif %}
+                                <span class="lineup-pos">{{ player.position or "" }}</span>
+                            </li>
+                            {% endfor %}
+                        </ol>
+                        {% if lists.bench %}
+                        <details>
+                            <summary>Bench ({{ lists.bench|length }})</summary>
+                            <ol>
+                                {% for player in lists.bench %}
+                                <li>
+                                    <span class="lineup-no">{{ player.jersey or "" }}</span>
+                                    {% if player.href %}<a href="{{ player.href }}">{{ player.name }}</a>{% else %}<span>{{ player.name }}</span>{% endif %}
+                                    <span class="lineup-pos">{{ player.position or "" }}</span>
+                                </li>
+                                {% endfor %}
+                            </ol>
+                        </details>
+                        {% endif %}
+                    </section>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
             {% endif %}
         </div>

@@ -1,0 +1,26 @@
+{% if espn_squad_pending %}
+<p class="squad-loading">Loading the current squad…</p>
+{% elif espn_squad %}
+{% for group, players in espn_squad.groups %}
+<h4 class="squad-group">{{ group }}s <span>{{ players|length }}</span></h4>
+<ul class="squad-list">
+  {% for player in players %}
+  <li>
+    <span class="squad-no">{{ player.jersey or "" }}</span>
+    <a href="{{ player.href }}">{{ player.name }}</a>
+    {% if player.injury %}<span class="squad-injury" title="{{ player.injury.status }}{% if player.injury.detail %}: {{ player.injury.detail }}{% endif %}">Inj</span>{% endif %}
+    <span class="squad-meta">
+      {% if player.flag %}<img src="{{ player.flag }}" alt="{{ player.nationality or '' }}" title="{{ player.nationality or '' }}">{% endif %}
+      {% if player.age %}{{ player.age }}y{% endif %}
+    </span>
+    <span class="squad-stats" title="League appearances, goals and assists this season">
+      {% if player.has_stats %}{{ player.stats.apps or 0 }} app{% if group == "Goalkeeper" %} · {{ player.stats.saves or 0 }} sv{% else %}{% if player.stats.goals %} · {{ player.stats.goals }} G{% endif %}{% if player.stats.assists %} · {{ player.stats.assists }} A{% endif %}{% endif %}{% else %}—{% endif %}
+    </span>
+  </li>
+  {% endfor %}
+</ul>
+{% endfor %}
+<p class="squad-source">Current squad and season stats: ESPN. Tap a player for their page.</p>
+{% else %}
+<p class="squad-loading">The current squad is unavailable right now.</p>
+{% endif %}
