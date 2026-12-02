@@ -4,11 +4,31 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-FOOTBALL_FEATURE_COLS = (
+# Order of the values returned by DCStrengthLookup.build_feature_row.
+FOOTBALL_BUILDER_COLS = (
     "goal_diff", "minute_norm", "is_second_half", "home_rank_norm",
     "away_rank_norm", "rank_diff", "is_knockout", "lead_changes_norm",
     "is_neutral_venue", "score_state", "strength_x_time",
 )
+
+# Live football network v5 (P6.3, promoted 2026-12-02). Drops
+# lead_changes_norm (serving cannot see the goal order) and the two flags that
+# are always 0 in league data. v4 used all of FOOTBALL_BUILDER_COLS.
+FOOTBALL_FEATURE_COLS = (
+    "goal_diff", "minute_norm", "is_second_half", "home_rank_norm",
+    "away_rank_norm", "rank_diff", "score_state", "strength_x_time",
+)
+FOOTBALL_LIVE_MODEL_VERSION = "football-neural-live-v5"
+
+_FOOTBALL_PROJECTION = tuple(FOOTBALL_BUILDER_COLS.index(c) for c in FOOTBALL_FEATURE_COLS)
+
+
+def football_runtime_vector(builder_row) -> list[float]:
+    """Project a build_feature_row result onto the runtime feature contract."""
+    if len(builder_row) != len(FOOTBALL_BUILDER_COLS):
+        raise ValueError(f"Expected {len(FOOTBALL_BUILDER_COLS)} builder values, "
+                         f"got {len(builder_row)}")
+    return [builder_row[i] for i in _FOOTBALL_PROJECTION]
 
 
 def _scaler_width(scaler) -> int | None:

@@ -334,8 +334,10 @@ FIFA-WORLDCUP-PREDICTION/
 │       ├── train_v4_priors.ipynb    # Fits static DC priors
 │       ├── train_v4_neural.ipynb    # Trains the live classifier
 │       └── v4_backend/models/
-│           ├── football_v4.pth      # Live neural-network checkpoint
-│           └── scaler_v4.pkl        # Training-fitted feature scaler
+│           ├── football_v5.pth      # Live neural-network checkpoint (8 features)
+│           ├── scaler_v5.pkl        # Its training-fitted feature scaler
+│           ├── football_v4.pth      # Previous checkpoint (rollback reference)
+│           └── scaler_v4.pkl
 │
 ├── v4_web/                          # The running application
 │   ├── nba/                         # NBA model artifacts and historical datasets

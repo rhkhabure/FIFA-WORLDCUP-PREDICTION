@@ -401,6 +401,35 @@ Order of priority:
     - a rollback snapshot;
     - drift checked on at least 30 games;
     - 4 weeks of monitoring.
+  - **Promoted 2026-12-02 (owner decision: switch the live app now).** This is
+    an expedited exception to the gate order: criteria 1–3 passed offline;
+    criteria 5–6 (drift on ≥30 games, 4-week monitoring) run after the switch,
+    because v4 was showing users 100 % after a single goal.
+    - Serving: `model_contract.FOOTBALL_FEATURE_COLS` is the 8-feature v5 list,
+      and `football_runtime_vector` projects the builder's 11 values. The live
+      route, the timeline chart and capture use it. `main.py` loads
+      `football_v5.pth` / `scaler_v5.pkl`; the startup contract check passes.
+      Provenance model version is `football-neural-live-v5`.
+    - The live app reproduces the offline candidate exactly (for example 20′
+      1–0: 71.8 / 18.7 / 9.4). A parity test checks that the live vector equals
+      the training snapshot features.
+    - Drift baseline: `MeliosDira-backups/baselines/football-v5-training-feature-summary.json`
+      (90,129 rows = `scaler_v5.n_samples_seen_`, no known skews; split spec
+      `football_live_v5_train.json`).
+    - Rollback snapshot: `MeliosDira-backups/rollback/football-live-v4-20261202/`
+      (v4 checkpoint, scaler and contract with SHA256SUMS). v4 files also stay
+      in the repo. To roll back, revert the promotion commit and restart the app.
+    - **Rollback criteria (written before promotion).** Roll back if, during
+      the 4 weeks (to 2026-12-30), any of these holds on at least 30 distinct
+      settled matches of captured v5 live vectors:
+      - Brier is worse than the score-state baseline;
+      - multiclass ECE is above 0.04;
+      - any feature fails the drift monitor;
+      - capture failures for `football_live_neural` keep rising in
+        `/admin/metrics`.
+    - Note: the timeline chart on `/history` still places finished-match goals
+      at 44/75 for drawing. It now feeds v5 features, but the chart's goal
+      minutes are approximate.
 
 ### P6.4 Lineup adjustment (D4: fix)
 - Corrected 2026-12-01: the pipeline did work earlier — 112 adjusted

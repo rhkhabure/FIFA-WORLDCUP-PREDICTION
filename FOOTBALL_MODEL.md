@@ -305,6 +305,27 @@ log-loss gates determine promotion.
 
 ## 4. Live neural network
 
+> **v5 is live from 2026-12-02 (plan P6.3).** The serving checkpoint is
+> `football_v5.pth` / `scaler_v5.pkl`. It has 8 inputs, in the order of
+> `model_contract.FOOTBALL_FEATURE_COLS`: `goal_diff`, `minute_norm`,
+> `is_second_half`, `home_rank_norm`, `away_rank_norm`, `rank_diff`,
+> `score_state` and `strength_x_time`. That gives (8·40+40)+(40·20+20)+(20·3+3)
+> = 1,243 parameters.
+>
+> **Training data.** v5 was trained on real goal minutes from ESPN rather than
+> goals placed at minute 44/75. Its temperature is 1.0, set on the validation
+> split.
+>
+> **Dropped inputs.** It does not use `lead_changes_norm`: serving sees only
+> the score, so it cannot know the goal order. Nor does it use the two flags
+> that are always 0 in league data. `build_feature_row` still returns 11
+> values; `model_contract.football_runtime_vector` selects the 8.
+>
+> **Why v4 was replaced.** v4, described below, gave 100 % after any 1–0 lead,
+> because in its training data leads never changed. See
+> `docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md` (P6.3) for the evaluation. The
+> description below is v4, kept for reference.
+
 ### 4.1 Feature vector and output
 
 The network is a fully connected PyTorch classifier with 11 inputs, hidden

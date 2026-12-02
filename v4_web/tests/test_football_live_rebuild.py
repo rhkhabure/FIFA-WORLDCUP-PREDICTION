@@ -30,20 +30,53 @@ class LeadChangeDefinitionTests(unittest.TestCase):
         for sides, expected in cases.items():
             self.assertEqual(lead_changes_from_goals(sides), expected, sides)
 
-    def test_served_shortcut_matches_live_route(self):
+    def test_served_shortcut_definition(self):
+        self.assertEqual([served_lead_changes(h, a) for h, a in ((0, 0), (2, 0), (1, 1))], [0, 0, 1])
+
+
+class ServingParityTests(unittest.TestCase):
+    """The live route must build exactly the v5 training features."""
+
+    def test_live_vector_equals_training_snapshot(self):
         import routes.match as match_route
+        from model_contract import FOOTBALL_FEATURE_COLS
 
-        seen = []
+        dc = DCStrengthLookup(PRIORS)
+        goals = [{"minute": 12, "added": 0, "side": "away"},
+                 {"minute": 45, "added": 2, "side": "home"},
+                 {"minute": 88, "added": 0, "side": "home"}]
+        row = pd.Series({"league": "ENG-Premier League", "season": "2425",
+                         "home_team": "Arsenal", "away_team": "Chelsea",
+                         "home_goals": 2, "away_goals": 1, "goals_json": json.dumps(goals)})
+        with patch.object(match_route, "dc_lookup", dc):
+            for snap in build_snapshots(row, dc):
+                served = match_route.live_feature_row(
+                    "Arsenal", "Chelsea", "ENG-Premier League", snap["minute"],
+                    *_score_at(goals, snap["minute"]))
+                np.testing.assert_allclose(served, [snap[c] for c in FOOTBALL_FEATURE_COLS])
 
-        class Stub:
-            def build_feature_row(self, **kw):
-                seen.append(kw["lead_changes"])
-                return [0.0] * 11
 
-        with patch.object(match_route, "dc_lookup", Stub()):
-            for hs, as_ in ((0, 0), (2, 0), (0, 1), (1, 1), (3, 2)):
-                match_route.live_feature_row("A", "B", "L", 30, hs, as_)
-                self.assertEqual(seen[-1], served_lead_changes(hs, as_))
+def _score_at(goals, minute):
+    sides = [g["side"] for g in goals if min(g["minute"], 90) <= minute]
+    return sides.count("home"), sides.count("away")
+
+
+class ContractTests(unittest.TestCase):
+    def test_projection_and_installed_artifacts(self):
+        import pickle
+        import torch
+        from model_contract import (FOOTBALL_BUILDER_COLS, FOOTBALL_FEATURE_COLS,
+                                    football_runtime_vector, validate_football_contract)
+        row = list(range(len(FOOTBALL_BUILDER_COLS)))
+        self.assertEqual(football_runtime_vector(row),
+                         [FOOTBALL_BUILDER_COLS.index(c) for c in FOOTBALL_FEATURE_COLS])
+        with self.assertRaises(ValueError):
+            football_runtime_vector(row[:-1])
+        models = WEB_ROOT.parent / "v4_backend" / "notebooks" / "v4_backend" / "models"
+        ckpt = torch.load(models / "football_v5.pth", map_location="cpu", weights_only=False)
+        with open(models / "scaler_v5.pkl", "rb") as fh:
+            scaler = pickle.load(fh)
+        validate_football_contract(ckpt, scaler)
 
 
 def _event(details, home=2, away=1, completed=True):

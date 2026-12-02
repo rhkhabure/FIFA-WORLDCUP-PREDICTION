@@ -1,0 +1,6 @@
+{
+  "method": "season_subset",
+  "seasons": ["2122", "2223", "2324", "2425"],
+  "season_col": "season",
+  "note": "Source is data/football_live_rebuild/snapshots_train.parquet, already the training subset of the incumbent's GroupShuffleSplit (seed 42) written by rebuild_football_live_candidate.py; it equals scaler_v5 n_samples_seen (90,129 rows)."
+}

@@ -6,7 +6,7 @@ FastAPI app for the league football win-probability dashboard.
 Architecture (confirmed by Phase 3 validation):
   PRE-GAME  ->  Dixon-Coles bivariate Poisson (v4_priors.json)
                 draw_propensity = 0.10
-  LIVE      ->  Neural net (football_v4.pth) once minute > 0
+  LIVE      ->  Neural net (football_v5.pth) once minute > 0
                 Score + time features dominate mid-match
 
 Data sources:
@@ -153,10 +153,10 @@ PRIORS_PATH = Path(get_env(
     ROOT.parent / "v4_backend" / "v4_priors.json",
 ))
 MODEL_PATH = Path(get_env(
-    "FOOTBALL_MODEL_PATH", _FOOTBALL_MODEL_DIR / "football_v4.pth"
+    "FOOTBALL_MODEL_PATH", _FOOTBALL_MODEL_DIR / "football_v5.pth"
 ))
 SCALER_PATH = Path(get_env(
-    "FOOTBALL_SCALER_PATH", _FOOTBALL_MODEL_DIR / "scaler_v4.pkl"
+    "FOOTBALL_SCALER_PATH", _FOOTBALL_MODEL_DIR / "scaler_v5.pkl"
 ))
 _ARTIFACTS_RESOLVED_AT = time.perf_counter()
 
@@ -196,9 +196,9 @@ if MODEL_PATH.is_file() and SCALER_PATH.is_file():
     with open(SCALER_PATH, "rb") as f:
         nn_scaler = pickle.load(f)
     validate_football_contract(ckpt, nn_scaler)
-    print(f"Loaded football_v4.pth  T={nn_T:.3f}")
+    print(f"Loaded {MODEL_PATH.name}  T={nn_T:.3f}")
 else:
-    print("WARNING: football_v4.pth or scaler not found")
+    print(f"WARNING: {MODEL_PATH.name} or scaler not found")
 
 _BOOTSTRAP_COMPLETE = time.perf_counter()
 print(

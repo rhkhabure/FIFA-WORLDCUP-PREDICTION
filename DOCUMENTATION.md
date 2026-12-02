@@ -548,27 +548,28 @@ built from the training split, not the whole file:
 
 ```powershell
 python v4_web/scripts/build_feature_baseline.py `
-  --source data\processed\features_v4.parquet `
-  --split-spec v4_web\scripts\split_specs\football_live_v4_train.json `
-  --feature-cols goal_diff,minute_norm,is_second_half,home_rank_norm,away_rank_norm,rank_diff,is_knockout,lead_changes_norm,is_neutral_venue,score_state,strength_x_time `
-  --known-skews lead_changes_norm `
-  --version football-v4-training-YYYYMMDD `
-  --source-label "data/processed/features_v4.parquet" `
+  --source data\football_live_rebuild\snapshots_train.parquet `
+  --split-spec v4_web\scripts\split_specs\football_live_v5_train.json `
+  --feature-cols goal_diff,minute_norm,is_second_half,home_rank_norm,away_rank_norm,rank_diff,score_state,strength_x_time `
+  --version football-neural-live-v5 `
+  --source-label "P6.3 ESPN goal timelines, train split" `
   --json-out C:\path\outside\repo\football-training-feature-summary.json
 
 python v4_web/scripts/monitor_feature_drift.py `
   --db C:\path\outside\repo\predictions.db `
   --baseline-json C:\path\outside\repo\football-training-feature-summary.json `
   --snapshot-kind football_live_neural `
-  --model-version football-neural-live-v4 `
+  --model-version football-neural-live-v5 `
   --schema-hash <feature_schema_hash from feature_provenance> `
   --min-vectors 200 `
   --json-out C:\path\outside\repo\feature-drift.json
 ```
 
-The split spec reproduces the training notebooks' two-stage
-`GroupShuffleSplit` (seed 42) and selects the 84,343 training rows the scaler
-was fitted on; the baseline records the split hash. The monitor refuses to run
+For the live v5 network, the source is the training subset written by
+`rebuild_football_live_candidate.py`: 90,129 rows, equal to `scaler_v5`
+`n_samples_seen_`. It has no known skews. The v4 spec
+(`football_live_v4_train.json`) reproduces the notebooks' two-stage
+`GroupShuffleSplit` (seed 42) and the 84,343 rows `scaler_v4` was fitted on; the baseline records the split hash. The monitor refuses to run
 without the snapshot-kind, model-version and schema-hash filters and reports
 vectors and distinct games. Gates per feature: at least 30 distinct games
 (and `--min-vectors 200` for live models); PSI < 0.10 pass, 0.10–0.25 warn,
@@ -1101,7 +1102,7 @@ v4_web/
 
 ### 5.2 Startup sequence (`lifespan` in `main.py`)
 
-1. Import-time bootstrap loads `football_v4.pth` into `FootballWinProbNet`
+1. Import-time bootstrap loads `football_v5.pth` into `FootballWinProbNet` (8-feature contract, `model_contract.FOOTBALL_FEATURE_COLS`)
 2. Load scaler and temperature `nn_T` from pickle
 3. Load `v4_priors.json` into `priors_db` dict
 4. Build `dc_lookup` (DCStrengthLookup from feature_builder)
@@ -1287,7 +1288,7 @@ LEAGUE_MAP = {                        # URL param → metadata
 
 ```python
 priors_db         # dict — full v4_priors.json contents
-nn_model          # FootballWinProbNet — loaded from football_v4.pth
+nn_model          # FootballWinProbNet — loaded from football_v5.pth
 nn_scaler         # sklearn StandardScaler — loaded from pickle
 nn_T              # float — temperature scaling factor
 dc_lookup         # DCStrengthLookup — normalized neural features and strength data

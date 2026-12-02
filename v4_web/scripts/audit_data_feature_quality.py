@@ -119,8 +119,8 @@ def artifact_contract() -> dict:
     football_feature_cols = list(FOOTBALL_FEATURE_COLS)
     nba_feature_cols = list(nba_feature_cols)
 
-    football_scaler = FOOTBALL_MODEL_DIR / "scaler_v4.pkl"
-    football_weights = FOOTBALL_MODEL_DIR / "football_v4.pth"
+    football_scaler = FOOTBALL_MODEL_DIR / "scaler_v5.pkl"
+    football_weights = FOOTBALL_MODEL_DIR / "football_v5.pth"
     nba_config_path = NBA_MODEL_DIR / "model_config.json"
     nba_config = json.loads(nba_config_path.read_text(encoding="utf-8"))
     nba_declared = nba_config.get("model_config", {}).get("n_features")

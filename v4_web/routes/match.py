@@ -67,7 +67,8 @@ from predictions import (
     save_match_snapshot,
 )
 from feature_provenance import note_capture_failure, record_feature_provenance
-from model_contract import FOOTBALL_FEATURE_COLS
+from model_contract import (FOOTBALL_FEATURE_COLS, FOOTBALL_LIVE_MODEL_VERSION,
+                            football_runtime_vector)
 from scoreline_matrix import build_scoreline_svg
 from simulate import simulate_cl_tournament, simulate_pl_season
 from timeline import build_match_timeline_svg
@@ -297,7 +298,7 @@ def capture_football_live_provenance(
                     f"{now.strftime('%Y-%m-%d')}"
                 ),
                 snapshot_kind="football_live_neural",
-                model_version="football-neural-live-v4",
+                model_version=FOOTBALL_LIVE_MODEL_VERSION,
                 feature_values=dict(zip(FOOTBALL_FEATURE_COLS, feat)),
                 source_metadata={
                     "provider": "live_scoreboard",
@@ -313,7 +314,6 @@ def capture_football_live_provenance(
                 generated_at=generated_at,
                 cutoff_at=generated_at,
                 missing_flags={"source_timestamp_missing": True},
-                # lead_changes is approximated at serving time (known skew).
                 fallback_flags=fallback_flags or {},
                 dedup_key=f"m{bucket:02d}",
             )
@@ -326,18 +326,20 @@ def capture_football_live_provenance(
 
 
 def live_feature_row(home_team, away_team, league, minute, home_score, away_score):
-    """Build the 11-feature live vector exactly as served to the network."""
+    """Build the live vector (model_contract.FOOTBALL_FEATURE_COLS) as served.
+
+    The v5 contract needs only the score, minute and team strengths; the
+    builder's lead-change and flag inputs are dropped by the projection.
+    """
     if dc_lookup is None:
         return None
-    goals_so_far  = home_score + away_score
-    lead_changes  = 1 if (home_score > 0 and away_score > 0) else 0
     try:
-        return dc_lookup.build_feature_row(
+        return football_runtime_vector(dc_lookup.build_feature_row(
             home_team=home_team, away_team=away_team, league=league,
             minute=minute, home_score=home_score, away_score=away_score,
-            lead_changes=lead_changes, goals_so_far=goals_so_far,
+            lead_changes=0, goals_so_far=home_score + away_score,
             is_knockout=0, is_neutral_venue=0,
-        )
+        ))
     except Exception as e:
         print(f"Feature build failed: {e}")
         return None

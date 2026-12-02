@@ -24,6 +24,7 @@ The function build_match_timeline_svg() is the only public export.
 import math
 import numpy as np
 import torch
+from model_contract import football_runtime_vector
 
 
 # ── Goal approximation ────────────────────────────────────────────────────────
@@ -127,7 +128,7 @@ def build_match_timeline_svg(
             continue
 
         X = nn_scaler.transform(
-            np.array([feat], dtype="float32")
+            np.array([football_runtime_vector(feat)], dtype="float32")
         ).astype("float32")
         with torch.no_grad():
             logits = nn_model(torch.tensor(X)).numpy()[0]
