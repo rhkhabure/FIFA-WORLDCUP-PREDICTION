@@ -36,3 +36,6 @@ v4_web/*.db.bak*
 
 # NBA training rebuild outputs (plan WS5); large, regenerated locally
 data/nba_rebuild/
+data/espn_scoreboards/
+data/football_timelines/
+data/football_live_rebuild/

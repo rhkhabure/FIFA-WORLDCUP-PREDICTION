@@ -151,6 +151,25 @@ TEAM_NAME_ALIASES = {
 }
 
 
+def lead_changes_from_goals(goal_sides) -> int:
+    """Times a team goes ahead, over goals in the order they were scored.
+
+    ``goal_sides`` is an ordered sequence of "home"/"away" (the team credited,
+    so an own goal counts for the side that benefits). A team going ahead
+    counts each time, including the first goal and retaking a lead after an
+    equaliser: 1-0, 1-1, 2-1 is 2. This is the single definition for training
+    and serving (plan P6.3); it needs the goal order, not only the score.
+    """
+    margin, previous, changes = 0, 0, 0
+    for side in goal_sides:
+        margin += 1 if side == "home" else -1
+        leader = (margin > 0) - (margin < 0)
+        if leader != 0 and leader != previous:
+            changes += 1
+        previous = leader
+    return changes
+
+
 class DCStrengthLookup:
     """
     Converts Dixon-Coles alpha/beta parameters into the same 0-to-1

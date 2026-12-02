@@ -359,6 +359,48 @@ Order of priority:
 - Use real goal minutes from Understat shot data instead of 44/75.
 - Drop or populate `is_knockout` / `is_neutral_venue`.
 - Retrain with the same split protocol; evaluate on match-grouped holdout.
+- **First run 2026-12-02.** Scripts: `v4_web/scripts/fetch_espn_goal_timelines.py`
+  and `rebuild_football_live_candidate.py`. Report and candidate files are in
+  `MeliosDira-backups/phase6/p6_3_football_live/`.
+  - **Source change:** Understat is down site-wide ("We will come back soon"),
+    and soccerdata's Understat match reader no longer parses the site. Goal
+    minutes come instead from ESPN's public scoreboard, one request per league
+    per month, cached in `data/espn_scoreboards/`. Own goals are credited to
+    the side that benefits; goals reconciled with every final score in a
+    checked month.
+  - **Coverage:** 8,896 of 8,908 matches have timelines, plus 597 matches from
+    2026/27. The split reuses the incumbent's exact match set
+    (GroupShuffleSplit seed 42), so its internal test stays unseen.
+  - **One lead-change definition:**
+    `feature_builder.lead_changes_from_goals`, which counts the times a team
+    goes ahead, in goal order.
+  - **The incumbent is badly broken on real matches.** Because every training
+    goal sat at minute 44 or 75, it learned that leads never change. It gives
+    100 % home win after any 1–0 lead, even at minute 20. On real timelines its
+    log loss is about 2.07 and its ECE about 0.14, with bands over-confident by
+    about 20 points. On its own 44/75 test it still reproduces 0.713 accuracy and
+    log loss 0.600.
+  - **Candidates:** they are tied on validation (log loss 0.7452–0.7466).
+    Lead changes add nothing measurable, and draw weighting 1.2 is worse.
+
+    | Test (Brier) | 8-feature candidate | Incumbent as served | Score-state table |
+    |---|---|---|---|
+    | Internal (1,429 matches) | 0.423 | 0.497 | 0.451 |
+    | 2025/26 (1,750) | 0.447 | 0.516 | 0.467 |
+    | 2026/27 (597) | 0.415 | 0.483 | 0.440 |
+
+    The candidate's ECE is 0.009–0.015. Every offline gate passes on all three
+    sets, and the match-bootstrap 95 % confidence intervals exclude 0 against
+    both the incumbent and the score-state table.
+  - **Recommendation:** promote `no_lead_changes_8`, which drops
+    `lead_changes_norm`, `is_knockout` and `is_neutral_venue`. Serving can
+    compute it from the score and minute alone, so the lead-change known skew
+    disappears. Promotion still needs Phase 7 criteria 4–6:
+    - the serving path and contract changed to the 8 features;
+    - provenance;
+    - a rollback snapshot;
+    - drift checked on at least 30 games;
+    - 4 weeks of monitoring.
 
 ### P6.4 Lineup adjustment (D4: fix)
 - Corrected 2026-12-01: the pipeline did work earlier — 112 adjusted
