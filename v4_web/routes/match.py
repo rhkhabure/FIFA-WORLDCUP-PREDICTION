@@ -25,7 +25,6 @@ from collections import defaultdict
 
 # ── Third-party ───────────────────────────────────────────────────────────────
 import numpy as np
-import torch
 from fastapi import APIRouter
 from starlette.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -361,8 +360,7 @@ def nn_live(home_team, away_team, league, minute, home_score, away_score,
     if feat is None:
         return None
     X = nn_scaler.transform(np.array([feat], dtype="float32")).astype("float32")
-    with torch.no_grad():
-        logits = nn_model(torch.tensor(X)).numpy()[0]
+    logits = nn_model.logits(X)[0]
     z = logits / nn_T; z -= z.max()
     p = np.exp(z); p /= p.sum()
     return [round(float(p[2])*100,1), round(float(p[1])*100,1), round(float(p[0])*100,1)]

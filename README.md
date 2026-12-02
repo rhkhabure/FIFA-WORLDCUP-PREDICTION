@@ -323,6 +323,7 @@ FIFA-WORLDCUP-PREDICTION/
 │       ├── train_v4_neural.ipynb    # Trains the live classifier
 │       └── v4_backend/models/
 │           ├── football_v5.pth      # Live neural-network checkpoint (8 features)
+│           ├── football_v5.npz      # NumPy export the app serves (scripts/export_numpy_weights.py)
 │           ├── scaler_v5.pkl        # Its training-fitted feature scaler
 │           ├── football_v4.pth      # Previous checkpoint (rollback reference)
 │           └── scaler_v4.pkl
@@ -350,6 +351,8 @@ FIFA-WORLDCUP-PREDICTION/
 │   ├── nba_api_client.py            # NBA schedules, live scores, rosters and player data
 │   ├── nba_model.py                 # NBA win-probability model and Elo ratings
 │   ├── nba_feature_elo.py           # Training-rule Elo inputs for the NBA live network
+│   ├── nn_numpy.py                  # NumPy inference for both live networks (no PyTorch at runtime)
+│   ├── torch_models.py              # PyTorch network definitions (training and export only)
 │   ├── live_capture.py              # Server-side live feature capture (football + NBA)
 │   ├── feature_provenance.py        # Feature provenance records and capture-run log
 │   ├── model_contract.py            # Fail-closed feature contracts

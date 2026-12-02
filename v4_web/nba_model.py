@@ -23,8 +23,6 @@ import logging
 from pathlib import Path
 
 import numpy as np
-import torch
-import torch.nn as nn
 from scipy.special import expit  # sigmoid
 from model_contract import validate_nba_contract
 
@@ -36,7 +34,9 @@ MODEL_DIR    = _HERE / "nba" / "model"
 # Live network v4 (plan P6.5, promoted 2026-12-02). The v3 files stay in
 # nba/model/ as the rollback reference. elo_ratings_v3.json is still the
 # pregame Elo shown to users.
-WEIGHTS_PATH = MODEL_DIR / "win_prob_net_v4.pth"
+# Served with NumPy (plan Phase 8, P2): weights exported from
+# win_prob_net_v4.pth by scripts/export_numpy_weights.py.
+WEIGHTS_PATH = MODEL_DIR / "win_prob_net_v4.npz"
 CONFIG_PATH  = MODEL_DIR / "model_config_v4.json"
 SCALER_PATH  = MODEL_DIR / "scaler_v4.pkl"
 TEMP_PATH    = MODEL_DIR / "calibration_t_v4.pkl"
@@ -95,29 +95,11 @@ def find_elo_file() -> Path | None:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Network definition — must match phase2_training.py WinProbNet exactly
+# Network: served with NumPy. The PyTorch definition used for training and
+# export lives in torch_models.WinProbNet.
 # ─────────────────────────────────────────────────────────────────────────────
 
-class WinProbNet(nn.Module):
-    def __init__(self, n_features, hidden_dims, dropout=0.25, use_batchnorm=True):
-        super().__init__()
-        layers = []
-        in_dim = n_features
-        for out_dim in hidden_dims:
-            layers.append(nn.Linear(in_dim, out_dim, bias=not use_batchnorm))
-            if use_batchnorm:
-                layers.append(nn.BatchNorm1d(out_dim))
-            layers.append(nn.ReLU(inplace=True))
-            layers.append(nn.Dropout(p=dropout))
-            in_dim = out_dim
-        layers.append(nn.Linear(in_dim, 1))
-        self.net = nn.Sequential(*layers)
-
-    def forward(self, x):
-        return torch.sigmoid(self.net(x))
-
-    def logits(self, x):
-        return self.net(x)
+from nn_numpy import NumpyMLP
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -131,7 +113,7 @@ class NBAModel:
     """
 
     def __init__(self):
-        self._model:   WinProbNet | None = None
+        self._model:   NumpyMLP | None = None
         self._scaler   = None
         self._T:       float = 1.0
         self._elo:     dict  = {}
@@ -153,27 +135,11 @@ class NBAModel:
             with open(CONFIG_PATH, encoding="utf-8") as f:
                 self._config = json.load(f)
 
-            mc = self._config.get("model_config", {})
-            n_feat  = mc.get("n_features", N_FEATURES)
-            h_dims  = mc.get("hidden_dims", [128, 64, 32])
-            dropout = mc.get("dropout", 0.25)
-            bn      = mc.get("use_batchnorm", True)
-
-            # Network
-            self._model = WinProbNet(n_feat, h_dims, dropout, bn)
-
-            # Weights — handle both state_dict-only and wrapped saves
-            raw = torch.load(WEIGHTS_PATH, map_location="cpu", weights_only=True)
-            if isinstance(raw, dict) and "state_dict" in raw:
-                state_dict = raw["state_dict"]
-            elif isinstance(raw, dict) and any(
-                k.startswith("net.") for k in raw.keys()
-            ):
-                state_dict = raw
-            else:
-                state_dict = raw
-            self._model.load_state_dict(state_dict)
-            self._model.eval()
+            # Network (NumPy; exported from the PyTorch checkpoint)
+            self._model = NumpyMLP.load(WEIGHTS_PATH)
+            if self._model.meta.get("feature_cols") != self._config.get("feature_cols"):
+                raise ValueError("NBA weights and model config disagree on feature columns")
+            state_dict = {"net.0.weight": self._model.layers[0][1]}
 
             # Scaler
             with open(SCALER_PATH, "rb") as f:
@@ -458,11 +424,7 @@ class NBAModel:
 
         vec  = self._build_feature_vector(snapshot)
         X    = self._scaler.transform(vec.reshape(1, -1)).astype(np.float32)
-        X_t  = torch.from_numpy(X)
-
-        self._model.eval()
-        with torch.no_grad():
-            logit = self._model.logits(X_t).item()
+        logit = float(self._model.logits(X)[0, 0])
 
         # Temperature scaling
         p = float(expit(logit / self._T))
@@ -492,11 +454,7 @@ class NBAModel:
 
         vecs = np.stack([self._build_feature_vector(s) for s in snapshots])
         X    = self._scaler.transform(vecs).astype(np.float32)
-        X_t  = torch.from_numpy(X)
-
-        self._model.eval()
-        with torch.no_grad():
-            logits = self._model.logits(X_t).squeeze(-1).numpy()
+        logits = self._model.logits(X)[:, 0]
 
         results = []
         for i, logit in enumerate(logits):

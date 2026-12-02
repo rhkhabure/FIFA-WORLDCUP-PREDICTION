@@ -6,6 +6,9 @@ streamlit
 streamlit-autorefresh
 
 # Football data preparation, model validation, and backend training scripts.
+# PyTorch (CPU) for training, weight export and the NumPy parity tests.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.9.0+cpu
 pandas
 scikit-learn
 requests

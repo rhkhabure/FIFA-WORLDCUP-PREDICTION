@@ -14,7 +14,9 @@ The implementation is in `v4_web/nba_model.py`; live state is assembled by
 > **Live network v4 has been in use since 2026-12-02 (plan P6.5).**
 >
 > - **Files:** `win_prob_net_v4.pth`, `scaler_v4.pkl`, `calibration_t_v4.pkl`
->   and `model_config_v4.json`.
+>   and `model_config_v4.json`. The app serves the network as
+>   `win_prob_net_v4.npz` (a NumPy export, Phase 8 P2) and does not import
+>   PyTorch.
 > - **Inputs:** 14, in the order of `nba_model.FEATURE_COLS`. The two
 >   availability deltas, always 0, are dropped.
 > - **Training data:** rows from the serving walker

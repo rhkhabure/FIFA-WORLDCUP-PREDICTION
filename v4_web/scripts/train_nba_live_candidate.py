@@ -142,7 +142,7 @@ def game_bootstrap(p_a, p_b, frame: pd.DataFrame, reps: int = 2000, seed: int = 
 # ── Models (torch imported lazily) ──────────────────────────────────────────
 
 def _net(n_features: int):
-    from nba_model import WinProbNet
+    from torch_models import WinProbNet
     return WinProbNet(n_features, [128, 64, 32], dropout=0.25, use_batchnorm=True)
 
 
@@ -218,7 +218,7 @@ def load_incumbent() -> dict:
     import torch
     config = json.loads((MODEL_DIR / "model_config.json").read_text(encoding="utf-8"))
     mc = config["model_config"]
-    from nba_model import WinProbNet
+    from torch_models import WinProbNet
     net = WinProbNet(mc["n_features"], mc["hidden_dims"], mc["dropout"], mc["use_batchnorm"])
     raw = torch.load(MODEL_DIR / "win_prob_net_v3.pth", map_location="cpu", weights_only=True)
     state = raw.get("state_dict", raw.get("model_state_dict", raw)) if isinstance(raw, dict) else raw

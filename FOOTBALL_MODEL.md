@@ -305,8 +305,9 @@ log-loss gates determine promotion.
 
 ## 4. Live neural network
 
-> **v5 is live from 2026-12-02 (plan P6.3).** The serving checkpoint is
-> `football_v5.pth` / `scaler_v5.pkl`. It has 8 inputs, in the order of
+> **v5 is live from 2026-12-02 (plan P6.3).** The checkpoint is
+> `football_v5.pth` / `scaler_v5.pkl`. The app serves it as `football_v5.npz`, a
+> NumPy export (`nn_numpy.py`, Phase 8 P2) that matches PyTorch to 1e-6. It has 8 inputs, in the order of
 > `model_contract.FOOTBALL_FEATURE_COLS`: `goal_diff`, `minute_norm`,
 > `is_second_half`, `home_rank_norm`, `away_rank_norm`, `rank_diff`,
 > `score_state` and `strength_x_time`. That gives (8·40+40)+(40·20+20)+(20·3+3)

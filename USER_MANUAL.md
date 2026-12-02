@@ -361,6 +361,9 @@ neural-network weights or static prior file. For a deliberate offline refresh:
    goal minutes from ESPN and runs on the GPU training venv; prefer it over
    the notebook, whose 44/75 goal approximation caused the problems that v5
    fixed.
+   After any retrain, run `python v4_web/scripts/export_numpy_weights.py`.
+   The app serves the `.npz` export with NumPy, and a test fails if an
+   export no longer matches its checkpoint.
    The priors are loaded from `v4_backend/v4_priors.json`.
 6. Compare against a chronologically separate holdout before deploying, then
    restart the dashboard to load the artifacts.

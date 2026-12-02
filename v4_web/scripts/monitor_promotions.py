@@ -175,41 +175,30 @@ def nba_outcomes(db: Path, vectors: pd.DataFrame) -> pd.Series:
 # ── Served probabilities from stored vectors ────────────────────────────────
 
 def football_probs(frame: pd.DataFrame) -> np.ndarray:
-    import torch
+    """Served football v5 probabilities, computed exactly as the app does."""
     from model_contract import FOOTBALL_FEATURE_COLS
-    from rebuild_football_live_candidate import _net, softmax_t
+    from nn_numpy import NumpyMLP, softmax
 
     models = ROOT / "v4_backend" / "notebooks" / "v4_backend" / "models"
-    ckpt = torch.load(models / "football_v5.pth", map_location="cpu", weights_only=False)
-    net = _net(ckpt["arch"]["n_features"])
-    net.load_state_dict(ckpt["model_state"])
-    net.eval()
+    net = NumpyMLP.load(models / "football_v5.npz")
     with (models / "scaler_v5.pkl").open("rb") as fh:
         scaler = pickle.load(fh)
     x = scaler.transform(frame[list(FOOTBALL_FEATURE_COLS)].to_numpy("float32")).astype("float32")
-    with torch.no_grad():
-        p = softmax_t(net(torch.tensor(x)).numpy(), float(ckpt.get("temperature", 1.0)))
+    p = softmax(net.logits(x), float(net.meta.get("temperature", 1.0)))
     return p[:, [2, 1, 0]]                                              # home, draw, away
 
 
 def nba_probs(frame: pd.DataFrame) -> np.ndarray:
-    import torch
-    from nba_model import CONFIG_PATH, FEATURE_COLS, SCALER_PATH, TEMP_PATH, WEIGHTS_PATH, WinProbNet
+    """Served NBA v4 probabilities, computed exactly as the app does."""
+    from nba_model import FEATURE_COLS, SCALER_PATH, WEIGHTS_PATH
+    from nn_numpy import NumpyMLP, sigmoid
 
-    config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))["model_config"]
-    net = WinProbNet(config["n_features"], config["hidden_dims"], config["dropout"], config["use_batchnorm"])
-    raw = torch.load(WEIGHTS_PATH, map_location="cpu", weights_only=True)
-    net.load_state_dict(raw.get("state_dict", raw))
-    net.eval()
+    net = NumpyMLP.load(WEIGHTS_PATH)
     with open(SCALER_PATH, "rb") as fh:
         scaler = pickle.load(fh)
-    with open(TEMP_PATH, "rb") as fh:
-        t = pickle.load(fh)
-    temp = float(t.get("T", 1.0)) if isinstance(t, dict) else float(t)
+    temp = float(net.meta.get("temperature", 1.0))
     x = scaler.transform(frame[FEATURE_COLS].to_numpy("float32")).astype("float32")
-    with torch.no_grad():
-        logits = net.logits(torch.tensor(x)).squeeze(1).numpy()
-    return np.clip(1 / (1 + np.exp(-logits / temp)), 0.001, 0.999)
+    return np.clip(sigmoid(net.logits(x)[:, 0] / temp), 0.001, 0.999)
 
 
 def game_bootstrap_brier(loss_a: np.ndarray, loss_b: np.ndarray, games, reps=2000, seed=7) -> dict:

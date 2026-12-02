@@ -1165,7 +1165,7 @@ other hosting manifest is maintained while hosting is shelved.
 
 ### 5.2 Startup sequence (`lifespan` in `main.py`)
 
-1. Import-time bootstrap loads `football_v5.pth` into `FootballWinProbNet` (8-feature contract, `model_contract.FOOTBALL_FEATURE_COLS`)
+1. Import-time bootstrap loads `football_v5.npz` into `nn_numpy.NumpyMLP` (8-feature contract, `model_contract.FOOTBALL_FEATURE_COLS`). The app serves both live networks with NumPy and does not import PyTorch (plan Phase 8, P2).
 2. Load scaler and temperature `nn_T` from pickle
 3. Load `v4_priors.json` into `priors_db` dict
 4. Build `dc_lookup` (DCStrengthLookup from feature_builder)
@@ -1435,7 +1435,7 @@ LEAGUE_MAP = {                        # URL param → metadata
 
 ```python
 priors_db         # dict — full v4_priors.json contents
-nn_model          # FootballWinProbNet — loaded from football_v5.pth
+nn_model          # nn_numpy.NumpyMLP — loaded from football_v5.npz (exported from football_v5.pth)
 nn_scaler         # sklearn StandardScaler — loaded from pickle
 nn_T              # float — temperature scaling factor
 dc_lookup         # DCStrengthLookup — normalized neural features and strength data

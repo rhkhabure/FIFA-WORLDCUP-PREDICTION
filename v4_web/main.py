@@ -34,8 +34,6 @@ _PROCESS_START = time.perf_counter()
 
 # ── Third-party ───────────────────────────────────────────────────────────────
 import numpy as np
-import torch
-import torch.nn as nn
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
@@ -156,7 +154,7 @@ PRIORS_PATH = Path(get_env(
     ROOT.parent / "v4_backend" / "v4_priors.json",
 ))
 MODEL_PATH = Path(get_env(
-    "FOOTBALL_MODEL_PATH", _FOOTBALL_MODEL_DIR / "football_v5.pth"
+    "FOOTBALL_MODEL_PATH", _FOOTBALL_MODEL_DIR / "football_v5.npz"
 ))
 SCALER_PATH = Path(get_env(
     "FOOTBALL_SCALER_PATH", _FOOTBALL_MODEL_DIR / "scaler_v5.pkl"
@@ -174,31 +172,21 @@ else:
     print("WARNING: v4_priors.json not found")
 
 # ── Load neural net ────────────────────────────────────────────────────────────
-class FootballWinProbNet(nn.Module):
-    def __init__(self, n_features=11, n_classes=3, h1=40, h2=20, dropout=0.30):
-        super().__init__()
-        self.fc1  = nn.Linear(n_features, h1)
-        self.fc2  = nn.Linear(h1, h2)
-        self.head = nn.Linear(h2, n_classes)
-        self.drop = nn.Dropout(dropout)
-        self.act  = nn.ReLU()
-
-    def forward(self, x):
-        x = self.drop(self.act(self.fc1(x)))
-        x = self.drop(self.act(self.fc2(x)))
-        return self.head(x)
-
+# Served with NumPy (plan Phase 8, P2); weights exported from football_v5.pth
+# by scripts/export_numpy_weights.py. PyTorch is not imported by the app.
+from nn_numpy import NumpyMLP
 
 nn_model, nn_scaler, nn_T = None, None, 1.0
 if MODEL_PATH.is_file() and SCALER_PATH.is_file():
-    ckpt = torch.load(MODEL_PATH, map_location="cpu", weights_only=False)
-    nn_model = FootballWinProbNet(**ckpt["arch"])
-    nn_model.load_state_dict(ckpt["model_state"])
-    nn_model.eval()
-    nn_T = ckpt.get("temperature", 1.0)
+    nn_model = NumpyMLP.load(MODEL_PATH)
+    nn_T = float(nn_model.meta.get("temperature", 1.0))
     with open(SCALER_PATH, "rb") as f:
         nn_scaler = pickle.load(f)
-    validate_football_contract(ckpt, nn_scaler)
+    validate_football_contract({
+        "feature_cols": nn_model.meta["feature_cols"],
+        "arch": nn_model.meta["arch"],
+        "model_state": {"fc1.weight": nn_model.layers[0][1]},
+    }, nn_scaler)
     print(f"Loaded {MODEL_PATH.name}  T={nn_T:.3f}")
 else:
     print(f"WARNING: {MODEL_PATH.name} or scaler not found")

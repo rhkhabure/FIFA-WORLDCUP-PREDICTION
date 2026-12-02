@@ -292,6 +292,28 @@ and layout-shift baseline. Both move to the P3 measurement step.
 - **Cache DC odds:** pregame DC odds and scoreline matrices are pure functions
   of their inputs, so cache them per fixture until the inputs change.
 
+**P2 results (2026-12-02).**
+- `nn_numpy.NumpyMLP` serves both live networks.
+- `scripts/export_numpy_weights.py` writes `football_v5.npz` (14 KB) and
+  `win_prob_net_v4.npz` (114 KB) from the checkpoints. Each file records its
+  source checkpoint's SHA-256.
+- **Parity:** across 5,000 random inputs per model, the largest logit
+  difference against PyTorch is 2e-6 and the largest probability difference
+  4e-7. Served football probabilities equal the numbers recorded at
+  promotion (for example 20′ 1–0: 71.8 / 18.7 / 9.4).
+- **App:** the app and the NBA model load without importing PyTorch.
+  - Import time went from 2.4–2.6 s to 1.8–2.1 s.
+  - Memory went from 376 MB to 208 MB.
+  - PyTorch moved from `v4_web/requirements.txt` to the root (development)
+    requirements.
+  - The PyTorch classes live in `torch_models.py`, for training and export
+    only.
+- **Guard tests** (`tests/test_numpy_inference.py`) check that each export
+  matches its current checkpoint, that NumPy matches PyTorch within 1e-5, and
+  that the app loads without PyTorch.
+- **DC odds caching:** dropped. A pregame DC computation takes 0.23 ms, so a
+  cache would not help.
+
 **P3. Measure and keep it fast.**
 - A `scripts/perf_check.py` that times the main pages and fails if a budget
   is exceeded.
