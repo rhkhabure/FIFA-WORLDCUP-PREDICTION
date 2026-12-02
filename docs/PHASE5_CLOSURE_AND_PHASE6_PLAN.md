@@ -603,6 +603,30 @@ Order of priority:
 
 ---
 
+### Post-promotion monitoring (added 2026-12-02)
+- `v4_web/scripts/monitor_promotions.py` checks the written rollback criteria
+  for football live v5 (to 2026-12-30) and NBA live v4 (to 2026-12-23). The
+  check is read-only.
+- **What it measures:**
+  - It reads the vectors actually served (`feature_provenance`, by model
+    version) and recomputes each served probability from the stored vector.
+  - It joins final results: football fixtures are matched by teams and date;
+    NBA uses the official `nba_game_results` first.
+  - It reports Brier, log loss, ECE and band over-confidence against the
+    model's own naive baseline, with a game-bootstrap interval. The football
+    baseline is the score-state table and the NBA baseline the score/time
+    table, both built from each model's training rows and stored in
+    `MeliosDira-backups/baselines/`.
+  - It reports the drift monitor's verdict on the same vectors, and, for NBA,
+    whether the feature Elo results are still arriving.
+- **Verdicts:** `insufficient_data` (fewer than 30 settled games), `ok`, or
+  `rollback_criteria_met` with the failed criteria listed.
+- **Output:** reports go to `MeliosDira-backups/monitoring/`.
+- **Daily run:** `scripts/register_monitor_task.ps1` registers a daily Task
+  Scheduler job (registered 2026-12-02 as "MeliosDira promotion monitor", daily 12:30; first scheduled run result 0).
+- **First run (2026-12-02 07:17 UTC):** both models are `insufficient_data`;
+  no v5 or v2 vectors had been served yet.
+
 ## Phase 7 — gate definitions (amended)
 
 A candidate is promoted only when **all** hold on the verified holdout:
