@@ -39,3 +39,5 @@ data/nba_rebuild/
 data/espn_scoreboards/
 data/football_timelines/
 data/football_live_rebuild/
+v4_web/nba/sql/*.sqlite-shm
+v4_web/nba/sql/*.sqlite-wal

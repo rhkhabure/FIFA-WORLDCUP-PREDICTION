@@ -524,6 +524,41 @@ Order of priority:
 ### P6.5 NBA live neural net
 - Only if WS5 shows the rebuilt dataset does not match, or drift on Elo spread
   is confirmed. Retrain on the rebuilt dataset.
+- **First run 2026-12-02** (`v4_web/scripts/train_nba_live_candidate.py`;
+  report and candidate in `MeliosDira-backups/phase6/p6_5_nba_live/`).
+  WS5 confirmed train/serve skews, so the candidate is trained on what serving
+  computes:
+  - rows come from the serving walker (`nba_api_client._walk_pbp`); a parity
+    test checks that they equal the live `_snapshot_from_pbp` output;
+  - `is_playoffs` takes its true value;
+  - the always-zero availability deltas are dropped, leaving 14 features;
+  - Elo inputs use the training replay rule: K 20, no home advantage in the
+    update, carry 0.67, no margin of victory.
+- **Data:** train 2018-19 to 2023-24 (888k rows, 7,559 games), validate
+  2024-25, test 2025-26 (155k rows, 1,289 games), which neither model saw.
+  Training ran on the GPU with 3 seeds.
+- **2025-26 results (Brier):**
+  - candidate 0.1484;
+  - incumbent as served (frozen `elo_ratings_v3`, `is_playoffs` 0) 0.1659;
+  - incumbent with consistent features 0.1511;
+  - score/time table 0.1618;
+  - candidate without Elo 0.1616.
+- **Significance and calibration:** the candidate minus the incumbent as
+  served is −0.0175 (game bootstrap 95 % CI −0.0224 to −0.0127). The candidate's
+  ECE is 0.007 and it is never over-confident. The incumbent as served is
+  over-confident by 5.5 points in the 0.7–0.8 band, so it would itself fail
+  the band gate. All offline gates pass, and the candidate is better in every
+  quarter and in both regular season and playoffs.
+- **The 2024-25 validation comparison is not a fair test for the incumbent.**
+  Its "as served" Elo is the 2024-25 end state, so it already contains those
+  results, and 2024-25 was also its own validation season.
+- **The Elo inputs matter.** Without them the model is no better than the
+  score/time table. Promotion therefore needs a serving "feature Elo" kept on
+  the training rule, separate from the pregame Elo (P6.1 decision unchanged).
+  That means replaying the Kaggle results through 2025-26 plus the 2026-27
+  results. The app has logged 2026-27 only from 5 November, so 21 October to
+  4 November needs a backfill from the NBA scoreboard. Serving must also pass
+  the true `is_playoffs`, and the contract changes to 14 features.
 
 ---
 
