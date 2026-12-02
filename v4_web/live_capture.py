@@ -224,6 +224,7 @@ def capture_nba_once(now: datetime | None = None) -> dict:
     import nba_predictions as pred_log
     from nba_api_client import build_live_snapshot, get_live_game
     from routes import nba as nba_routes
+    from nba_model import NBA_LIVE_MODEL_VERSION
 
     now = now or datetime.now(timezone.utc)
     summary = {"candidate_games": 0, "live_games": 0, "vectors_written": 0,
@@ -232,6 +233,16 @@ def capture_nba_once(now: datetime | None = None) -> dict:
     if pred_log._db is None or model is None or not model.loaded:
         summary["notes"].append("nba model or database unavailable")
         return summary
+    # Keep the live network's feature Elo current (results sync at most hourly).
+    try:
+        import nba_feature_elo
+        from nba_api_client import current_nba_season, get_scoreboard_by_date
+
+        nba_feature_elo.refresh(pred_log._db, model, current_nba_season(),
+                                (now - timedelta(hours=6)).date(), get_scoreboard_by_date)
+    except Exception as exc:
+        log.exception("NBA feature Elo refresh failed")
+        summary["notes"].append(f"feature_elo_refresh_failed:{type(exc).__name__}")
     candidates = nba_candidate_games(pred_log._db, now)
     summary["candidate_games"] = len(candidates)
     for game_id in candidates:
@@ -240,11 +251,13 @@ def capture_nba_once(now: datetime | None = None) -> dict:
             if not game or game.get("status") != "live":
                 continue
             summary["live_games"] += 1
+            inputs = model.live_inputs(game_id, game.get("home_team_id"),
+                                       game.get("away_team_id"))
             snapshot = build_live_snapshot(
                 game_id,
-                home_elo=model.get_elo(game.get("home_team_id")),
-                away_elo=model.get_elo(game.get("away_team_id")),
-                is_playoffs=0,
+                home_elo=inputs["home_elo"],
+                away_elo=inputs["away_elo"],
+                is_playoffs=inputs["is_playoffs"],
             )
             if not snapshot:
                 continue
@@ -255,9 +268,10 @@ def capture_nba_once(now: datetime | None = None) -> dict:
                 game_id,
                 pred.get("feature_cols", []),
                 pred["feature_vector"],
-                "nba-neural-live-v1",
+                NBA_LIVE_MODEL_VERSION,
                 game_status="live",
-                fallback_flags=snapshot.get("fallback_flags"),
+                fallback_flags={**(snapshot.get("fallback_flags") or {}),
+                                **inputs["fallback_flags"]},
                 now=now,
             )
             summary["vectors_written" if written else "duplicates"] += 1

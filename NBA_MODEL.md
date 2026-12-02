@@ -11,6 +11,30 @@ The implementation is in `v4_web/nba_model.py`; live state is assembled by
 `v4_web/routes/nba.py`; Elo replay and promotion are implemented in
 `v4_web/model_updates.py`.
 
+> **Live network v4 has been in use since 2026-12-02 (plan P6.5).**
+>
+> - **Files:** `win_prob_net_v4.pth`, `scaler_v4.pkl`, `calibration_t_v4.pkl`
+>   and `model_config_v4.json`.
+> - **Inputs:** 14, in the order of `nba_model.FEATURE_COLS`. The two
+>   availability deltas, always 0, are dropped.
+> - **Training data:** rows from the serving walker
+>   (`nba_api_client._walk_pbp`), so `lead_changes_norm` and `possession` are
+>   computed by the live code; a parity test checks this. `is_playoffs` is the
+>   true value (game id prefix 004).
+> - **Elo inputs:** a separate *feature Elo* (`nba_feature_elo.py`), using the
+>   training rule: K 20, no home advantage in the update, carry 0.67 into a
+>   new season, no margin of victory.
+>   - It starts from `feature_elo_base_v4.json`, the Kaggle replay's 2025-26
+>     end state, reproduced exactly by the serving code.
+>   - It applies this season's results, which the NBA capture job syncs
+>     hourly from the NBA scoreboard into `nba_game_results`.
+> - **Pregame Elo:** the probability shown before tip-off is unchanged:
+>   `elo_ratings_v3` with online updates and 100 points of home advantage.
+> - **Results on unseen 2025-26:** Brier 0.148 against 0.166 for v3 as it was
+>   served. ECE is 0.007. See `docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md` (P6.5).
+>
+> The v3 description below is kept for reference.
+
 ## 1. Model at a glance
 
 | Match phase | Production estimate | Inputs | Main artifacts |

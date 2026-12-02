@@ -63,7 +63,7 @@ from nba_api_client import (
     _parse_clock,
     _elapsed,
 )
-from nba_model import NBAModel
+from nba_model import NBA_LIVE_MODEL_VERSION, NBAModel
 from security import require_admin
 from historical_nba import (
     HISTORICAL_SEASON_CUTOFF,
@@ -112,6 +112,15 @@ def nba_setup(model: NBAModel, db=None) -> None:
         _refresh_nba_elo()
     except Exception:
         log.exception("NBA Elo result update failed during startup")
+    if db is not None and model.loaded:
+        try:
+            import nba_feature_elo
+            from nba_api_client import current_nba_season
+
+            nba_feature_elo.refresh(db, model, current_nba_season(),
+                                    datetime.now(timezone.utc).date())
+        except Exception:
+            log.exception("NBA feature Elo load from stored results failed")
     log.info("NBA routes ready — model loaded: %s", model.loaded)
 
 
@@ -1489,9 +1498,11 @@ async def nba_live_poll(game_id: str, game_date: str = ""):
     ht_id = game.get("home_team_id")
     at_id = game.get("away_team_id")
 
-    # Pregame Elo for the snapshot
-    home_elo = _model.get_elo(ht_id) if _model else 1500.0
-    away_elo = _model.get_elo(at_id) if _model else 1500.0
+    # Live-network inputs on its training definitions: feature Elo (not the
+    # displayed pregame Elo) and the true playoff flag (plan P6.5).
+    inputs = (_model.live_inputs(game_id, ht_id, at_id) if _model else
+              {"home_elo": 1500.0, "away_elo": 1500.0, "is_playoffs": 0,
+               "fallback_flags": {"feature_elo_unavailable": True}})
 
     status = game.get("status", "pre")
 
@@ -1501,9 +1512,9 @@ async def nba_live_poll(game_id: str, game_date: str = ""):
     if status != "pre":
         snapshot = build_live_snapshot(
             game_id,
-            home_elo=home_elo,
-            away_elo=away_elo,
-            is_playoffs=0,
+            home_elo=inputs["home_elo"],
+            away_elo=inputs["away_elo"],
+            is_playoffs=inputs["is_playoffs"],
         )
 
     # Run inference
@@ -1520,9 +1531,10 @@ async def nba_live_poll(game_id: str, game_date: str = ""):
             game_id,
             pred.get("feature_cols", []),
             pred["feature_vector"],
-            "nba-neural-live-v1",
+            NBA_LIVE_MODEL_VERSION,
             game_status=status,
-            fallback_flags=snapshot.get("fallback_flags"),
+            fallback_flags={**(snapshot.get("fallback_flags") or {}),
+                            **inputs["fallback_flags"]},
         )
 
     home_score = game.get("home_score", 0)
@@ -1586,9 +1598,12 @@ async def nba_curve(game_id: str, game_date: str = ""):
     if game.get("status") == "pre":
         return JSONResponse({"points": points})
 
+    inputs = (_model.live_inputs(game_id, ht_id, at_id) if _model else
+              {"home_elo": 1500.0, "away_elo": 1500.0, "is_playoffs": 0})
     series = build_snapshot_series(
         game_id, ht_id,
-        home_elo=pre["home_elo"], away_elo=pre["away_elo"], is_playoffs=0,
+        home_elo=inputs["home_elo"], away_elo=inputs["away_elo"],
+        is_playoffs=inputs["is_playoffs"],
         game=game,
     )
     if series and _model and _model.loaded:

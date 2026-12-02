@@ -17,6 +17,9 @@ class FakeModel:
             "away_elo": 1500,
         }
 
+    def live_inputs(self, game_id, home_team_id, away_team_id):
+        return {"home_elo": 1600.0, "away_elo": 1500.0, "is_playoffs": 0, "fallback_flags": {}}
+
 
 class NBAMatchCurveTests(unittest.IsolatedAsyncioTestCase):
     async def test_final_curve_includes_result_when_play_by_play_is_unavailable(self):

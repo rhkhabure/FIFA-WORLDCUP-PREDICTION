@@ -220,7 +220,11 @@ app's walker, which adds two NBA skews (`lead_changes_norm`, `possession`) to
 those below. The dataset manifest and fingerprint report are kept in
 `data/nba_rebuild/` (git-ignored) and copied to the evidence folder; the
 drift baseline is built from seasons 2018-19 to 2023-24
-(`split_specs/nba_live_v3_train.json`).
+(`split_specs/nba_live_v3_train.json`). The live network v4 (from
+2026-12-02) has its own baseline: version `nba-neural-live-v2`, 888,354 rows,
+no known skews, split spec `split_specs/nba_live_v4_train.json`, source
+`data/nba_rebuild/nba_live_v4_train.parquet`. Its provenance vectors use model
+version `nba-neural-live-v2`.
 
 **Known training/serving skews.** A drift alert on these is expected:
 

@@ -1,0 +1,50 @@
+{
+  "model_config": {
+    "n_features": 14,
+    "hidden_dims": [
+      128,
+      64,
+      32
+    ],
+    "dropout": 0.25,
+    "use_batchnorm": true
+  },
+  "feature_cols": [
+    "score_diff",
+    "time_remaining_sec",
+    "quarter",
+    "quarter_time_elapsed_pct",
+    "home_elo",
+    "away_elo",
+    "elo_diff",
+    "is_playoffs",
+    "is_overtime",
+    "lead_changes_norm",
+    "possession",
+    "home_in_bonus",
+    "away_in_bonus",
+    "elo_prior_weight"
+  ],
+  "target_col": "home_team_won",
+  "temperature": 1.0,
+  "elo_rule": {
+    "k": 20,
+    "hca": 0,
+    "carry": 0.67,
+    "mov": false
+  },
+  "walker": "nba_api_client._walk_pbp",
+  "trained": "P6.5 2026-12-02, train 2018-19..2023-24, validate 2024-25",
+  "val_metrics": {
+    "brier": 0.15377536094618297,
+    "log_loss": 0.4585123799570851,
+    "accuracy": 0.7645645331905502,
+    "ece": 0.008020262825012012
+  },
+  "test_2025_26_metrics": {
+    "brier": 0.14841897450895894,
+    "log_loss": 0.44605152815229065,
+    "accuracy": 0.7765302380048514,
+    "ece": 0.006715113084977135
+  }
+}

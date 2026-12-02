@@ -559,6 +559,47 @@ Order of priority:
   results. The app has logged 2026-27 only from 5 November, so 21 October to
   4 November needs a backfill from the NBA scoreboard. Serving must also pass
   the true `is_playoffs`, and the contract changes to 14 features.
+- **Promoted 2026-12-02 (owner decision: commit P6.5 and start promotion).**
+  Offline criteria 1–3 passed on 2025-26. Drift on at least 30 games and the
+  3-week NBA monitoring window run after the switch, as for football v5.
+  - **Feature Elo:** `v4_web/nba_feature_elo.py`.
+    - The base is `nba/model/feature_elo_base_v4.json`, the training replay's
+      2025-26 end state, built by `scripts/build_nba_feature_elo_base.py`.
+      Over 38,023 games the serving replay equals the training replay
+      exactly (difference 0).
+    - The current season comes from the base carried forward, plus the
+      results in `nba_game_results`. The NBA capture job syncs that table
+      hourly from the NBA scoreboard, so it does not depend on page views.
+      The first sync stored all 311 results from 2026-10-20 to 2026-12-02.
+    - In 2 games the app's own result log had a provisional score that
+      differs from the official one; the feature Elo uses the official scores.
+  - **Serving:** `NBAModel.live_inputs(game_id, home, away)` gives the feature
+    Elo, the true `is_playoffs` and fallback flags. It is used by the live
+    route, the chart curve and the capture job. `nba_model.FEATURE_COLS` has
+    14 features. `main` loads `win_prob_net_v4.pth`, `scaler_v4.pkl`,
+    `calibration_t_v4.pkl` and `model_config_v4.json`, and the contract check
+    passes. Provenance model version is `nba-neural-live-v2`.
+  - **Unchanged:** the pregame Elo shown before tip-off (P6.1 decision) and the
+    NBA pregame caveat.
+  - **Drift baseline:**
+    `MeliosDira-backups/baselines/nba-live-v4-training-feature-summary.json`
+    (888,354 rows = `scaler_v4.n_samples_seen_`, no known skews).
+  - **Rollback snapshot:** `MeliosDira-backups/rollback/nba-live-v3-20261202/`
+    (v3 artefacts, serving code and SHA256SUMS). To roll back, revert the
+    promotion commit and restart the app.
+  - **Rollback criteria (written before the promotion commit).** Roll back if,
+    during 3 weeks (to 2026-12-23), any of these holds on at least 30 distinct
+    settled games of captured v2 live vectors:
+    - Brier is worse than the score/time table;
+    - ECE is above 0.03;
+    - any band is over-confident by more than 5 points with n ≥ 30;
+    - any feature fails the drift monitor;
+    - the feature Elo stops updating (`games_applied` not increasing for 3
+      days during the season).
+  - **Process note:** the running server uses `--reload`, so it loaded the v4
+    serving code as the files were edited. The first results sync ran at
+    07:05 UTC, before this commit. No v2 live vectors were written before the
+    tests passed, because no NBA game was live.
 
 ---
 

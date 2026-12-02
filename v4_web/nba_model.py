@@ -1,5 +1,5 @@
 """
-nba_model.py  —  NBA Win Probability V3 model loader + inference
+nba_model.py  —  NBA Win Probability model loader + inference (live network v4)
 ================================================================
 Loads the trained WinProbNet from nba/model/, exposes two public
 functions:
@@ -33,14 +33,21 @@ log = logging.getLogger(__name__)
 # ── Paths ────────────────────────────────────────────────────────────────────
 _HERE        = Path(__file__).parent
 MODEL_DIR    = _HERE / "nba" / "model"
-WEIGHTS_PATH = MODEL_DIR / "win_prob_net_v3.pth"
-CONFIG_PATH  = MODEL_DIR / "model_config.json"
-SCALER_PATH  = MODEL_DIR / "scaler_v3.pkl"
-TEMP_PATH    = MODEL_DIR / "calibration_t.pkl"
+# Live network v4 (plan P6.5, promoted 2026-12-02). The v3 files stay in
+# nba/model/ as the rollback reference. elo_ratings_v3.json is still the
+# pregame Elo shown to users.
+WEIGHTS_PATH = MODEL_DIR / "win_prob_net_v4.pth"
+CONFIG_PATH  = MODEL_DIR / "model_config_v4.json"
+SCALER_PATH  = MODEL_DIR / "scaler_v4.pkl"
+TEMP_PATH    = MODEL_DIR / "calibration_t_v4.pkl"
 ELO_PATH     = MODEL_DIR / "elo_ratings_v3.json"
+NBA_LIVE_MODEL_VERSION = "nba-neural-live-v2"
 
-# ── Feature order (must match Phase 1 FEATURE_COLS exactly) ──────────────────
-FEATURE_COLS = [
+# ── Feature order ────────────────────────────────────────────────────────────
+# _build_feature_vector computes every value in ALL_FEATURE_COLS (the v3
+# order); the network sees FEATURE_COLS. v4 drops the two availability deltas,
+# which were always 0 in training and serving.
+ALL_FEATURE_COLS = [
     "score_diff",
     "time_remaining_sec",
     "quarter",
@@ -58,6 +65,8 @@ FEATURE_COLS = [
     "away_avail_delta",
     "elo_prior_weight",
 ]
+FEATURE_COLS = [c for c in ALL_FEATURE_COLS
+                if c not in ("home_avail_delta", "away_avail_delta")]
 N_FEATURES = len(FEATURE_COLS)
 
 # ── League-wide constants ─────────────────────────────────────────────────────
@@ -131,6 +140,9 @@ class NBAModel:
         self._config:  dict  = {}
         self.loaded:   bool  = False
         self.elo_rating_version = "nba-elo-static-v0"
+        # Live-network Elo inputs on the training rule (nba_feature_elo).
+        self._feature_elo: dict = {}
+        self.feature_elo_meta: dict = {}
 
     # ── Setup ─────────────────────────────────────────────────────────────────
 
@@ -183,6 +195,7 @@ class NBAModel:
             # copy it in once, and fail LOUDLY if it can't be found (a silent
             # miss makes every team 1500 and every home team exactly 64%).
             self._load_elo()
+            self._load_feature_elo_base()
 
             self.loaded = True
             metrics = self._config.get("val_metrics", {})
@@ -232,6 +245,47 @@ class NBAModel:
         if len(self._elo) < 30:
             log.error("Elo file has only %d teams (expected 30): %s",
                       len(self._elo), path)
+
+    def _load_feature_elo_base(self) -> None:
+        """Start from the base carried into the current season; the NBA
+        capture job then applies this season's results (nba_feature_elo)."""
+        import nba_feature_elo
+        from nba_api_client import current_nba_season
+
+        try:
+            base = nba_feature_elo.load_base()
+            season = current_nba_season()
+            ratings = nba_feature_elo.replay(base["ratings"], base["season"], [],
+                                             target_season=season)
+            self.set_feature_elo(ratings, {"base_season": base["season"], "season": season,
+                                           "games_applied": 0, "source": "base_only"})
+        except Exception as exc:
+            log.error("NBA feature Elo base failed to load: %s", exc)
+
+    def set_feature_elo(self, ratings: dict, meta: dict) -> None:
+        self._feature_elo = {str(t): float(r) for t, r in ratings.items()}
+        self.feature_elo_meta = dict(meta)
+
+    def live_inputs(self, game_id, home_team_id, away_team_id) -> dict:
+        """Pre-game inputs for the live network, on its training definitions:
+        feature Elo (not the displayed pregame Elo) and the true playoff flag."""
+        import nba_feature_elo
+
+        flags = {}
+        if not self._feature_elo:
+            flags["feature_elo_unavailable"] = True
+        elif not self.feature_elo_meta.get("games_applied"):
+            flags["feature_elo_base_only"] = True
+        home = self._feature_elo.get(str(home_team_id))
+        away = self._feature_elo.get(str(away_team_id))
+        if home is None or away is None:
+            flags["feature_elo_team_missing"] = True
+        return {
+            "home_elo": float(home if home is not None else ELO_START),
+            "away_elo": float(away if away is not None else ELO_START),
+            "is_playoffs": nba_feature_elo.is_playoff_game(game_id),
+            "fallback_flags": flags,
+        }
 
     # ── Elo helpers ───────────────────────────────────────────────────────────
 
@@ -317,7 +371,7 @@ class NBAModel:
             expit(1.0 / (abs(score_diff) + 1.0))
         )
 
-        return np.array([
+        values = dict(zip(ALL_FEATURE_COLS, [
             np.clip(score_diff, -60, 60),
             time_remaining_sec,
             quarter,
@@ -334,7 +388,8 @@ class NBAModel:
             home_avail_delta,
             away_avail_delta,
             elo_prior_weight,
-        ], dtype=np.float32)
+        ]))
+        return np.array([values[c] for c in FEATURE_COLS], dtype=np.float32)
 
     # ── Public inference API ──────────────────────────────────────────────────
 
@@ -476,6 +531,8 @@ class NBAModel:
             "elo_ok":      len(self._elo) >= 30,
             "elo_path":    str(getattr(self, "_elo_path", None)),
             "features":    N_FEATURES,
+            "live_model_version": NBA_LIVE_MODEL_VERSION,
+            "feature_elo": dict(self.feature_elo_meta),
         }
 
 
