@@ -203,7 +203,7 @@
                     Likelihood (Lineup Adj.)
                 </h3>
                 <span class="text-[10px] text-amber-400/70 font-mono">
-                    Post-Lineup · confirmed XI
+                    {% if adj_origin == "logged" %}Logged {{ adj_logged_eat or "before kickoff" }}{% if adj_source %} · {{ adj_source }} lineup{% endif %}{% else %}Estimate from the confirmed XI{% endif %}
                 </span>
             </div>
             <div class="flex items-end justify-center w-full gap-6" style="height:80px">
@@ -296,11 +296,7 @@
                     Lineup Adjustment
                 </div>
                 <div class="text-[10px] text-slate-600 font-mono">
-                    {% if fotmob_available %}
-                        Awaiting confirmed lineup
-                    {% else %}
-                        Configure PARSE_BOT_KEY to enable
-                    {% endif %}
+                    Awaiting confirmed lineup · usually about an hour before kickoff
                 </div>
                 {% if featured.referee %}
                 <div class="border-t" style="border-color:var(--border) pt-2">

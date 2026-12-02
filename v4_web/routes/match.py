@@ -606,6 +606,78 @@ def _simulate_pl_payload() -> dict:
         return {"error": "simulation_failed", "_status": 500}
 
 
+def _eat_clock(iso_value: str | None) -> str | None:
+    """A logged UTC timestamp as an East Africa clock time, e.g. "21:59 EAT"."""
+    if not iso_value:
+        return None
+    try:
+        when = datetime.fromisoformat(str(iso_value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.astimezone(timezone(timedelta(hours=3))).strftime("%H:%M EAT")
+
+
+def _json_list(value) -> list:
+    if isinstance(value, list):
+        return value
+    try:
+        parsed = json.loads(value or "[]")
+    except (TypeError, ValueError):
+        return []
+    return parsed if isinstance(parsed, list) else []
+
+
+def lineup_adjustment_view(match_id, stored_predictions, home_name, away_name,
+                           home_players, away_players, priors_db, league_key) -> dict:
+    """The lineup-adjusted forecast shown on the match page.
+
+    The adjustment the prediction job logged before kickoff wins, so the page
+    shows the same numbers that are recorded and scored. Without one, a
+    confirmed lineup is turned into an estimate from the job's own inputs: the
+    logged pre-match goal rates, else the Dixon-Coles inputs with the
+    promoted-club fallback. The page used to read the priors directly and
+    skipped every match involving a club missing from them (Sunderland, Hull
+    City, Coventry City).
+    """
+    empty = {"prior": None, "lam": None, "mu": None, "absent_home": [], "absent_away": [],
+             "origin": None, "logged_at": None, "source": None}
+    row = next((p for p in stored_predictions or []
+                if match_id and str(p.get("match_id")) == str(match_id)), None)
+    if row and row.get("adj_status") == "complete" and row.get("adj_home") is not None:
+        return {"prior": (row["adj_home"], row["adj_draw"], row["adj_away"]),
+                "lam": row.get("adj_lam"), "mu": row.get("adj_mu"),
+                "absent_home": _json_list(row.get("absent_home")),
+                "absent_away": _json_list(row.get("absent_away")),
+                "origin": "logged", "logged_at": row.get("adj_logged_at"),
+                "source": (row.get("adj_source") or "").upper() or None}
+    if not home_players or not away_players:
+        return empty
+    if row and row.get("pre_dc_lam") and row.get("pre_dc_mu"):
+        base_lam, base_mu = float(row["pre_dc_lam"]), float(row["pre_dc_mu"])
+    elif priors_db and priors_db.get(league_key, {}).get("teams"):
+        from prediction_job import _resolve_dc_inputs
+
+        inputs = _resolve_dc_inputs(home_name, away_name, priors_db, league_key)
+        base_lam = float(np.clip(inputs["home_alpha"] * inputs["away_beta"] * inputs["gamma"], 1e-5, 15.0))
+        base_mu = float(np.clip(inputs["away_alpha"] * inputs["home_beta"], 1e-5, 15.0))
+    else:
+        return empty
+    try:
+        prior, lam, mu = compute_lineup_adjusted_odds(
+            home_name=home_name, away_name=away_name,
+            home_lineup=home_players, away_lineup=away_players,
+            base_lam=base_lam, base_mu=base_mu,
+        )
+    except Exception as exc:
+        log.warning("lineup adjustment failed for %s v %s: %s", home_name, away_name, exc)
+        return empty
+    return {"prior": prior, "lam": lam, "mu": mu,
+            "absent_home": get_absent_key_players(home_name, home_players),
+            "absent_away": get_absent_key_players(away_name, away_players),
+            "origin": "live", "logged_at": None, "source": None}
+
 
 def espn_confirmed_lineup(home_name: str, away_name: str, league_key: str,
                           kickoff_utc: str | None) -> dict | None:
@@ -809,6 +881,7 @@ def match(request: Request):
     absent_home  = []
     absent_away  = []
     lineup_prior_post = None
+    adjustment = None
     home_colour  = "#14b8a6"
     away_colour  = "#f43f5e"
     home_formation = "4-3-3"
@@ -1045,30 +1118,14 @@ def match(request: Request):
                         status=featured["status"],
                     )
 
-        # Lineup-adjusted odds (only when confirmed lineups available)
-        lineup_prior = None
-        adj_lam = adj_mu = None
-        absent_home = absent_away = []
-        if fotmob_lineup and home_players and priors_db:
-            league_data = priors_db.get(active_league, {})
-            teams = league_data.get("teams", {})
-            meta  = league_data.get("meta", {})
-            hk = TEAM_NAME_ALIASES.get(home_name, home_name)
-            ak = TEAM_NAME_ALIASES.get(away_name, away_name)
-            h_p = teams.get(hk, {})
-            a_p = teams.get(ak, {})
-            if h_p and a_p:
-                gamma    = get_effective_gamma(meta.get("gamma_home_advantage", 1.25))
-                rho      = meta.get("rho_draw_correction", 0.0)
-                base_lam = float(np.clip(h_p["alpha"] * a_p["beta"] * gamma, 1e-5, 15.0))
-                base_mu  = float(np.clip(a_p["alpha"] * h_p["beta"], 1e-5, 15.0))
-                lineup_prior, adj_lam, adj_mu = compute_lineup_adjusted_odds(
-                    home_name=home_name, away_name=away_name,
-                    home_lineup=home_players, away_lineup=away_players,
-                    base_lam=base_lam, base_mu=base_mu, rho=rho,
-                )
-                absent_home = get_absent_key_players(home_name, home_players)
-                absent_away = get_absent_key_players(away_name, away_players)
+        # Lineup-adjusted odds: the logged pre-kickoff adjustment, else an
+        # estimate from the confirmed lineup (see lineup_adjustment_view).
+        adjustment = lineup_adjustment_view(
+            match_id, stored_predictions, home_name, away_name,
+            home_players if fotmob_lineup else None, away_players if fotmob_lineup else None,
+            priors_db, active_league)
+        lineup_prior, adj_lam, adj_mu = adjustment["prior"], adjustment["lam"], adjustment["mu"]
+        absent_home, absent_away = adjustment["absent_home"], adjustment["absent_away"]
         matrix_svg = build_scoreline_svg(
             home_name=home_name, away_name=away_name,
             league=active_league, priors_db=priors_db,
@@ -1426,28 +1483,13 @@ def match(request: Request):
                 featured["away_name"] = away_name
 
         # Also compute lineup-adjusted odds if we have lineups
-        lineup_prior_post = None
-        if home_players and away_players and priors_db:
-            league_data_p = priors_db.get(active_league, {})
-            teams_p = league_data_p.get("teams", {})
-            meta_p  = league_data_p.get("meta", {})
-            hk_p = TEAM_NAME_ALIASES.get(home_name, home_name)
-            ak_p = TEAM_NAME_ALIASES.get(away_name, away_name)
-            h_p_p = teams_p.get(hk_p, {})
-            a_p_p = teams_p.get(ak_p, {})
-            if h_p_p and a_p_p:
-                gamma_p = get_effective_gamma(meta_p.get("gamma_home_advantage", 1.25))
-                rho_p   = meta_p.get("rho_draw_correction", 0.0)
-                bl_p    = float(np.clip(h_p_p["alpha"]*a_p_p["beta"]*gamma_p,1e-5,15.0))
-                bm_p    = float(np.clip(a_p_p["alpha"]*h_p_p["beta"],1e-5,15.0))
-                try:
-                    lineup_prior_post, _, _ = compute_lineup_adjusted_odds(
-                        home_name=home_name, away_name=away_name,
-                        home_lineup=home_players, away_lineup=away_players,
-                        base_lam=bl_p, base_mu=bm_p, rho=rho_p,
-                    )
-                except Exception:
-                    lineup_prior_post = None
+        adjustment = lineup_adjustment_view(
+            match_id, stored_predictions, home_name, away_name,
+            home_players, away_players, priors_db, active_league)
+        lineup_prior_post = adjustment["prior"]
+        if adjustment["origin"] == "logged":
+            adj_lam, adj_mu = adjustment["lam"], adjustment["mu"]
+            absent_home, absent_away = adjustment["absent_home"], adjustment["absent_away"]
 
         # Pitch SVG — always generate when we have team names
         # home_players/away_players may be None for historical matches
@@ -1814,6 +1856,9 @@ def match(request: Request):
         "away_alpha_estimated"    : away_alpha_estimated,
         "fotmob_available"        : fotmob_available(),
         "lineup_prior"            : lineup_prior or lineup_prior_post,
+        "adj_origin"              : (adjustment or {}).get("origin"),
+        "adj_logged_eat"          : _eat_clock((adjustment or {}).get("logged_at")),
+        "adj_source"              : (adjustment or {}).get("source"),
         "adj_lam"                 : adj_lam,
         "adj_mu"                  : adj_mu,
         "absent_home"             : absent_home,
