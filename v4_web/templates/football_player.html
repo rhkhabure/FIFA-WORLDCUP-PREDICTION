@@ -103,7 +103,7 @@
             {% else %}
               {% if row.stats.goals %}<b>{{ row.stats.goals }} G</b>{% endif %}
               {% if row.stats.assists %}<b>{{ row.stats.assists }} A</b>{% endif %}
-              {{ row.stats.shots if row.stats.shots is not none else 0 }} shots
+              {% set shots = row.stats.shots if row.stats.shots is not none else 0 %}{{ shots }} shot{{ '' if shots == 1 else 's' }}
             {% endif %}
             {% if row.stats.yellow %}<span class="pp-card-y" title="Yellow card"></span>{% endif %}
             {% if row.stats.red %}<span class="pp-card-r" title="Red card"></span>{% endif %}
@@ -211,7 +211,7 @@
             {% for row in match_log.rows %}
             <tr>
               <td>{{ row.date }}</td>
-              <td class="pp-table-team">{% if row.opponent.logo %}<img src="{{ row.opponent.logo }}" alt="" aria-hidden="true">{% endif %}{{ 'v' if row.venue == 'H' else '@' }} {{ row.opponent.name }}</td>
+              <td><span class="pp-table-team">{% if row.opponent.logo %}<img src="{{ row.opponent.logo }}" alt="" aria-hidden="true">{% endif %}{{ 'v' if row.venue == 'H' else '@' }} {{ row.opponent.name }}</span></td>
               <td><span class="pp-result pp-res-{{ (row.result or 'x')|lower }}">{{ row.result or '?' }} {{ row.score }}</span></td>
               {% for key, short in match_log.columns %}<td>{{ row.stats.get(key) if row.stats.get(key) is not none else '—' }}</td>{% endfor %}
               <td>{% if row.link %}<a href="{{ row.link }}" aria-label="Our prediction for this match"><i class="ti ti-chevron-right" aria-hidden="true"></i></a>{% endif %}</td>

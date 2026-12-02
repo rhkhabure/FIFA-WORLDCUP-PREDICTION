@@ -26,7 +26,7 @@
       {% for row in rows %}
       <tr>
         <td>{{ row.season }}</td>
-        <td class="pp-table-team">{% if row.team.logo %}<img src="{{ row.team.logo }}" alt="" aria-hidden="true">{% endif %}{{ row.team.name }}</td>
+        <td><span class="pp-table-team">{% if row.team.logo %}<img src="{{ row.team.logo }}" alt="" aria-hidden="true">{% endif %}{{ row.team.name }}</span></td>
         <td>{{ row.competition }}</td>
         <td>{{ row.stats.starts if row.stats.starts is not none else '—' }}</td>
         <td>{{ row.stats.goals if row.stats.goals is not none else '—' }}</td>

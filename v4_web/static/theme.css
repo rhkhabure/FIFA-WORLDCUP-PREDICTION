@@ -1588,7 +1588,8 @@ body.app-shell {
                padding: 8px; text-align: right; text-transform: uppercase; }
 .pp-table td { border-top: 1px solid var(--border, #e2e8f0); padding: 8px; text-align: right; white-space: nowrap; }
 .pp-table th:nth-child(-n+3), .pp-table td:nth-child(-n+3) { text-align: left; }
-.pp-table-team { align-items: center; display: flex; gap: 6px; }
+.pp-table td { vertical-align: middle; }
+.pp-table-team { align-items: center; display: inline-flex; gap: 6px; vertical-align: middle; }
 .pp-table-team img { height: 18px; object-fit: contain; width: 18px; }
 .pp-sources { color: var(--text-muted, #62625b); font-size: 12px; line-height: 1.6; margin: 0; }
 .pp-empty-page h1 { font-size: 26px; margin: 0 0 8px; }
@@ -1731,5 +1732,8 @@ body.app-shell {
 @media (min-width: 1600px) {
     .pp-page { max-width: 1560px; }
     .pp-two { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr); }
-    .pp-stack { align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Columns, not a grid: cards keep their own height, so no gaps open
+       under a short card (e.g. Next match beside Club in our model). */
+    .pp-stack { column-gap: 16px; columns: 2; display: block; }
+    .pp-stack > * { break-inside: avoid; display: block; margin-bottom: 16px; width: 100%; }
 }
