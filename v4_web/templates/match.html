@@ -675,7 +675,18 @@
     </div>
     {% endif %}
 
+    {% if match_centre %}
+    <aside class="match-centre" aria-labelledby="mc-heading">
+        <h2 id="mc-heading" class="mc-heading"><i class="ti ti-bolt" aria-hidden="true"></i>Match centre</h2>
+        <div aria-live="polite"
+             {% if match_centre.pending %}data-defer-src="{{ match_centre.src }}"{% endif %}
+             data-poll-src="{{ match_centre.src }}" data-poll-seconds="{{ match_centre.poll }}">
+            {% with centre = match_centre.data, poll = match_centre.poll %}{% include "partials/match_centre.html" %}{% endwith %}
+        </div>
+    </aside>
+    {% endif %}
 </div>
+<script src="{{ url_for('static', path='deferred.js') }}?v=20261202-2" defer></script>
 
 <style>
 /* ── Match page league theming ───────────────────────────────── */
@@ -755,6 +766,9 @@
             const params = new URLSearchParams();
             if (fotmobId) params.set("fotmob_id", fotmobId);
             if (kickoffUtc) params.set("kickoff_utc", kickoffUtc);
+            params.set("home", {{ (featured.home_name or '')|tojson }});
+            params.set("away", {{ (featured.away_name or '')|tojson }});
+            params.set("league", {{ (league|default('pl'))|tojson }});
             const query = params.toString();
             const resp = await fetch(`/live/${matchId}${query ? '?' + query : ''}`);
             if (resp.status === 204) {

@@ -84,12 +84,13 @@ def _cooling_down(key: str) -> bool:
     return failed_at is not None and time.time() - failed_at < FAILURE_COOLDOWN
 
 
-def _cached_parsed(key: str, ttl: float, produce, fetch=None, block: bool = True) -> dict | None:
+def _cached_parsed(key: str, ttl, produce, fetch=None, block: bool = True) -> dict | None:
     """Parsed payload for ``key``: fresh copy, stale copy while refreshing in
     the background, or a synchronous ``produce(fetch)``. Failures are not
     cached; the stale copy (or None) is returned instead. With
     ``block=False`` a missing (or far too old) copy is fetched in the
-    background and None is returned at once."""
+    background and None is returned at once. ``ttl`` may be a function of
+    the cached payload (e.g. shorter while a match is live)."""
     full_key = f"{CACHE_VERSION}:{key}"
     cached = _cache_get(full_key)
 
@@ -106,6 +107,8 @@ def _cached_parsed(key: str, ttl: float, produce, fetch=None, block: bool = True
 
     if cached:
         age = time.time() - cached["fetched_at"]
+        if callable(ttl):
+            ttl = ttl(cached["payload"])
         if age < ttl:
             return cached["payload"]
         if _cooling_down(full_key):

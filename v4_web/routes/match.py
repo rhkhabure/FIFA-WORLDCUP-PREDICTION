@@ -415,6 +415,15 @@ def live_poll(match_id: str, request: Request):
             print(f"[live] BBS poll error: {e}")
             return JSONResponse({"status": "no_data"})
 
+    # ESPN first (FotMob via parse.bot has failed since 2026-11-30 and its
+    # retries took ~30 s per poll). The page sends the teams and league.
+    q = request.query_params
+    if q.get("home") and q.get("away") and q.get("league"):
+        espn_payload = espn_live_payload(q["home"][:80], q["away"][:80], q["league"].lower()[:20],
+                                         q.get("kickoff_utc"))
+        if espn_payload:
+            return JSONResponse(espn_payload)
+
     if not fotmob_available():
         return _Response(status_code=204)
 
@@ -677,6 +686,104 @@ def lineup_adjustment_view(match_id, stored_predictions, home_name, away_name,
             "absent_home": get_absent_key_players(home_name, home_players),
             "absent_away": get_absent_key_players(away_name, away_players),
             "origin": "live", "logged_at": None, "source": None}
+
+
+def _clock_minute(clock: str | None) -> int:
+    """ESPN clock "45'+2'" or "67'" -> 45 / 67 (the base minute)."""
+    import re as _re
+
+    found = _re.match(r"\s*(\d+)", clock or "")
+    return int(found.group(1)) if found else 0
+
+
+def espn_live_state(home_name: str, away_name: str, league_key: str,
+                    kickoff_utc: str | None) -> tuple | None:
+    """(status, minute, home score, away score) from ESPN once the match has
+    started, for the page header and the live model; None otherwise."""
+    try:
+        import espn_lineups
+        import espn_match_centre
+
+        if league_key not in espn_lineups.ESPN_SLUGS:
+            return None
+        event = espn_lineups.find_event(home_name, away_name, league_key, kickoff_utc)
+        data = espn_match_centre.match_centre(event["id"], league_key) if event else None
+    except Exception:
+        log.exception("ESPN live state lookup failed")
+        return None
+    if not data or data["state"] not in ("in", "post"):
+        return None
+    home, away = data["home"].get("score") or 0, data["away"].get("score") or 0
+    if data["state"] == "post":
+        return "Finished", 90, home, away
+    if "half" in (data.get("status") or "").lower() and "time" in (data.get("status") or "").lower():
+        return "Half Time", 45, home, away
+    return "In Play", max(1, _clock_minute(data.get("clock"))), home, away
+
+
+def espn_live_payload(home_name: str, away_name: str, league_key: str,
+                      kickoff_utc: str | None) -> dict | None:
+    """The /live poll answer from ESPN, or None when ESPN does not know the
+    match (the caller then tries FotMob)."""
+    try:
+        import espn_lineups
+        import espn_match_centre
+
+        if league_key not in espn_lineups.ESPN_SLUGS:
+            return None
+        event = espn_lineups.find_event(home_name, away_name, league_key, kickoff_utc or None)
+        data = espn_match_centre.match_centre(event["id"], league_key) if event else None
+    except Exception:
+        log.exception("ESPN live poll failed")
+        return None
+    if not data:
+        return None
+    home, away = data["home"].get("score") or 0, data["away"].get("score") or 0
+    status = (data.get("status") or "").lower()
+    if data["state"] == "post":
+        match_status, minute, minute_str = "Finished", None, "FT"
+    elif data["state"] == "in" and "half" in status and "time" in status:
+        match_status, minute, minute_str = "Half Time", None, "HT"
+    elif data["state"] == "in":
+        minute = max(1, _clock_minute(data.get("clock")))
+        match_status, minute_str = "In Play", (data.get("clock") or f"{minute}'").replace("'", "")
+    else:
+        match_status, minute, minute_str = "Not Started", None, ""
+    return {"status": "ok", "source": "espn", "match_status": match_status, "live_minute": minute,
+            "minute_str": minute_str, "home_score": home, "away_score": away}
+
+
+def match_centre_view(featured: dict | None, league_key: str) -> dict | None:
+    """Key events, team stats and commentary for the featured match.
+
+    Never waits on ESPN: a missing copy is fetched in the background and the
+    page loads it from /football/match-centre. ``poll`` is how often (s) the
+    page refreshes it: every 45 s live, every 5 min before kickoff, never
+    after full time."""
+    if not featured or not featured.get("home_name") or not featured.get("away_name"):
+        return None
+    try:
+        import espn_lineups
+        import espn_match_centre
+
+        if league_key not in espn_lineups.ESPN_SLUGS:
+            return None
+        event = espn_lineups.find_event(featured["home_name"], featured["away_name"], league_key,
+                                        featured.get("kickoff_utc") or None)
+        if not event:
+            return None
+        data = espn_match_centre.match_centre(event["id"], league_key, block=False)
+    except Exception:
+        log.exception("match centre lookup failed")
+        return None
+    return {"data": data, "pending": data is None,
+            "src": f"/football/match-centre?league={league_key}&event={event['id']}",
+            "poll": match_centre_poll(data)}
+
+
+def match_centre_poll(data: dict | None) -> int:
+    state = (data or {}).get("state")
+    return 0 if state == "post" else 45 if state == "in" else 300
 
 
 def pitch_hrefs(lineup_links: dict | None) -> dict:
@@ -1076,6 +1183,13 @@ def match(request: Request):
             a_score = 0
             status  = "Not Started"
             minute  = 0
+
+        # football-data's free tier lags; ESPN knows within a minute that the
+        # match has started (same summary as the match centre).
+        if kicked_off and status == "Not Started":
+            espn_live = espn_live_state(home_name, away_name, active_ctx_key, kickoff)
+            if espn_live:
+                status, minute, h_score, a_score = espn_live
 
         featured = {
             "home_name" : home_name,
@@ -1860,7 +1974,9 @@ def match(request: Request):
             datetime.now(timezone.utc),
         )
 
+    match_centre_ctx = match_centre_view(featured, active_ctx_key)
     ctx = {
+        "match_centre": match_centre_ctx,
         "request"          : request,
         "current_league"   : active_name,
         **league_ctx(active_ctx_key),

@@ -419,6 +419,9 @@ body {
     flex: 1;
     padding: var(--space-5);
     overflow-x: hidden;
+    /* clip, not hidden: hidden makes this a scroll container, which breaks
+       position: sticky inside it (the match centre column). */
+    overflow-x: clip;
 }
 .page-container {
     width: 100%;
@@ -1654,3 +1657,79 @@ body.app-shell {
 .squad-stats { color: var(--text-secondary, #334155); font: 12px var(--font-mono, monospace); text-align: right; white-space: nowrap; }
 .squad-injury { background: #fef2f2; border-radius: 4px; color: #991b1b; font: 700 10px var(--font-mono, monospace); padding: 1px 4px; }
 .squad-loading, .squad-source { color: var(--text-muted, #62625b); font-size: 13px; margin: 8px 0 0; }
+
+/* ── Match centre and wide screens (key events, stats, commentary) ───────── */
+.match-centre { background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0); border-radius: 12px;
+                padding: 14px 16px; }
+.mc-heading { align-items: center; display: flex; font-size: 15px; font-weight: 800; gap: 6px; margin: 0 0 10px; }
+.mc-heading .ti { color: var(--league-primary, #3b0a45); }
+.mc-head { align-items: center; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.mc-team { align-items: center; display: flex; font-weight: 800; gap: 6px; min-width: 0; }
+.mc-team.mc-away { justify-content: flex-end; }
+.mc-team img { height: 26px; object-fit: contain; width: 26px; }
+.mc-score { font: 900 22px var(--font-mono, monospace); }
+.mc-status { color: var(--text-muted, #62625b); font-size: 12px; margin: 4px 0 10px; text-align: center; }
+.mc-live { background: #dc2626; border-radius: 4px; color: #fff; font: 700 11px var(--font-mono, monospace);
+           padding: 1px 6px; text-transform: uppercase; }
+.mc-title { border-top: 1px solid var(--border, #e2e8f0); font: 700 11px var(--font-mono, monospace); letter-spacing: .08em;
+            margin: 12px 0 6px; padding-top: 10px; text-transform: uppercase; color: var(--text-muted, #62625b); }
+.mc-events, .mc-stats, .mc-commentary ol { list-style: none; margin: 0; padding: 0; }
+.mc-event { align-items: start; display: grid; font-size: 13px; gap: 7px; grid-template-columns: 44px 14px minmax(0, 1fr);
+            line-height: 1.4; padding: 4px 0; }
+.mc-event.mc-away { background: color-mix(in srgb, var(--surface-2, #f8f8f4) 80%, transparent); }
+.mc-min { color: var(--text-muted, #62625b); font: 700 12px var(--font-mono, monospace); }
+.mc-icon { border-radius: 3px; display: inline-block; height: 14px; margin-top: 2px; width: 10px; }
+.mc-kind-goal { background: #15803d; border-radius: 50%; width: 12px; height: 12px; }
+.mc-kind-own-goal { background: #b91c1c; border-radius: 50%; width: 12px; height: 12px; }
+.mc-kind-penalty-missed { border: 2px solid #b91c1c; border-radius: 50%; width: 12px; height: 12px; }
+.mc-kind-yellow { background: #facc15; } .mc-kind-red { background: #dc2626; }
+.mc-kind-sub { background: linear-gradient(#15803d 50%, #b91c1c 50%); width: 6px; }
+.mc-kind-whistle, .mc-kind-var { background: #94a3b8; height: 3px; margin-top: 8px; }
+.mc-stats li { align-items: center; display: grid; font-size: 13px; gap: 2px 8px; grid-template-columns: 52px minmax(0, 1fr) 52px;
+               padding: 3px 0; }
+.mc-stat-val { font: 700 13px var(--font-mono, monospace); }
+.mc-stat-val.mc-away { text-align: right; }
+.mc-stat-label { color: var(--text-muted, #62625b); text-align: center; }
+.mc-stat-bar { background: color-mix(in srgb, var(--league-vivid, #6b2d96) 25%, #e2e8f0); border-radius: 99px;
+               grid-column: 1 / -1; height: 5px; overflow: hidden; }
+.mc-stat-bar span { background: var(--league-primary, #3b0a45); display: block; height: 100%; }
+.mc-commentary { border-top: 1px solid var(--border, #e2e8f0); margin-top: 12px; padding-top: 8px; }
+.mc-commentary summary { cursor: pointer; font: 700 11px var(--font-mono, monospace); letter-spacing: .08em; min-height: 32px;
+                         text-transform: uppercase; color: var(--text-muted, #62625b); }
+.mc-commentary summary span { letter-spacing: 0; text-transform: none; }
+.mc-commentary li { display: grid; font-size: 13px; gap: 7px; grid-template-columns: 44px minmax(0, 1fr); line-height: 1.45;
+                    padding: 4px 0; }
+.mc-empty, .mc-source { color: var(--text-muted, #62625b); font-size: 13px; margin: 8px 0 0; }
+
+/* Wide screens: use the side space for content instead of bigger type. */
+@media (min-width: 1600px) {
+    .page-container:has(.football-match-page), .page-container:has(.pp-page) { max-width: 1600px; }
+    .football-match-page { column-gap: 16px; display: grid; grid-template-columns: minmax(0, 1fr) 380px;
+                           max-width: none; }
+    .football-match-page > * { grid-column: 1; }
+    .football-match-page > .match-centre { align-self: start; grid-column: 2; grid-row: 1 / span 30; margin-top: 0 !important;
+        max-height: calc(100vh - 140px); overflow-y: auto; position: sticky; top: 128px; }
+}
+
+/* Player page: home/away split, match log, wide screens */
+.pp-splits { display: grid; gap: 10px; }
+.pp-split { border: 1px solid var(--border, #e2e8f0); border-radius: 10px; padding: 10px 12px; }
+.pp-split-head { align-items: baseline; display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; }
+.pp-split-head span { color: var(--text-muted, #62625b); font: 12px var(--font-mono, monospace); }
+.pp-split dl { display: grid; gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8px 0 0; }
+.pp-split dt { color: var(--text-muted, #62625b); font-size: 11px; }
+.pp-split dd { font: 800 17px var(--font-mono, monospace); margin: 0; }
+.pp-log summary { cursor: pointer; list-style: none; }
+.pp-log summary::-webkit-details-marker { display: none; }
+.pp-log summary .pp-section-title { margin-bottom: 0; }
+.pp-log[open] summary .pp-section-title { margin-bottom: 12px; }
+.pp-log-count { background: var(--surface-2, #f1f5f9); border-radius: 99px; color: var(--text-muted, #62625b);
+                font: 700 12px var(--font-mono, monospace); padding: 2px 8px; }
+.pp-log-table .pp-result { display: inline-block; min-width: 64px; }
+.pp-log-table td a { color: var(--league-primary, #3b0a45); display: inline-flex; font-size: 18px; min-height: 32px; align-items: center; }
+.sr-only { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+@media (min-width: 1600px) {
+    .pp-page { max-width: 1560px; }
+    .pp-two { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr); }
+    .pp-stack { align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

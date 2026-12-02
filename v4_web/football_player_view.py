@@ -252,3 +252,41 @@ def squad_groups(roster: dict | None, league: str) -> dict | None:
     return {"team": roster.get("team") or {},
             "groups": [(name, sorted(groups[name], key=order)) for name in SQUAD_GROUPS if groups.get(name)],
             "count": len(roster["players"])}
+
+
+# ── Wide-screen extras: home/away split and full match log ──────────────────
+
+LOG_COLUMNS = {
+    False: (("goals", "G"), ("assists", "A"), ("shots", "Sh"), ("on_target", "SoT"),
+            ("fouls", "FC"), ("fouled", "FW"), ("offsides", "Off"), ("yellow", "YC"), ("red", "RC")),
+    True: (("clean_sheet", "CS"), ("saves", "Sv"), ("conceded", "GA"), ("fouls", "FC"),
+           ("fouled", "FW"), ("yellow", "YC"), ("red", "RC")),
+}
+
+
+def home_away_split(gamelog: dict | None, goalkeeper: bool) -> list[dict]:
+    """Home and away records in the matches the player featured in."""
+    rows = []
+    for label, at_home in (("Home", True), ("Away", False)):
+        matches = [m for m in (gamelog or {}).get("matches") or [] if m["home"] == at_home]
+        if not matches:
+            continue
+
+        def total(key):
+            return sum(m["stats"].get(key) or 0 for m in matches)
+
+        played = len(matches)
+        record = {r: sum(1 for m in matches if m.get("result") == r) for r in ("W", "D", "L")}
+        if goalkeeper:
+            figures = [("Saves", total("saves")), ("Conceded", total("conceded")),
+                       ("Clean sheets", total("clean_sheet"))]
+        else:
+            figures = [("Goals", total("goals")), ("Assists", total("assists")),
+                       ("Shots per match", round(total("shots") / played, 1))]
+        rows.append({"label": label, "played": played, "record": record, "figures": figures})
+    return rows
+
+
+def match_log(rows: list[dict], goalkeeper: bool) -> dict:
+    """Every league match this season (form rows), with all stat columns."""
+    return {"columns": LOG_COLUMNS[goalkeeper], "rows": rows}

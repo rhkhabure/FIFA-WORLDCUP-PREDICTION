@@ -159,6 +159,24 @@
         {% endif %}
       </section>
 
+      <!-- Home and away -->
+      {% if splits %}
+      <section class="pp-card" aria-labelledby="pp-splits">
+        <h2 id="pp-splits" class="pp-section-title"><i class="ti ti-map-2" aria-hidden="true"></i>Home and away</h2>
+        <div class="pp-splits">
+          {% for split in splits %}
+          <div class="pp-split">
+            <div class="pp-split-head"><strong>{{ split.label }}</strong>
+              <span>{{ split.played }} played · {{ split.record.W }}W {{ split.record.D }}D {{ split.record.L }}L</span></div>
+            <dl>
+              {% for label, value in split.figures %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+            </dl>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
       <!-- 6. Discipline -->
       <section class="pp-card" aria-labelledby="pp-discipline">
         <h2 id="pp-discipline" class="pp-section-title"><i class="ti ti-clipboard-list" aria-hidden="true"></i>Discipline and fouls</h2>
@@ -179,6 +197,34 @@
     </div>
   </div>
 
+  <!-- Full season match log -->
+  {% if match_log and match_log.rows|length > 0 %}
+  <section class="pp-card" aria-labelledby="pp-log">
+    <details class="pp-log" {% if match_log.rows|length <= 10 %}open{% endif %}>
+      <summary><h2 id="pp-log" class="pp-section-title"><i class="ti ti-list-numbers" aria-hidden="true"></i>Every match this season
+        <span class="pp-log-count">{{ match_log.rows|length }}</span></h2></summary>
+      <div class="pp-table-wrap">
+        <table class="pp-table pp-log-table">
+          <thead><tr><th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Result</th>
+            {% for key, short in match_log.columns %}<th scope="col">{{ short }}</th>{% endfor %}<th scope="col"><span class="sr-only">Prediction</span></th></tr></thead>
+          <tbody>
+            {% for row in match_log.rows %}
+            <tr>
+              <td>{{ row.date }}</td>
+              <td class="pp-table-team">{% if row.opponent.logo %}<img src="{{ row.opponent.logo }}" alt="" aria-hidden="true">{% endif %}{{ 'v' if row.venue == 'H' else '@' }} {{ row.opponent.name }}</td>
+              <td><span class="pp-result pp-res-{{ (row.result or 'x')|lower }}">{{ row.result or '?' }} {{ row.score }}</span></td>
+              {% for key, short in match_log.columns %}<td>{{ row.stats.get(key) if row.stats.get(key) is not none else '—' }}</td>{% endfor %}
+              <td>{% if row.link %}<a href="{{ row.link }}" aria-label="Our prediction for this match"><i class="ti ti-chevron-right" aria-hidden="true"></i></a>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="pp-note">{% for key, short in match_log.columns %}{{ short }} {{ {'goals':'goals','assists':'assists','shots':'shots','on_target':'on target','fouls':'fouls committed','fouled':'fouls won','offsides':'offsides','yellow':'yellow cards','red':'red cards','clean_sheet':'clean sheet','saves':'saves','conceded':'goals conceded'}[key] }}{% if not loop.last %} · {% endif %}{% endfor %}.</p>
+    </details>
+  </section>
+  {% endif %}
+
   <!-- 5. Career -->
   <section class="pp-card" aria-labelledby="pp-career-title">
     <h2 id="pp-career-title" class="pp-section-title"><i class="ti ti-sitemap" aria-hidden="true"></i>Career</h2>
@@ -197,5 +243,5 @@
   </p>
 {% endif %}
 </main>
-<script src="{{ url_for('static', path='deferred.js') }}?v=20261202-1" defer></script>
+<script src="{{ url_for('static', path='deferred.js') }}?v=20261202-2" defer></script>
 {% endblock %}

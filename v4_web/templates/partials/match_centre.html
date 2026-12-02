@@ -1,0 +1,55 @@
+{# Match centre: key events, team stats, commentary (ESPN). #}
+<span hidden data-poll-seconds="{{ poll|default(0) }}"></span>
+{% if not centre %}
+<p class="mc-empty">The match centre is loading…</p>
+{% else %}
+<div class="mc-head">
+  <span class="mc-team">{% if centre.home.logo %}<img src="{{ centre.home.logo }}" alt="" aria-hidden="true">{% endif %}{{ centre.home.abbr or centre.home.name }}</span>
+  <span class="mc-score">{% if centre.state == 'pre' %}v{% else %}{{ centre.home.score if centre.home.score is not none else 0 }}–{{ centre.away.score if centre.away.score is not none else 0 }}{% endif %}</span>
+  <span class="mc-team mc-away">{{ centre.away.abbr or centre.away.name }}{% if centre.away.logo %}<img src="{{ centre.away.logo }}" alt="" aria-hidden="true">{% endif %}</span>
+</div>
+<p class="mc-status">{% if centre.state == 'in' %}<span class="mc-live">Live</span> {{ centre.clock or '' }}{% else %}{{ centre.status }}{% endif %}</p>
+
+{% if centre.state == 'pre' and not centre.events %}
+<p class="mc-empty">Key events, team stats and commentary appear here once the match starts.</p>
+{% else %}
+<h3 class="mc-title">Key events</h3>
+{% if centre.events %}
+<ol class="mc-events">
+  {% for event in centre.events %}
+  <li class="mc-event mc-{{ event.side or 'neutral' }}">
+    <span class="mc-min">{{ event.minute }}</span>
+    <span class="mc-icon mc-kind-{{ event.kind }}" title="{{ event.label }}" aria-label="{{ event.label }}"></span>
+    <span class="mc-text">{{ event.text }}</span>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}<p class="mc-empty">No goals, cards or substitutions yet.</p>{% endif %}
+
+{% if centre.stats %}
+<h3 class="mc-title">Team stats</h3>
+<ul class="mc-stats">
+  {% for stat in centre.stats %}
+  <li>
+    <span class="mc-stat-val">{{ stat.home }}{% if stat.kind in ('pct', 'ratio') %}%{% endif %}</span>
+    <span class="mc-stat-label">{{ stat.label }}</span>
+    <span class="mc-stat-val mc-away">{{ stat.away }}{% if stat.kind in ('pct', 'ratio') %}%{% endif %}</span>
+    <span class="mc-stat-bar" aria-hidden="true"><span style="width:{{ stat.home_share }}%"></span></span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if centre.commentary %}
+<details class="mc-commentary" {% if centre.state == 'in' %}open{% endif %}>
+  <summary>Commentary <span>(latest first)</span></summary>
+  <ol>
+    {% for line in centre.commentary %}
+    <li><span class="mc-min">{{ line.minute }}</span><span>{{ line.text }}</span></li>
+    {% endfor %}
+  </ol>
+</details>
+{% endif %}
+{% endif %}
+<p class="mc-source">Source: ESPN{% if centre.state == 'in' %} · refreshes every 45 s{% endif %}</p>
+{% endif %}

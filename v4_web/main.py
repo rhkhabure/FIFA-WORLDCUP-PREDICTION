@@ -1897,7 +1897,9 @@ def _football_player_context(athlete_id: str, league: str, team_id: str | None) 
     team = bundle["team"] or {}
     goalkeeper = ((entry or {}).get("position_code") or (bio or {}).get("position_code")) == "G"
     predictions = get_all_predictions()
-    form = view.form_rows(bundle["gamelog"], team.get("name", ""), league, predictions, goalkeeper)
+    all_rows = view.form_rows(bundle["gamelog"], team.get("name", ""), league, predictions, goalkeeper,
+                              limit=60)
+    form = all_rows[:view.FORM_LIMIT]
     league_name = MATCH_LEAGUES[league]["name"]
     return {
         "athlete_id": athlete_id,
@@ -1914,6 +1916,8 @@ def _football_player_context(athlete_id: str, league: str, team_id: str | None) 
         "form_chart": view.form_chart(form),
         "next_match": view.next_match_view(bundle["next_match"], predictions, league),
         "discipline": view.discipline_rows(entry),
+        "splits": view.home_away_split(bundle["gamelog"], goalkeeper),
+        "match_log": view.match_log(all_rows, goalkeeper),
         "career": view.career_tables(bundle["career"]),
         "career_pending": bundle["career_pending"],
         "clubs": view.annotate_moves(bundle["clubs"], tsdb_career),
@@ -1960,6 +1964,25 @@ def _espn_squad(team_name: str | None, league: str, block: bool = False) -> tupl
 def _espn_squad_context(team_name: str, league: str, squad: dict | None, pending: bool) -> dict:
     return {"espn_squad": squad, "espn_squad_pending": pending,
             "espn_squad_src": f"/football/squad?league={league}&team={quote(team_name or '')}"}
+
+
+@app.get("/football/match-centre", response_class=HTMLResponse)
+def football_match_centre_fragment(request: Request, league: str = "pl", event: str = ""):
+    """Match centre (key events, team stats, commentary) for one ESPN event,
+    loaded and refreshed by the match page."""
+    import espn_match_centre
+    from routes.match import match_centre_poll
+
+    league = _football_player_league(league)
+    if not event.isdigit() or len(event) > 12:
+        raise HTTPException(status_code=404, detail="Match not found")
+    data = espn_match_centre.match_centre(event, league)
+    poll = match_centre_poll(data)
+    return templates.TemplateResponse(
+        request=request, name="partials/match_centre.html",
+        context={"request": request, "centre": data, "poll": poll},
+        # Live: no browser caching, or the 45 s refresh would show stale events.
+        headers={"Cache-Control": "no-cache" if 0 < poll < 300 else "private, max-age=300"})
 
 
 @app.get("/football/squad", response_class=HTMLResponse)

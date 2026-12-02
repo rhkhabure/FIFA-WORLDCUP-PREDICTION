@@ -350,3 +350,49 @@ Known:
 - Team pages themselves take 7–14 s on a cold visit, because of football-data
   calls on its free tier (10 requests a minute). This was already the case
   before F3 and is a separate performance item.
+
+**Pitch labels, wide screens and live status (2026-12-02).**
+
+Pitch graphic:
+- Labels show the surname with its particles ("van Dijk", "Mac Allister"),
+  up to 13 characters, with the full name as a tooltip.
+- A placement pass moves a label above its shirt when it would overlap
+  another. Tested with 4-2-3-1 v 4-2-3-1, 4-3-3 v 4-4-2 and 3-5-2 v 5-3-2.
+- Names are escaped, and shirts link straight to the ESPN player page.
+
+Match centre (`espn_match_centre.py`, `partials/match_centre.html`):
+- Key events (goals, cards, substitutions, half-time and full-time), 13 team
+  stats with a split bar, and the latest 40 commentary lines from ESPN's
+  match summary.
+- Pass accuracy is computed exactly; ESPN rounds it to "0.8".
+- Its own cache follows the match: 45 s live, 10 min before kickoff, a day
+  after full time. The page refreshes it every 45 s while live (generic
+  `data-poll-src` in `static/deferred.js`).
+
+Wide screens (1600 px and up):
+- Match and player pages widen to 1600 px instead of 1200.
+- The match centre becomes a sticky right-hand column.
+- On the player page the side area becomes two columns. A new "Home and
+  away" card and an "Every match this season" log (all stat columns,
+  collapsible) were added.
+- On narrower screens the same sections stack.
+
+Live status fix (explains "a game is live but the model hasn't picked it
+up"):
+- The match page took live status from football-data (its free tier lags)
+  and FotMob (failing since 30 November). Brentford v Arsenal showed "Not
+  Started" while ESPN had it at 6'.
+- The page now asks ESPN once kickoff has passed, so the live model panel
+  switches on.
+- The `/live` poll uses ESPN first and FotMob only when ESPN cannot identify
+  the match: 0.22 s instead of about 30 s of FotMob retries.
+
+`#page-content` now uses `overflow-x: clip`. With `hidden` it was a scroll
+container, which pushed the sticky column 140 px down and stopped it
+sticking.
+
+Checks:
+- Phone audit of the hub, match pages (three), teams, team, history, NBA,
+  about, privacy and two player pages: 0 clipped and 0 overflow at 360, 390
+  and 430 px.
+- 353 tests pass.

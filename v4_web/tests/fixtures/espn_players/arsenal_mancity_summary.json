@@ -1,0 +1,1483 @@
+{
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "id": "28",
+      "name": "STATUS_FULL_TIME",
+      "state": "post",
+      "completed": true,
+      "description": "Full Time",
+      "detail": "FT",
+      "shortDetail": "FT"
+     }
+    },
+    "competitors": [
+     {
+      "homeAway": "home",
+      "id": "359",
+      "score": "2",
+      "team": {
+       "id": "359",
+       "displayName": "Arsenal",
+       "abbreviation": "ARS",
+       "logos": [
+        {
+         "href": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
+         "width": 500,
+         "height": 500,
+         "alt": "",
+         "rel": [
+          "full",
+          "default"
+         ],
+         "lastUpdated": "2019-05-08T16:07Z"
+        }
+       ]
+      }
+     },
+     {
+      "homeAway": "away",
+      "id": "382",
+      "score": "2",
+      "team": {
+       "id": "382",
+       "displayName": "Manchester City",
+       "abbreviation": "MNC",
+       "logos": [
+        {
+         "href": "https://a.espncdn.com/i/teamlogos/soccer/500/382.png",
+         "width": 500,
+         "height": 500,
+         "alt": "",
+         "rel": [
+          "full",
+          "default"
+         ],
+         "lastUpdated": "2019-05-08T16:07Z"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "keyEvents": [
+  {
+   "type": {
+    "id": "80",
+    "text": "Kickoff",
+    "type": "kickoff"
+   },
+   "clock": {
+    "value": 0.0,
+    "displayValue": ""
+   },
+   "period": {
+    "number": 1
+   },
+   "team": null,
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "94",
+    "text": "Yellow Card",
+    "type": "yellow-card"
+   },
+   "clock": {
+    "value": 663.0,
+    "displayValue": "12'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Riccardo Calafiori (Arsenal) is shown the yellow card for a bad foul.",
+   "shortText": "Riccardo Calafiori Yellow Card",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "94",
+    "text": "Yellow Card",
+    "type": "yellow-card"
+   },
+   "clock": {
+    "value": 732.0,
+    "displayValue": "13'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Mikel Merino (Arsenal) is shown the yellow card.",
+   "shortText": "Mikel Merino Yellow Card",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "129",
+    "text": "Start Delay",
+    "type": "start-delay"
+   },
+   "clock": {
+    "value": 1011.0,
+    "displayValue": "17'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Delay in match because of an injury Jérémy Doku (Manchester City).",
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "129",
+    "text": "Start Delay",
+    "type": "start-delay"
+   },
+   "clock": {
+    "value": 1011.0,
+    "displayValue": "17'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "130",
+    "text": "End Delay",
+    "type": "end-delay"
+   },
+   "clock": {
+    "value": 1047.0,
+    "displayValue": "18'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Delay over. They are ready to continue.",
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "130",
+    "text": "End Delay",
+    "type": "end-delay"
+   },
+   "clock": {
+    "value": 1047.0,
+    "displayValue": "18'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "129",
+    "text": "Start Delay",
+    "type": "start-delay"
+   },
+   "clock": {
+    "value": 1049.0,
+    "displayValue": "18'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "130",
+    "text": "End Delay",
+    "type": "end-delay"
+   },
+   "clock": {
+    "value": 1072.0,
+    "displayValue": "18'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "94",
+    "text": "Yellow Card",
+    "type": "yellow-card"
+   },
+   "clock": {
+    "value": 1334.0,
+    "displayValue": "23'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Enzo Fernández (Manchester City) is shown the yellow card.",
+   "shortText": "Enzo Fernández Yellow Card",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "129",
+    "text": "Start Delay",
+    "type": "start-delay"
+   },
+   "clock": {
+    "value": 1599.0,
+    "displayValue": "27'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Delay in match (Arsenal).",
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "129",
+    "text": "Start Delay",
+    "type": "start-delay"
+   },
+   "clock": {
+    "value": 1599.0,
+    "displayValue": "27'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "130",
+    "text": "End Delay",
+    "type": "end-delay"
+   },
+   "clock": {
+    "value": 1616.0,
+    "displayValue": "27'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Delay over. They are ready to continue.",
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "130",
+    "text": "End Delay",
+    "type": "end-delay"
+   },
+   "clock": {
+    "value": 1616.0,
+    "displayValue": "27'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "70",
+    "text": "Goal",
+    "type": "goal"
+   },
+   "clock": {
+    "value": 2039.0,
+    "displayValue": "34'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Goal! Arsenal 0, Manchester City 1. Erling Haaland (Manchester City) right footed shot from the centre of the box to the bottom right corner. Assisted by Josko Gvardiol.",
+   "shortText": "Erling Haaland Goal",
+   "scoringPlay": true
+  },
+  {
+   "type": {
+    "id": "94",
+    "text": "Yellow Card",
+    "type": "yellow-card"
+   },
+   "clock": {
+    "value": 2301.0,
+    "displayValue": "39'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Iliman Ndiaye (Manchester City) is shown the yellow card.",
+   "shortText": "Iliman Ndiaye Yellow Card",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "137",
+    "text": "Goal - Header",
+    "type": "goal---header"
+   },
+   "clock": {
+    "value": 2387.0,
+    "displayValue": "40'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Goal! Arsenal 1, Manchester City 1. Kai Havertz (Arsenal) header from very close range to the high centre of the goal. Assisted by Mikel Merino with a headed pass.",
+   "shortText": "Kai Havertz Goal - Header",
+   "scoringPlay": true
+  },
+  {
+   "type": {
+    "id": "94",
+    "text": "Yellow Card",
+    "type": "yellow-card"
+   },
+   "clock": {
+    "value": 2700.0,
+    "displayValue": "45'+2'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Bruno Guimarães (Arsenal) is shown the yellow card for a bad foul.",
+   "shortText": "Bruno Guimarães Yellow Card",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "81",
+    "text": "Halftime",
+    "type": "halftime"
+   },
+   "clock": {
+    "value": 2700.0,
+    "displayValue": "45'+4'"
+   },
+   "period": {
+    "number": 1
+   },
+   "team": null,
+   "text": "First Half ends, Arsenal 1, Manchester City 1.",
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 2700.0,
+    "displayValue": "45'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Substitution, Arsenal. Piero Hincapié replaces Riccardo Calafiori.",
+   "shortText": "Piero Hincapié Substitution",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "82",
+    "text": "Start 2nd Half",
+    "type": "start-2nd-half"
+   },
+   "clock": {
+    "value": 2700.0,
+    "displayValue": "45'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": null,
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "70",
+    "text": "Goal",
+    "type": "goal"
+   },
+   "clock": {
+    "value": 2856.0,
+    "displayValue": "48'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Goal! Arsenal 1, Manchester City 2. Enzo Fernández (Manchester City) right footed shot from the centre of the box to the bottom left corner. Assisted by Ayyoub Bouaddi with a through ball following a fast break.",
+   "shortText": "Enzo Fernández Goal",
+   "scoringPlay": true
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 3453.0,
+    "displayValue": "58'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Substitution, Arsenal. Myles Lewis-Skelly replaces Mikel Merino.",
+   "shortText": "Myles Lewis-Skelly Substitution",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 3474.0,
+    "displayValue": "58'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Substitution, Arsenal. Eberechi Eze replaces Christos Tzolis.",
+   "shortText": "Eberechi Eze Substitution",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 3478.0,
+    "displayValue": "58'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Substitution, Arsenal. Viktor Gyökeres replaces Martin Ødegaard.",
+   "shortText": "Viktor Gyökeres Substitution",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 4001.0,
+    "displayValue": "67'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Substitution, Manchester City. Nico O'Reilly replaces Enzo Fernández.",
+   "shortText": "Nico O'Reilly Substitution",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 4010.0,
+    "displayValue": "67'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Substitution, Manchester City. Phil Foden replaces Jérémy Doku.",
+   "shortText": "Phil Foden Substitution",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 4590.0,
+    "displayValue": "77'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Substitution, Manchester City. Mateo Kovacic replaces Iliman Ndiaye.",
+   "shortText": "Mateo Kovacic Substitution",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 4748.0,
+    "displayValue": "80'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Substitution, Arsenal. Max Dowman replaces Noni Madueke.",
+   "shortText": "Max Dowman Substitution",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "70",
+    "text": "Goal",
+    "type": "goal"
+   },
+   "clock": {
+    "value": 4971.0,
+    "displayValue": "83'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Goal! Arsenal 2, Manchester City 2. Jurriën Timber (Arsenal) with an attempt from the right side of the six yard box to the bottom right corner following a corner.Goal confirmed following VAR Review.",
+   "shortText": "Jurriën Timber Goal",
+   "scoringPlay": true
+  },
+  {
+   "type": {
+    "id": "129",
+    "text": "Start Delay",
+    "type": "start-delay"
+   },
+   "clock": {
+    "value": 4973.0,
+    "displayValue": "83'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "129",
+    "text": "Start Delay",
+    "type": "start-delay"
+   },
+   "clock": {
+    "value": 5047.0,
+    "displayValue": "85'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Delay in match because of an injury Gianluigi Donnarumma (Manchester City).",
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "129",
+    "text": "Start Delay",
+    "type": "start-delay"
+   },
+   "clock": {
+    "value": 5047.0,
+    "displayValue": "85'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Delay in match (Arsenal).",
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "130",
+    "text": "End Delay",
+    "type": "end-delay"
+   },
+   "clock": {
+    "value": 5166.0,
+    "displayValue": "87'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Delay over. They are ready to continue.",
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "130",
+    "text": "End Delay",
+    "type": "end-delay"
+   },
+   "clock": {
+    "value": 5180.0,
+    "displayValue": "87'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "130",
+    "text": "End Delay",
+    "type": "end-delay"
+   },
+   "clock": {
+    "value": 5180.0,
+    "displayValue": "87'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Delay over. They are ready to continue.",
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "94",
+    "text": "Yellow Card",
+    "type": "yellow-card"
+   },
+   "clock": {
+    "value": 5309.0,
+    "displayValue": "89'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Gianluigi Donnarumma (Manchester City) is shown the yellow card.",
+   "shortText": "Gianluigi Donnarumma Yellow Card",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "94",
+    "text": "Yellow Card",
+    "type": "yellow-card"
+   },
+   "clock": {
+    "value": 5390.0,
+    "displayValue": "90'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "359",
+    "displayName": "Arsenal"
+   },
+   "text": "Jurriën Timber (Arsenal) is shown the yellow card for a bad foul.",
+   "shortText": "Jurriën Timber Yellow Card",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "94",
+    "text": "Yellow Card",
+    "type": "yellow-card"
+   },
+   "clock": {
+    "value": 5400.0,
+    "displayValue": "90'+6'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": "Marc Guéhi (Manchester City) is shown the yellow card for a bad foul.",
+   "shortText": "Marc Guéhi Yellow Card",
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "129",
+    "text": "Start Delay",
+    "type": "start-delay"
+   },
+   "clock": {
+    "value": 5400.0,
+    "displayValue": "90'+6'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "130",
+    "text": "End Delay",
+    "type": "end-delay"
+   },
+   "clock": {
+    "value": 5400.0,
+    "displayValue": "90'+8'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": {
+    "id": "382",
+    "displayName": "Manchester City"
+   },
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  },
+  {
+   "type": {
+    "id": "83",
+    "text": "End Regular Time",
+    "type": "end-regular-time"
+   },
+   "clock": {
+    "value": 5400.0,
+    "displayValue": "90'+8'"
+   },
+   "period": {
+    "number": 2
+   },
+   "team": null,
+   "text": null,
+   "shortText": null,
+   "scoringPlay": false
+  }
+ ],
+ "boxscore": {
+  "teams": [
+   {
+    "homeAway": "home",
+    "team": {
+     "id": "359",
+     "displayName": "Arsenal"
+    },
+    "statistics": [
+     {
+      "name": "foulsCommitted",
+      "label": "Fouls",
+      "displayValue": "18"
+     },
+     {
+      "name": "yellowCards",
+      "label": "Yellow Cards",
+      "displayValue": "4"
+     },
+     {
+      "name": "redCards",
+      "label": "Red Cards",
+      "displayValue": "0"
+     },
+     {
+      "name": "offsides",
+      "label": "Offsides",
+      "displayValue": "3"
+     },
+     {
+      "name": "wonCorners",
+      "label": "Corner Kicks",
+      "displayValue": "6"
+     },
+     {
+      "name": "saves",
+      "label": "Saves",
+      "displayValue": "4"
+     },
+     {
+      "name": "possessionPct",
+      "label": "Possession",
+      "displayValue": "55.8"
+     },
+     {
+      "name": "totalShots",
+      "label": "SHOTS",
+      "displayValue": "13"
+     },
+     {
+      "name": "shotsOnTarget",
+      "label": "ON GOAL",
+      "displayValue": "5"
+     },
+     {
+      "name": "shotPct",
+      "label": "On Target %",
+      "displayValue": "0.4"
+     },
+     {
+      "name": "penaltyKickGoals",
+      "label": "Penalty Goals",
+      "displayValue": "0"
+     },
+     {
+      "name": "penaltyKickShots",
+      "label": "Penalty Kicks Taken",
+      "displayValue": "0"
+     },
+     {
+      "name": "accuratePasses",
+      "label": "Accurate Passes",
+      "displayValue": "392"
+     },
+     {
+      "name": "totalPasses",
+      "label": "Passes",
+      "displayValue": "462"
+     },
+     {
+      "name": "passPct",
+      "label": "Pass Completion %",
+      "displayValue": "0.8"
+     },
+     {
+      "name": "accurateCrosses",
+      "label": "Accurate Crosses",
+      "displayValue": "4"
+     },
+     {
+      "name": "totalCrosses",
+      "label": "Crosses",
+      "displayValue": "15"
+     },
+     {
+      "name": "crossPct",
+      "label": "Cross %",
+      "displayValue": "0.3"
+     },
+     {
+      "name": "totalLongBalls",
+      "label": "Long Balls",
+      "displayValue": "36"
+     },
+     {
+      "name": "accurateLongBalls",
+      "label": "Accurate Long Balls",
+      "displayValue": "16"
+     },
+     {
+      "name": "longballPct",
+      "label": "Long Balls %",
+      "displayValue": "0.4"
+     },
+     {
+      "name": "blockedShots",
+      "label": "Blocked Shots",
+      "displayValue": "3"
+     },
+     {
+      "name": "effectiveTackles",
+      "label": "Effective Tackles",
+      "displayValue": "6"
+     },
+     {
+      "name": "totalTackles",
+      "label": "Tackles",
+      "displayValue": "16"
+     },
+     {
+      "name": "tacklePct",
+      "label": "Tackle %",
+      "displayValue": "0.4"
+     },
+     {
+      "name": "interceptions",
+      "label": "Interceptions",
+      "displayValue": "9"
+     },
+     {
+      "name": "effectiveClearance",
+      "label": "Effective Clearances",
+      "displayValue": "14"
+     },
+     {
+      "name": "totalClearance",
+      "label": "Clearances",
+      "displayValue": "14"
+     }
+    ]
+   },
+   {
+    "homeAway": "away",
+    "team": {
+     "id": "382",
+     "displayName": "Manchester City"
+    },
+    "statistics": [
+     {
+      "name": "foulsCommitted",
+      "label": "Fouls",
+      "displayValue": "14"
+     },
+     {
+      "name": "yellowCards",
+      "label": "Yellow Cards",
+      "displayValue": "4"
+     },
+     {
+      "name": "redCards",
+      "label": "Red Cards",
+      "displayValue": "0"
+     },
+     {
+      "name": "offsides",
+      "label": "Offsides",
+      "displayValue": "0"
+     },
+     {
+      "name": "wonCorners",
+      "label": "Corner Kicks",
+      "displayValue": "3"
+     },
+     {
+      "name": "saves",
+      "label": "Saves",
+      "displayValue": "4"
+     },
+     {
+      "name": "possessionPct",
+      "label": "Possession",
+      "displayValue": "44.2"
+     },
+     {
+      "name": "totalShots",
+      "label": "SHOTS",
+      "displayValue": "15"
+     },
+     {
+      "name": "shotsOnTarget",
+      "label": "ON GOAL",
+      "displayValue": "5"
+     },
+     {
+      "name": "shotPct",
+      "label": "On Target %",
+      "displayValue": "0.3"
+     },
+     {
+      "name": "penaltyKickGoals",
+      "label": "Penalty Goals",
+      "displayValue": "0"
+     },
+     {
+      "name": "penaltyKickShots",
+      "label": "Penalty Kicks Taken",
+      "displayValue": "0"
+     },
+     {
+      "name": "accuratePasses",
+      "label": "Accurate Passes",
+      "displayValue": "307"
+     },
+     {
+      "name": "totalPasses",
+      "label": "Passes",
+      "displayValue": "368"
+     },
+     {
+      "name": "passPct",
+      "label": "Pass Completion %",
+      "displayValue": "0.8"
+     },
+     {
+      "name": "accurateCrosses",
+      "label": "Accurate Crosses",
+      "displayValue": "5"
+     },
+     {
+      "name": "totalCrosses",
+      "label": "Crosses",
+      "displayValue": "12"
+     },
+     {
+      "name": "crossPct",
+      "label": "Cross %",
+      "displayValue": "0.4"
+     },
+     {
+      "name": "totalLongBalls",
+      "label": "Long Balls",
+      "displayValue": "58"
+     },
+     {
+      "name": "accurateLongBalls",
+      "label": "Accurate Long Balls",
+      "displayValue": "28"
+     },
+     {
+      "name": "longballPct",
+      "label": "Long Balls %",
+      "displayValue": "0.5"
+     },
+     {
+      "name": "blockedShots",
+      "label": "Blocked Shots",
+      "displayValue": "6"
+     },
+     {
+      "name": "effectiveTackles",
+      "label": "Effective Tackles",
+      "displayValue": "7"
+     },
+     {
+      "name": "totalTackles",
+      "label": "Tackles",
+      "displayValue": "13"
+     },
+     {
+      "name": "tacklePct",
+      "label": "Tackle %",
+      "displayValue": "0.5"
+     },
+     {
+      "name": "interceptions",
+      "label": "Interceptions",
+      "displayValue": "7"
+     },
+     {
+      "name": "effectiveClearance",
+      "label": "Effective Clearances",
+      "displayValue": "23"
+     },
+     {
+      "name": "totalClearance",
+      "label": "Clearances",
+      "displayValue": "23"
+     }
+    ]
+   }
+  ]
+ },
+ "commentary": [
+  {
+   "sequence": 104,
+   "time": {
+    "value": 4632.0,
+    "displayValue": "78'"
+   },
+   "text": "Attempt saved. Bruno Guimarães (Arsenal) right footed shot from outside the box is saved in the top centre of the goal by Gianluigi Donnarumma (Manchester City). Assisted by Myles Lewis-Skelly."
+  },
+  {
+   "sequence": 105,
+   "time": {
+    "value": 4635.0,
+    "displayValue": "78'"
+   },
+   "text": "Corner, Arsenal. Conceded by Gianluigi Donnarumma."
+  },
+  {
+   "sequence": 106,
+   "time": {
+    "value": 4721.0,
+    "displayValue": "79'"
+   },
+   "text": "Handball by Myles Lewis-Skelly (Arsenal)."
+  },
+  {
+   "sequence": 107,
+   "time": {
+    "value": 4748.0,
+    "displayValue": "80'"
+   },
+   "text": "Substitution, Arsenal. Max Dowman replaces Noni Madueke."
+  },
+  {
+   "sequence": 108,
+   "time": {
+    "value": 4815.0,
+    "displayValue": "81'"
+   },
+   "text": "Marc Guéhi (Manchester City) wins a free kick in the defensive half."
+  },
+  {
+   "sequence": 109,
+   "time": {
+    "value": 4815.0,
+    "displayValue": "81'"
+   },
+   "text": "Foul by Max Dowman (Arsenal)."
+  },
+  {
+   "sequence": 110,
+   "time": {
+    "value": 4937.0,
+    "displayValue": "83'"
+   },
+   "text": "Corner, Arsenal. Conceded by Matheus Nunes."
+  },
+  {
+   "sequence": 111,
+   "time": {
+    "value": 4971.0,
+    "displayValue": "83'"
+   },
+   "text": "Goal! Arsenal 2, Manchester City 2. Jurriën Timber (Arsenal) with an attempt from the right side of the six yard box to the bottom right corner following a corner.Goal confirmed following VAR Review."
+  },
+  {
+   "sequence": 112,
+   "time": {
+    "value": 5047.0,
+    "displayValue": "85'"
+   },
+   "text": "Delay in match because of an injury Gianluigi Donnarumma (Manchester City)."
+  },
+  {
+   "sequence": 113,
+   "time": {
+    "value": 5047.0,
+    "displayValue": "85'"
+   },
+   "text": "Delay in match (Arsenal)."
+  },
+  {
+   "sequence": 114,
+   "time": {
+    "value": 5166.0,
+    "displayValue": "87'"
+   },
+   "text": "Delay over. They are ready to continue."
+  },
+  {
+   "sequence": 115,
+   "time": {
+    "value": 5250.0,
+    "displayValue": "88'"
+   },
+   "text": "Attempt blocked. Piero Hincapié (Arsenal) left footed shot from the left side of the box is blocked."
+  },
+  {
+   "sequence": 116,
+   "time": {
+    "value": 5251.0,
+    "displayValue": "88'"
+   },
+   "text": "Corner, Arsenal. Conceded by Abdukodir Khusanov."
+  },
+  {
+   "sequence": 117,
+   "time": {
+    "value": 5287.0,
+    "displayValue": "89'"
+   },
+   "text": "Offside, Arsenal. Gabriel Magalhães is caught offside."
+  },
+  {
+   "sequence": 118,
+   "time": {
+    "value": 5309.0,
+    "displayValue": "89'"
+   },
+   "text": "Gianluigi Donnarumma (Manchester City) is shown the yellow card."
+  },
+  {
+   "sequence": 119,
+   "time": {
+    "value": 5389.0,
+    "displayValue": "90'"
+   },
+   "text": "Nico O'Reilly (Manchester City) wins a free kick on the left wing."
+  },
+  {
+   "sequence": 120,
+   "time": {
+    "value": 5389.0,
+    "displayValue": "90'"
+   },
+   "text": "Foul by Jurriën Timber (Arsenal)."
+  },
+  {
+   "sequence": 121,
+   "time": {
+    "value": 5390.0,
+    "displayValue": "90'"
+   },
+   "text": "Jurriën Timber (Arsenal) is shown the yellow card for a bad foul."
+  },
+  {
+   "sequence": 122,
+   "time": {
+    "value": 5400.0,
+    "displayValue": "90'"
+   },
+   "text": "Fourth official has announced 6 minutes of added time."
+  },
+  {
+   "sequence": 123,
+   "time": {
+    "value": 5450.0,
+    "displayValue": "90'+1'"
+   },
+   "text": "Attempt missed. Elliot Anderson (Manchester City) right footed shot from outside the box is close, but misses to the left from a direct free kick."
+  },
+  {
+   "sequence": 124,
+   "time": {
+    "value": 5505.0,
+    "displayValue": "90'+2'"
+   },
+   "text": "Foul by Marc Guéhi (Manchester City)."
+  },
+  {
+   "sequence": 125,
+   "time": {
+    "value": 5505.0,
+    "displayValue": "90'+2'"
+   },
+   "text": "Viktor Gyökeres (Arsenal) wins a free kick in the defensive half."
+  },
+  {
+   "sequence": 126,
+   "time": {
+    "value": 5691.0,
+    "displayValue": "90'+5'"
+   },
+   "text": "Attempt blocked. Erling Haaland (Manchester City) right footed shot from the right side of the box is blocked. Assisted by Mateo Kovacic."
+  },
+  {
+   "sequence": 127,
+   "time": {
+    "value": 5692.0,
+    "displayValue": "90'+5'"
+   },
+   "text": "Corner, Manchester City. Conceded by Ezri Konsa."
+  },
+  {
+   "sequence": 128,
+   "time": {
+    "value": 5731.0,
+    "displayValue": "90'+6'"
+   },
+   "text": "Attempt blocked. Josko Gvardiol (Manchester City) header from very close range is blocked. Assisted by Phil Foden with a cross."
+  },
+  {
+   "sequence": 129,
+   "time": {
+    "value": 5752.0,
+    "displayValue": "90'+6'"
+   },
+   "text": "Foul by Marc Guéhi (Manchester City)."
+  },
+  {
+   "sequence": 130,
+   "time": {
+    "value": 5752.0,
+    "displayValue": "90'+6'"
+   },
+   "text": "Eberechi Eze (Arsenal) wins a free kick in the defensive half."
+  },
+  {
+   "sequence": 131,
+   "time": {
+    "value": 5755.0,
+    "displayValue": "90'+6'"
+   },
+   "text": "Marc Guéhi (Manchester City) is shown the yellow card for a bad foul."
+  },
+  {
+   "sequence": 132,
+   "time": {
+    "value": 5855.0,
+    "displayValue": "90'+8'"
+   },
+   "text": "Second Half ends, Arsenal 2, Manchester City 2."
+  },
+  {
+   "sequence": 133,
+   "time": {
+    "value": 0.0,
+    "displayValue": ""
+   },
+   "text": "Match ends, Arsenal 2, Manchester City 2."
+  }
+ ]
+}
