@@ -1,32 +1,58 @@
-{% extends "base.html" %}
+{% extends "info_base.html" %}
+{% set info_icon = "ti-users-group" %}
+{% set info_kicker = "Accessibility statement" %}
+{% set info_title = "Accessibility" %}
+{% set info_summary = "The aim is for everyone to be able to use Melios Dira Odds, whatever their device or the way they browse. This page says what works, what doesn't yet, and how to report a problem." %}
+{% set info_updated = "2 December 2026" %}
+{% set info_toc = [("goal", "Our goal"), ("works", "What works today"), ("gaps", "Known gaps"),
+                   ("report", "Report a problem"), ("testing", "How this was checked")] %}
 
-{% block content %}
-<article class="m-card" style="max-width:900px;margin:24px auto;line-height:1.7">
-    <div class="m-label">Inclusive access</div>
-    <h1 style="font-size:clamp(24px,4vw,40px);margin:8px 0 18px">Accessibility</h1>
+{% block info_body %}
+<section class="info-section" id="goal">
+    <h2><i class="ti ti-shield-check" aria-hidden="true"></i>Our goal</h2>
+    <p>The target is the <strong>Web Content Accessibility Guidelines (WCAG) 2.2, level AA</strong>.
+       The site <strong>partly meets</strong> that target today; the gaps are listed below and are being
+       worked on.</p>
+</section>
 
-    <p>
-        Melios Dira aims to make its sports information dashboard usable across
-        screen sizes and input methods.
-    </p>
-
-    <h2>Current support</h2>
+<section class="info-section" id="works">
+    <h2><i class="ti ti-circle-check" aria-hidden="true"></i>What works today</h2>
     <ul>
-        <li>Responsive layouts for desktop and mobile screens.</li>
-        <li>Keyboard focus indicators and skip navigation.</li>
-        <li>Live status text for important asynchronous updates.</li>
-        <li>Reduced-motion support for animated loading states.</li>
-        <li>Text alternatives or fallback labels for important team imagery.</li>
+        <li>Every page works on phones from 360 px wide: layouts stack instead of cutting content off.</li>
+        <li>Navigation and footer links have touch targets of at least 44 × 44 px.</li>
+        <li>A "Skip to main content" link and visible keyboard focus outlines.</li>
+        <li>Animations are reduced when your device asks for reduced motion.</li>
+        <li>Decorative images are hidden from screen readers; team logos have text names next to them.</li>
+        <li>Fonts and icons load with the page, so text and controls don't jump around as it loads.</li>
     </ul>
+</section>
 
-    <h2>Report a problem</h2>
-    <p>
-        If a page, control, image, contrast choice, or animation creates an
-        accessibility barrier, contact
-        <a href="mailto:rhkhabure@gmail.com">rhkhabure@gmail.com</a> with the
-        page address and a description of the problem.
-    </p>
+<section class="info-section" id="gaps">
+    <h2><i class="ti ti-alert-triangle" aria-hidden="true"></i>Known gaps</h2>
+    <ul>
+        <li><strong>Charts and the pitch view</strong> (win-probability timeline, scoreline grid, lineup pitch)
+            are pictures. The key numbers are also shown as text, but not every chart detail is.</li>
+        <li><strong>Live updates</strong> (scores and probabilities that change during a game) are not all
+            announced to screen readers.</li>
+        <li><strong>Some small labels and table text</strong> are below the preferred size on phones, and some
+            buttons inside tables are smaller than 44 px.</li>
+        <li>The site has not yet been tested end to end with a screen reader.</li>
+    </ul>
+</section>
 
-    <p class="m-muted">Last reviewed 30 November 2026.</p>
-</article>
+<section class="info-section" id="report">
+    <h2><i class="ti ti-mail" aria-hidden="true"></i>Report a problem</h2>
+    <p>If something is hard or impossible to use, please email
+       <a href="mailto:rhkhabure@gmail.com">rhkhabure@gmail.com</a> with the page link, what you were trying to
+       do and any assistive technology you use. I aim to reply within 7 days and, where possible, to give you
+       the information in another way in the meantime.</p>
+</section>
+
+<section class="info-section" id="testing">
+    <h2><i class="ti ti-list-numbers" aria-hidden="true"></i>How this was checked</h2>
+    <p>On 2 December 2026, 20 pages were checked automatically at three phone widths (360, 390 and 430 px)
+       for content that runs off the screen, text size and touch-target size, and fixed where problems were found.
+       Zoom, colour contrast and full keyboard use have not yet been checked systematically; that is the next
+       step.</p>
+</section>
 {% endblock %}

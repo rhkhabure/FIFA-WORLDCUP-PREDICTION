@@ -1,70 +1,78 @@
-{% extends "base.html" %}
+{% extends "info_base.html" %}
+{% set info_icon = "ti-clipboard-list" %}
+{% set info_kicker = "Terms of use" %}
+{% set info_title = "Terms of use" %}
+{% set info_summary = "The rules for using Melios Dira Odds. By using the site you agree to them; if you do not agree, please do not use it." %}
+{% set info_updated = "2 December 2026" %}
+{% set info_toc = [("service", "What the service is"), ("age", "Who may use it"), ("predictions", "Predictions and data"),
+                   ("use", "Acceptable use"), ("ownership", "Ownership and third parties"), ("availability", "Availability"),
+                   ("liability", "Liability"), ("law", "Governing law"), ("changes", "Changes and contact")] %}
 
-{% block content %}
-<article class="m-card" style="max-width:900px;margin:24px auto;line-height:1.7">
-    <div class="m-label">Site terms</div>
-    <h1 style="font-size:clamp(24px,4vw,40px);margin:8px 0 18px">Terms of Use</h1>
+{% block info_body %}
+<section class="info-section" id="service">
+    <h2><i class="ti ti-layout-dashboard" aria-hidden="true"></i>What the service is</h2>
+    <p>Melios Dira Odds, run by Richard Howard in Kenya, provides sports information: statistical
+       probabilities, schedules, results, standings and optional community votes, for information and
+       entertainment. It is <strong>not a bookmaker</strong> and does not accept bets, deposits, payments or
+       withdrawals.</p>
+</section>
 
-    <p>
-        These Terms of Use govern access to Melios Dira Odds, operated by
-        <strong>Melios Dira</strong>. By using the site, you agree to these
-        terms. If you do not agree, please do not use the site.
-    </p>
+<section class="info-section" id="age">
+    <h2><i class="ti ti-alert-triangle" aria-hidden="true"></i>Who may use it</h2>
+    <p>You must be <strong>18 or older</strong> to use the site.</p>
+</section>
 
-    <h2>Information-only service</h2>
-    <p>
-        The site provides sports information, statistical estimates,
-        probabilities, schedules, results, and optional community voting for
-        information and entertainment. It does not accept bets, deposits,
-        payments, withdrawals, or wagers and is not a bookmaker or sportsbook.
-    </p>
+<section class="info-section" id="predictions">
+    <h2><i class="ti ti-chart-line" aria-hidden="true"></i>Predictions and data</h2>
+    <p>Probabilities are estimates, not guarantees, and they are not betting, financial or any other advice.
+       Data can be delayed, incomplete or wrong, and some of it comes from third-party providers. You are
+       responsible for any decisions you make. See the <a href="/disclaimer">disclaimer</a>.</p>
+</section>
 
-    <h2>Predictions and data</h2>
-    <p>
-        Probabilities and predictions are estimates, not guarantees, financial
-        advice, betting advice, or recommendations to risk money. Data may be
-        delayed, incomplete, incorrect, unavailable, or supplied by
-        third-party providers. You are responsible for how you use information
-        displayed on the site.
-    </p>
+<section class="info-section" id="use">
+    <h2><i class="ti ti-shield-check" aria-hidden="true"></i>Acceptable use</h2>
+    <p>You may use the site for personal, lawful purposes. You must not:</p>
+    <ul>
+        <li>copy the site's data in bulk, or access it with scripts, bots or scrapers, without written permission;</li>
+        <li>overload the site, try to get around its request limits, or interfere with its security;</li>
+        <li>submit fake or automated fan votes;</li>
+        <li>introduce malicious code, impersonate anyone, or use the site for anything unlawful;</li>
+        <li>resell or republish the site's predictions as your own service.</li>
+    </ul>
+    <p>Access that breaks these rules may be limited or blocked automatically.</p>
+</section>
 
-    <h2>Acceptable use</h2>
-    <p>
-        You may use the site for lawful personal purposes. Do not misuse,
-        overload, scrape abusively, interfere with security, introduce
-        malicious code, impersonate another person, or use the site to
-        facilitate unlawful activity.
-    </p>
+<section class="info-section" id="ownership">
+    <h2><i class="ti ti-award" aria-hidden="true"></i>Ownership and third parties</h2>
+    <p>The site's original text, design, models and presentation belong to Richard Howard. The source code
+       is publicly viewable on GitHub; seeing it there does not give permission to reuse it unless a licence
+       in the repository says so.</p>
+    <p>League, team and player names, logos, images and provider data belong to their owners and are used to
+       identify teams and present information. The site is not affiliated with or endorsed by them. See
+       <a href="/data-sources">data sources and credits</a>.</p>
+</section>
 
-    <h2>Ownership and third parties</h2>
-    <p>
-        The site's original text, design, code, and presentation belong to
-        Melios Dira unless otherwise stated. Team names, league names, logos,
-        player images, and third-party data belong to their respective owners.
-        The site is not affiliated with or endorsed by those organizations.
-        See the <a href="/data-sources">data sources page</a> for attribution.
-    </p>
+<section class="info-section" id="availability">
+    <h2><i class="ti ti-cloud-off" aria-hidden="true"></i>Availability</h2>
+    <p>This is an independent project run from the operator's own computer. It may be offline, change, or
+       stop without notice, and features may depend on providers that can fail.</p>
+</section>
 
-    <h2>Availability and liability</h2>
-    <p>
-        The service may change, become unavailable, or contain errors without
-        notice. To the extent permitted by applicable law, Melios Dira is not
-        responsible for losses arising from reliance on site content,
-        provider outages, prediction errors, or service interruptions.
-    </p>
+<section class="info-section" id="liability">
+    <h2><i class="ti ti-alert-triangle" aria-hidden="true"></i>Liability</h2>
+    <p>The site is provided "as is". As far as the law allows, the operator is not liable for losses arising
+       from use of or reliance on the site, including prediction errors, data errors, outages or decisions
+       you make. Nothing in these terms limits rights you have that cannot be limited by law.</p>
+</section>
 
-    <h2>Governing law</h2>
-    <p>
-        These terms are governed by the laws of Kenya, subject to any
-        mandatory rights that apply to you where you live.
-    </p>
+<section class="info-section" id="law">
+    <h2><i class="ti ti-map-2" aria-hidden="true"></i>Governing law</h2>
+    <p>These terms are governed by the laws of Kenya, subject to any mandatory consumer rights where you live.</p>
+</section>
 
-    <h2>Contact</h2>
-    <p>
-        Questions about these terms may be sent to
-        <a href="mailto:rhkhabure@gmail.com">rhkhabure@gmail.com</a>.
-    </p>
-
-    <p class="m-muted">Effective 30 November 2026. Last updated 30 November 2026.</p>
-</article>
+<section class="info-section" id="changes">
+    <h2><i class="ti ti-calendar-event" aria-hidden="true"></i>Changes and contact</h2>
+    <p>These terms may be updated; the date at the top shows the latest version (previous version:
+       30 November 2026). Questions: <a href="mailto:rhkhabure@gmail.com">rhkhabure@gmail.com</a>.</p>
+</section>
 {% endblock %}

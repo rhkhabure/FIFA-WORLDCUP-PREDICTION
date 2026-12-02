@@ -1,32 +1,92 @@
-{% extends "base.html" %}
+{% extends "info_base.html" %}
+{% set info_icon = "ti-award" %}
+{% set info_kicker = "About" %}
+{% set info_title = "Melios Dira Odds" %}
+{% set info_summary = "An independent football and NBA dashboard that shows model-based win probabilities before and during games, and keeps an honest record of how those probabilities turned out." %}
+{% set info_updated = "2 December 2026" %}
+{% set info_toc = [("what", "What the site does"), ("who", "Who runs it"), ("how", "How the predictions work"),
+                   ("checks", "How we check ourselves"), ("not", "What this site is not"), ("contact", "Get in touch")] %}
 
-{% block content %}
-<article class="m-card" style="max-width:900px;margin:24px auto;line-height:1.7">
-    <div class="m-label">About</div>
-    <h1 style="font-size:clamp(24px,4vw,40px);margin:8px 0 18px">Melios Dira Odds</h1>
-    <p>
-        Melios Dira Odds is an independent football and NBA information
-        dashboard. It presents model-based probabilities, live scores,
-        schedules, team information, historical results, and optional
-        community fan votes in one place.
-    </p>
-    <p>
-        The platform is operated by <strong>Melios Dira</strong> and is not
-        affiliated with any league, team, bookmaker, sportsbook, or data
-        provider shown on the site.
-    </p>
-    <p>
-        The models are analytical tools, not guarantees. Data availability,
-        provider delays, injuries, lineups, and match circumstances can all
-        affect what is shown.
-    </p>
-    <p>
-        Read the <a href="/disclaimer">short disclaimer</a> and
-        <a href="/privacy">privacy notice</a> before using the site.
-    </p>
-    <p>
-        For source and provider information, see the
-        <a href="/data-sources">data sources page</a>.
-    </p>
-</article>
+{% block info_body %}
+<section class="info-section" id="what">
+    <h2><i class="ti ti-layout-dashboard" aria-hidden="true"></i>What the site does</h2>
+    <p>Melios Dira Odds follows five football leagues (Premier League, La Liga, Serie A, Bundesliga
+       and Ligue 1) and the NBA. For each game it shows:</p>
+    <ul>
+        <li><strong>Pre-match probabilities</strong> for a home win, draw or away win (football) or a home win (NBA);</li>
+        <li><strong>live probabilities</strong> that update with the score and the clock once a game starts;</li>
+        <li>schedules, results, standings, team and player pages, a season and tournament simulator, and
+            optional community fan votes;</li>
+        <li>a <a href="/history">prediction history</a> that scores every logged prediction once the result is in.</li>
+    </ul>
+</section>
+
+<section class="info-section" id="who">
+    <h2><i class="ti ti-users-group" aria-hidden="true"></i>Who runs it</h2>
+    <p>The site is built and run by <strong>Richard Howard</strong> in Kenya as an independent project.
+       It is not affiliated with, sponsored by or endorsed by any league, club, player, bookmaker or
+       data provider shown on the site. Team names and logos identify the teams and remain the
+       property of their owners.</p>
+</section>
+
+<section class="info-section" id="how">
+    <h2><i class="ti ti-chart-line" aria-hidden="true"></i>How the predictions work</h2>
+    <h3><i class="ti ti-ball-football" aria-hidden="true"></i> Football</h3>
+    <ul>
+        <li><strong>Before kickoff:</strong> a Dixon–Coles model estimates each team's attacking and
+            defensive strength from expected-goals data, then turns them into the chances of every scoreline.</li>
+        <li><strong>During the match:</strong> a small neural network reads the score, the minute and the two
+            teams' strength and gives the chance of each final result. It was trained on real goal times from
+            thousands of past matches.</li>
+        <li><strong>Lineups:</strong> when confirmed starting XIs are published (about an hour before kickoff),
+            a separate adjustment accounts for missing key players. It is shown separately because it is a
+            rule of thumb, not a trained model.</li>
+    </ul>
+    <h3><i class="ti ti-ball-basketball" aria-hidden="true"></i> NBA</h3>
+    <ul>
+        <li><strong>Before tip-off:</strong> Elo ratings with a home-court advantage.</li>
+        <li><strong>During the game:</strong> a neural network trained on play-by-play data from seven
+            seasons reads the score, time, game state and team ratings.</li>
+    </ul>
+    <p>The technical details, equations and test results are documented in the project's
+       <a href="https://github.com/rhkhabure/FIFA-WORLDCUP-PREDICTION" rel="noopener">public repository</a>.</p>
+</section>
+
+<section class="info-section" id="checks">
+    <h2><i class="ti ti-shield-check" aria-hidden="true"></i>How we check ourselves</h2>
+    <p>A probability is only useful if it is honest: across many games, things given a 70% chance should
+       happen about 70% of the time. So:</p>
+    <ul>
+        <li>every pre-match prediction is saved <strong>before</strong> kickoff and never edited afterwards;</li>
+        <li>results are scored automatically, and the <a href="/history">history page</a> shows accuracy and
+            calibration, including the misses;</li>
+        <li>model changes are tested on seasons the model has never seen, against simple baselines, and only go
+            live if they pass;</li>
+        <li>after a change goes live it is monitored daily, with rollback rules written down beforehand.</li>
+    </ul>
+    <div class="info-facts">
+        <div class="info-fact"><span class="value">0.447</span><span class="label">Football live model error on unseen 2025/26 (Brier; previous model 0.516)</span></div>
+        <div class="info-fact"><span class="value">0.148</span><span class="label">NBA live model error on unseen 2025-26 (Brier; previous model 0.166)</span></div>
+        <div class="info-fact"><span class="value">Daily</span><span class="label">Automatic check of live models against their rollback rules</span></div>
+    </div>
+    <div class="info-callout warn">
+        <strong>Known weakness</strong>
+        The NBA pre-tip-off probabilities have been over-confident this season and are under review. A warning
+        is shown next to them until an improved version passes its tests.
+    </div>
+</section>
+
+<section class="info-section" id="not">
+    <h2><i class="ti ti-alert-triangle" aria-hidden="true"></i>What this site is not</h2>
+    <ul>
+        <li>It is <strong>not betting advice</strong> and it does not take bets, payments or deposits.</li>
+        <li>It does not promise outcomes: a 70% favourite still loses about three times in ten.</li>
+        <li>It is for adults aged 18 and over. Please read the <a href="/disclaimer">disclaimer</a>.</li>
+    </ul>
+</section>
+
+<section class="info-section" id="contact">
+    <h2><i class="ti ti-mail" aria-hidden="true"></i>Get in touch</h2>
+    <p>Spotted a wrong score, a broken page or something unclear? See the <a href="/contact">contact page</a>.</p>
+</section>
 {% endblock %}

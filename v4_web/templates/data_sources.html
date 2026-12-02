@@ -1,49 +1,71 @@
-{% extends "base.html" %}
+{% extends "info_base.html" %}
+{% set info_icon = "ti-sitemap" %}
+{% set info_kicker = "Data sources and credits" %}
+{% set info_title = "Where the data comes from" %}
+{% set info_summary = "Every provider the site uses, what for, and how fresh the data is, plus the datasets the models were trained on and credits for third-party assets." %}
+{% set info_updated = "2 December 2026" %}
+{% set info_toc = [("live", "Live and current data"), ("training", "Model training data"),
+                   ("credits", "Credits and licences"), ("rights", "Trademarks"), ("limits", "Data limitations")] %}
 
-{% block content %}
-<article class="m-card" style="max-width:900px;margin:24px auto;line-height:1.7">
-    <div class="m-label">Attribution</div>
-    <h1 style="font-size:clamp(24px,4vw,40px);margin:8px 0 18px">Data sources</h1>
+{% block info_body %}
+<section class="info-section" id="live">
+    <h2><i class="ti ti-bolt" aria-hidden="true"></i>Live and current data</h2>
+    <div class="info-table-wrap">
+        <table class="info-table">
+            <thead><tr><th>Provider</th><th>Used for</th><th>Freshness</th><th>Fetched by</th></tr></thead>
+            <tbody>
+                <tr><td>football-data.org</td><td>Fixtures, results, standings and crests: Premier League, Serie A, Bundesliga, Ligue 1</td><td>Cached 2 min to 1 hour; free tier scores can lag by hours</td><td>Server</td></tr>
+                <tr><td>Fantasy Premier League</td><td>Premier League fixtures, kickoff times and live minute</td><td>Every few minutes</td><td>Server</td></tr>
+                <tr><td>Big Balls Sports</td><td>La Liga fixtures, live scores and match details</td><td>30 s to 10 min</td><td>Server</td></tr>
+                <tr><td>ESPN (public endpoints)</td><td>Confirmed starting lineups, confirmed kickoff times, current league members</td><td>Lineups about 1 hour before kickoff</td><td>Server</td></tr>
+                <tr><td>NBA.com stats and live feeds</td><td>NBA schedules, live play-by-play, rosters, player profiles, final results</td><td>Live during games; results hourly</td><td>Server</td></tr>
+                <tr><td>FotMob (via parse.bot)</td><td>Backup lineup source</td><td>Only when ESPN has no match</td><td>Server</td></tr>
+                <tr><td>TheSportsDB</td><td>Football player photos and career history</td><td>On page view, cached</td><td>Server and your browser (photos)</td></tr>
+                <tr><td>football-data.co.uk</td><td>Historical Premier League results for team pages</td><td>Season files</td><td>Server</td></tr>
+                <tr><td>NBA, ESPN and flag image services</td><td>Team logos, player headshots and country flags</td><td>On page view</td><td>Your browser</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p>Provider data is used under each provider's terms and remains theirs. If a provider is down,
+       pages show the last good data rather than going blank.</p>
+</section>
 
-    <p>
-        Melios Dira Odds combines local records with external sports-data
-        providers. Availability, naming, crest images, schedules, and update
-        times can vary by provider.
-    </p>
-
-    <h2>Football</h2>
+<section class="info-section" id="training">
+    <h2><i class="ti ti-chart-line" aria-hidden="true"></i>Model training data</h2>
     <ul>
-        <li>Football-data.org provides competition fixtures, standings,
-            team records, scores, and crest references where available.</li>
-        <li>Fantasy Premier League data may supplement Premier League
-            fixtures and schedule information.</li>
-        <li>Historical football datasets and local prediction records support
-            historical views and model evaluation.</li>
+        <li><strong>Understat</strong> (via the <code>soccerdata</code> library): expected-goals data for the
+            five leagues, used to fit team strengths.</li>
+        <li><strong>ESPN</strong> scoreboards: goal minutes from past seasons, used to train the football live model.</li>
+        <li><strong>Kaggle "NBA stats dataset"</strong> (chevronronson, version 57, CC0 public domain):
+            NBA results and play-by-play used to train the NBA live model and its Elo ratings.</li>
+        <li>The site's own prediction log, used to evaluate models after the fact.</li>
     </ul>
+</section>
 
-    <h2>Basketball</h2>
+<section class="info-section" id="credits">
+    <h2><i class="ti ti-award" aria-hidden="true"></i>Credits and licences</h2>
     <ul>
-        <li>NBA schedules, team information, player information, game state,
-            and statistics are supplied through the configured NBA data feeds.</li>
-        <li>NBA team logos and player imagery may be loaded from NBA-hosted
-            media endpoints.</li>
-        <li>Local prediction and result records support historical views.</li>
+        <li><strong>Inter</strong> and <strong>JetBrains Mono</strong> fonts, SIL Open Font License 1.1, served from this site.</li>
+        <li><strong>Tabler Icons</strong>, MIT licence, served from this site.</li>
+        <li>Larry O'Brien Championship Trophy illustration by <strong>Xander89</strong>, CC BY-SA 3.0,
+            via Wikimedia Commons (NBA teams page).</li>
     </ul>
+</section>
 
-    <h2>Third-party rights</h2>
-    <p>
-        League names, team names, logos, crests, player images, and related
-        marks belong to their respective owners. Their appearance on this
-        independent information site does not imply sponsorship or endorsement.
-    </p>
+<section class="info-section" id="rights">
+    <h2><i class="ti ti-shield-check" aria-hidden="true"></i>Trademarks</h2>
+    <p>League, competition, team and player names, logos and images belong to their owners and are shown
+       only to identify teams and present information. Melios Dira Odds is not affiliated with or endorsed by
+       any of them. To request removal of an asset, email
+       <a href="mailto:rhkhabure@gmail.com">rhkhabure@gmail.com</a>.</p>
+</section>
 
-    <h2>Data limitations</h2>
-    <p>
-        Provider rate limits, outages, corrections, delayed updates, and
-        inconsistent team naming can affect what is displayed. The site may
-        use cached or stored records when a live provider is unavailable.
-    </p>
-
-    <p class="m-muted">Last updated 30 November 2026.</p>
-</article>
+<section class="info-section" id="limits">
+    <h2><i class="ti ti-alert-triangle" aria-hidden="true"></i>Data limitations</h2>
+    <ul>
+        <li>Free data tiers can lag: some final scores appear a few hours after the whistle.</li>
+        <li>Kickoff times announced late, or games that are rescheduled, are corrected automatically from ESPN's schedule.</li>
+        <li>Spotted an error? Please <a href="/contact">report it</a>.</li>
+    </ul>
+</section>
 {% endblock %}

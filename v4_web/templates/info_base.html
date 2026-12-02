@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{#- Shared layout for the information pages (plan Phase 8, step 6).
+    Child pages set: info_kicker, info_title, info_summary, info_updated,
+    info_toc (list of (anchor, label)) and fill block info_body. -#}
+
+{% block content %}
+<div class="info-page">
+    <header class="info-hero">
+        <div class="info-kicker"><i class="ti {{ info_icon|default('ti-shield-check') }}" aria-hidden="true"></i>{{ info_kicker }}</div>
+        <h1 class="info-title">{{ info_title }}</h1>
+        <p class="info-summary">{{ info_summary }}</p>
+        <p class="info-meta">
+            Operated by <strong>Richard Howard</strong> · Kenya ·
+            <a href="mailto:rhkhabure@gmail.com">rhkhabure@gmail.com</a>
+            <span aria-hidden="true">·</span> Last updated {{ info_updated }}
+        </p>
+    </header>
+
+    <div class="info-layout">
+        {% if info_toc %}
+        <nav class="info-toc" aria-label="On this page">
+            <details open>
+                <summary>On this page</summary>
+                <ol>
+                    {% for anchor, label in info_toc %}
+                    <li><a href="#{{ anchor }}">{{ label }}</a></li>
+                    {% endfor %}
+                </ol>
+            </details>
+        </nav>
+        {% endif %}
+
+        <div class="info-body">
+            {% block info_body %}{% endblock %}
+
+            <section class="info-related" aria-label="Related pages">
+                {% for href, label, icon in [
+                    ("/about", "About", "ti-award"),
+                    ("/data-sources", "Data sources", "ti-sitemap"),
+                    ("/privacy", "Privacy", "ti-shield-check"),
+                    ("/terms", "Terms of use", "ti-clipboard-list"),
+                    ("/disclaimer", "Disclaimer", "ti-alert-triangle"),
+                    ("/accessibility", "Accessibility", "ti-users-group"),
+                    ("/contact", "Contact", "ti-chevron-right")] if href != request.url.path %}
+                <a class="info-related-link" href="{{ href }}"><i class="ti {{ icon }}" aria-hidden="true"></i>{{ label }}</a>
+                {% endfor %}
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}

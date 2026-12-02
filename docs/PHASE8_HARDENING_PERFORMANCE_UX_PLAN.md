@@ -379,6 +379,48 @@ short and plain.
     and how to report a problem.
 - Each page passes an accessibility check (axe) and works at 360 px.
 
+**I results (2026-12-02).**
+- **Shared layout** (`templates/info_base.html`):
+  - a hero with kicker, title, summary, operator (Richard Howard, Kenya,
+    email) and "last updated" date;
+  - a table of contents, sticky on desktop and a foldable list on phones;
+  - section cards, call-outs and fact tiles;
+  - links to the other six pages.
+
+  Styles are in the `theme.css` "information pages" block.
+- **Contents of the seven pages:**
+  - **About:** what the site does, who runs it, how each model works, how
+    predictions are checked (with real test numbers), the known NBA pregame
+    weakness, and what the site is not.
+  - **Contact:** email only, what to include per request type, reply time.
+  - **Privacy:** written from the code:
+    - no cookies, accounts or analytics;
+    - fan votes stored as a hash of a browser code, kept 90 days;
+    - IP addresses held in memory only for rate limits;
+    - the exact browser storage keys;
+    - the image hosts the browser contacts, and Cloudflare when reached
+      online;
+    - the data location;
+    - rights under Kenya's Data Protection Act 2019 and the ODPC;
+    - how to find and delete one's own votes.
+  - **Terms:** 18+; acceptable use, including no scraping or automated
+    access (matching the S2 limits); the source is public but not licensed
+    for reuse; availability; liability; Kenyan law.
+  - **Disclaimer:** what a probability means, known limits, BCLB, NACADA
+    1192, and emergency numbers 999 and 112.
+  - **Data sources:** a table of every provider (use, freshness, and whether
+    the server or the browser fetches it), the training datasets, credits
+    (fonts, icons, trophy CC BY-SA) and trademarks.
+  - **Accessibility:** WCAG 2.2 AA target, partly met; what works; honest
+    known gaps (charts, live announcements, some small labels, no
+    screen-reader test yet); how to report.
+- **Checks:** all pages pass the mobile audit (0 clipped) after giving grid
+  items `min-width: 0`.
+- **Owner to confirm:**
+  - the legal drafts (a lawyer review is advised before wide launch);
+  - helpline accuracy;
+  - whether to add a licence to the public repository.
+
 **Expected results (I).** Seven pages that are complete, accurate to how
 the app really works, designed and readable on phones. Their claims match
 the code: for example, the Privacy page names no third parties we do not

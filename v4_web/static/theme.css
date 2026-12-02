@@ -1364,3 +1364,79 @@ body.app-shell {
     .sched-row .time, td.standings-number, .standings-team { font-size: 12px; }
     .nba-hub .ui-section-heading .ui-data-meta, .picture-band-label { font-size: 11px; }
 }
+
+/* ── Phase 8 step 6: information pages (templates/info_base.html) ────────── */
+.info-page { margin: 0 auto; max-width: 1120px; padding: 8px 0 32px; }
+.info-hero {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--league-primary, #3b0a45) 92%, #000) 0%,
+                                        color-mix(in srgb, var(--league-primary, #3b0a45) 70%, #1e293b) 100%);
+    border-radius: 18px; color: #fff; margin: 8px 0 20px; padding: clamp(22px, 4vw, 40px);
+}
+.info-kicker {
+    align-items: center; display: inline-flex; font: 700 12px var(--font-mono, monospace);
+    gap: 8px; letter-spacing: .12em; opacity: .85; text-transform: uppercase;
+}
+.info-title { font-size: clamp(28px, 5vw, 44px); font-weight: 900; line-height: 1.08; margin: 10px 0 12px; }
+.info-summary { font-size: clamp(15px, 1.6vw, 18px); line-height: 1.6; margin: 0; max-width: 68ch; opacity: .92; }
+.info-meta { font-size: 13px; margin: 16px 0 0; opacity: .8; }
+.info-meta a { color: #fff; }
+.info-layout { align-items: start; display: grid; gap: 20px; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); }
+.info-toc {
+    background: var(--surface, #fff); border: 1px solid var(--border, rgba(15,23,42,.1));
+    border-radius: 14px; padding: 14px 16px; position: sticky; top: 140px;
+}
+.info-toc summary { cursor: pointer; font: 700 12px var(--font-mono, monospace); letter-spacing: .1em;
+                    min-height: 32px; text-transform: uppercase; }
+.info-toc ol { margin: 8px 0 0; padding-left: 20px; }
+.info-toc li { margin: 2px 0; }
+.info-toc a { color: var(--text-primary, #0f172a); display: inline-block; font-size: 14px; padding: 6px 0;
+              text-decoration: none; }
+.info-toc a:hover, .info-toc a:focus-visible { color: var(--league-primary, #3b0a45); text-decoration: underline; }
+.info-body { display: grid; gap: 16px; min-width: 0; }
+.info-section {
+    background: var(--surface, #fff); border: 1px solid var(--border, rgba(15,23,42,.1));
+    border-radius: 16px; line-height: 1.7; padding: clamp(18px, 3vw, 28px); scroll-margin-top: 150px;
+}
+.info-section h2 { align-items: center; display: flex; font-size: clamp(19px, 2.4vw, 23px); font-weight: 800;
+                   gap: 10px; margin: 0 0 10px; }
+.info-section h2 .ti { color: var(--league-primary, #3b0a45); font-size: 22px; }
+.info-section h3 { font-size: 16px; font-weight: 800; margin: 18px 0 6px; }
+.info-section p, .info-section li { font-size: 15.5px; max-width: 75ch; }
+.info-section ul, .info-section ol { padding-left: 22px; }
+.info-section li { margin: 4px 0; }
+.info-section a { color: var(--league-primary, #3b0a45); }
+.info-callout {
+    background: color-mix(in srgb, var(--league-primary, #3b0a45) 7%, transparent);
+    border-left: 4px solid var(--league-primary, #3b0a45); border-radius: 10px; margin: 14px 0;
+    padding: 12px 16px;
+}
+.info-callout.warn { background: rgba(245, 158, 11, .1); border-left-color: #d97706; }
+.info-callout strong:first-child { display: block; margin-bottom: 2px; }
+.info-facts { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 14px 0; }
+.info-fact { border: 1px solid var(--border, rgba(15,23,42,.1)); border-radius: 12px; padding: 12px 14px; }
+.info-fact .value { display: block; font: 800 22px var(--font-mono, monospace); }
+.info-fact .label { color: var(--text-muted, #64748b); font-size: 13px; }
+/* Grid items size to their content unless min-width is 0, which let the
+   wide tables push their card past the screen edge on phones. */
+.info-body > * { min-width: 0; }
+.info-table-wrap { max-width: 100%; overflow-x: auto; }
+.info-table { border-collapse: collapse; font-size: 14.5px; min-width: 520px; width: 100%; }
+.info-table th, .info-table td { border-bottom: 1px solid var(--border, rgba(15,23,42,.1)); padding: 10px 8px;
+                                 text-align: left; vertical-align: top; }
+.info-table th { font: 700 12px var(--font-mono, monospace); letter-spacing: .06em; text-transform: uppercase; }
+.info-related { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.info-related-link {
+    align-items: center; background: var(--surface, #fff); border: 1px solid var(--border, rgba(15,23,42,.12));
+    border-radius: 999px; color: var(--text-primary, #0f172a); display: inline-flex; font-size: 14px;
+    font-weight: 700; gap: 8px; min-height: 44px; padding: 0 16px; text-decoration: none;
+}
+.info-related-link:hover, .info-related-link:focus-visible { border-color: var(--league-primary, #3b0a45); }
+.info-mail {
+    align-items: center; background: var(--league-primary, #3b0a45); border-radius: 12px; color: #fff !important;
+    display: inline-flex; font-size: 16px; font-weight: 800; gap: 10px; min-height: 48px; padding: 0 20px;
+    text-decoration: none;
+}
+@media (max-width: 900px) {
+    .info-layout { grid-template-columns: minmax(0, 1fr); }
+    .info-toc { position: static; }
+}

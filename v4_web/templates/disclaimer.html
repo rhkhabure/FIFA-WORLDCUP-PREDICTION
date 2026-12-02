@@ -1,24 +1,58 @@
-{% extends "base.html" %}
+{% extends "info_base.html" %}
+{% set info_icon = "ti-alert-triangle" %}
+{% set info_kicker = "Important notice" %}
+{% set info_title = "Disclaimer" %}
+{% set info_summary = "Melios Dira Odds shows probabilities for information and entertainment. They are not certainties, not betting advice, and the site never takes bets." %}
+{% set info_updated = "2 December 2026" %}
+{% set info_toc = [("info", "Information only"), ("probabilities", "What a probability means"),
+                   ("limits", "Known limits"), ("age", "18+ only"), ("help", "Need help?")] %}
 
-{% block content %}
-<article class="m-card" style="max-width:900px;margin:24px auto;line-height:1.7">
-    <div class="m-label">Important notice</div>
-    <h1 style="font-size:clamp(24px,4vw,40px);margin:8px 0 18px">Short disclaimer</h1>
-    <p><strong>Information only:</strong> Melios Dira Odds provides sports data,
-        model outputs, and commentary for information and entertainment.</p>
-    <p><strong>No bets are taken:</strong> This site does not accept wagers,
-        deposits, withdrawals, or betting transactions, and it is not a
-        bookmaker or betting service.</p>
-    <p><strong>18+:</strong> The site is intended for adults aged 18 and over.
-        Laws and age requirements vary by location.</p>
-    <p><strong>No guarantee:</strong> Probabilities and predictions are not
-        financial advice, betting advice, or a guarantee of any result. Do not
-        risk money based on this site.</p>
-    <p><strong>Need help?</strong> If sports betting or gambling is causing
-        stress, debt, or loss of control, stop and seek support. In Kenya,
-        contact the NACADA helpline at <strong>1192</strong>; elsewhere,
-        contact a local gambling-support or mental-health service. If you are
-        in immediate danger, contact local emergency services.</p>
-    <p class="m-muted">Effective 30 November 2026. Last updated 30 November 2026.</p>
-</article>
+{% block info_body %}
+<section class="info-section" id="info">
+    <h2><i class="ti ti-alert-triangle" aria-hidden="true"></i>Information only</h2>
+    <ul>
+        <li>The site provides sports data and model estimates for <strong>information and entertainment</strong>.</li>
+        <li>It <strong>does not accept bets</strong>, deposits, withdrawals or payments and is not a bookmaker.</li>
+        <li>Nothing here is betting, financial or other professional advice. <strong>Do not risk money based on this site.</strong></li>
+    </ul>
+</section>
+
+<section class="info-section" id="probabilities">
+    <h2><i class="ti ti-chart-line" aria-hidden="true"></i>What a probability means</h2>
+    <p>A 70% chance is not a promise. Out of ten games where a team is given 70%, it should lose or draw
+       about <strong>three</strong>. Upsets are a normal part of every season, not a sign that the model
+       is broken; equally, a run of correct picks does not mean the next one is safe.</p>
+    <div class="info-callout">
+        <strong>The record is public</strong>
+        The <a href="/history">prediction history</a> shows every logged prediction and how it turned out,
+        including the misses.
+    </div>
+</section>
+
+<section class="info-section" id="limits">
+    <h2><i class="ti ti-clock" aria-hidden="true"></i>Known limits</h2>
+    <ul>
+        <li>Models cannot see everything: late injuries, red cards, motivation, weather and team news may not
+            be reflected.</li>
+        <li>Data providers can be delayed or wrong, and live scores may lag the real game.</li>
+        <li>Some models are under review; where that is the case, a warning appears next to them.</li>
+    </ul>
+</section>
+
+<section class="info-section" id="age">
+    <h2><i class="ti ti-shield-check" aria-hidden="true"></i>18+ only</h2>
+    <p>The site is intended for adults aged 18 and over. Laws on betting differ between countries; in Kenya,
+       betting is regulated by the Betting Control and Licensing Board
+       (<a href="https://bclb.go.ke" rel="noopener">bclb.go.ke</a>).</p>
+</section>
+
+<section class="info-section" id="help">
+    <h2><i class="ti ti-users-group" aria-hidden="true"></i>Need help?</h2>
+    <p>If betting or gambling is causing stress, debt, secrecy or loss of control, stop and talk to someone.</p>
+    <div class="info-facts">
+        <div class="info-fact"><span class="value">1192</span><span class="label">NACADA free helpline (Kenya), for addiction support</span></div>
+        <div class="info-fact"><span class="value">999 / 112</span><span class="label">Emergency services in Kenya if you or someone else is in danger</span></div>
+    </div>
+    <p>Outside Kenya, contact a local gambling-support or mental-health service.</p>
+</section>
 {% endblock %}

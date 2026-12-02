@@ -1,20 +1,47 @@
-{% extends "base.html" %}
+{% extends "info_base.html" %}
+{% set info_icon = "ti-mail" %}
+{% set info_kicker = "Contact" %}
+{% set info_title = "Get in touch" %}
+{% set info_summary = "Corrections, bug reports, privacy requests, accessibility problems and general feedback all go to one email address." %}
+{% set info_updated = "2 December 2026" %}
+{% set info_toc = [("email", "Email"), ("include", "What to include"), ("reply", "When to expect a reply"), ("dont", "Please don't send")] %}
 
-{% block content %}
-<article class="m-card" style="max-width:900px;margin:24px auto;line-height:1.7">
-    <div class="m-label">Contact</div>
-    <h1 style="font-size:clamp(24px,4vw,40px);margin:8px 0 18px">Get in touch</h1>
-    <p>
-        For feedback, corrections, accessibility concerns, privacy requests,
-        or responsible-use questions, contact Melios Dira:
-    </p>
-    <p>
-        <strong>Email:</strong>
-        <a href="mailto:rhkhabure@gmail.com">rhkhabure@gmail.com</a>
-    </p>
-    <p class="m-muted">
-        Do not send passwords, API keys, payment details, or other sensitive
-        information by email.
-    </p>
-</article>
+{% block info_body %}
+<section class="info-section" id="email">
+    <h2><i class="ti ti-mail" aria-hidden="true"></i>Email</h2>
+    <p>The site is run by one person, so email is the only contact channel. There is no contact form.</p>
+    <p><a class="info-mail" href="mailto:rhkhabure@gmail.com?subject=Melios%20Dira%20Odds"><i class="ti ti-mail" aria-hidden="true"></i>rhkhabure@gmail.com</a></p>
+</section>
+
+<section class="info-section" id="include">
+    <h2><i class="ti ti-clipboard-list" aria-hidden="true"></i>What to include</h2>
+    <h3>A wrong score, result or prediction</h3>
+    <p>The page link (copy it from your browser's address bar), the match, and what you think is wrong.
+       A link to an official source, such as the league's own match centre, helps.</p>
+    <h3>Something broken or hard to use</h3>
+    <p>The page link, what you expected, what happened, and your device and browser
+       (for example "Android phone, Chrome").</p>
+    <h3>A privacy request</h3>
+    <p>Say what you would like: a copy of your data, a correction, or deletion. Fan votes are stored only
+       against a random code kept in your browser, so to find your votes include that code. The
+       <a href="/privacy#rights">privacy notice</a> explains how to find it.</p>
+    <h3>Accessibility</h3>
+    <p>Which page, what you were trying to do, and any assistive technology you use (for example a screen
+       reader or zoom). See the <a href="/accessibility">accessibility statement</a>.</p>
+</section>
+
+<section class="info-section" id="reply">
+    <h2><i class="ti ti-clock" aria-hidden="true"></i>When to expect a reply</h2>
+    <p>I aim to reply within <strong>7 days</strong>. Privacy requests are answered within the time allowed
+       by Kenya's Data Protection Act, 2019.</p>
+</section>
+
+<section class="info-section" id="dont">
+    <h2><i class="ti ti-alert-triangle" aria-hidden="true"></i>Please don't send</h2>
+    <div class="info-callout warn">
+        <strong>Never send passwords, payment details or ID documents.</strong>
+        The site never asks for them. Anyone asking for them in the site's name is not us.
+    </div>
+    <p>The site cannot help with bets, bookmaker accounts or payouts. It does not take bets.</p>
+</section>
 {% endblock %}

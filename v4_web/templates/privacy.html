@@ -1,69 +1,125 @@
-{% extends "base.html" %}
+{% extends "info_base.html" %}
+{% set info_icon = "ti-shield-check" %}
+{% set info_kicker = "Privacy notice" %}
+{% set info_title = "Your privacy" %}
+{% set info_summary = "You can use the whole site without an account, cookies or tracking. The only personal data involved is optional fan voting and the short-lived technical data any website needs to work and stay safe." %}
+{% set info_updated = "2 December 2026" %}
+{% set info_toc = [("short", "The short version"), ("controller", "Who is responsible"), ("collect", "What is collected"),
+                   ("third", "Outside services your browser contacts"), ("keep", "How long data is kept"),
+                   ("where", "Where data is kept"), ("rights", "Your rights and choices"), ("children", "Age limit"),
+                   ("changes", "Changes to this notice")] %}
 
-{% block content %}
-<article class="m-card" style="max-width:900px;margin:24px auto;line-height:1.7">
-    <div class="m-label">Privacy and data use</div>
-    <h1 style="font-size:clamp(24px,4vw,40px);margin:8px 0 18px">
-        Privacy notice
-    </h1>
-    <p class="m-muted">
-        This notice explains how Melios Dira Odds handles limited technical
-        data and optional fan-voting data. It applies to the site operated by
-        Melios Dira.
-    </p>
+{% block info_body %}
+<section class="info-section" id="short">
+    <h2><i class="ti ti-shield-check" aria-hidden="true"></i>The short version</h2>
+    <div class="info-facts">
+        <div class="info-fact"><span class="value">None</span><span class="label">Accounts, cookies, ads or analytics</span></div>
+        <div class="info-fact"><span class="value">Optional</span><span class="label">Fan voting, only after you switch it on</span></div>
+        <div class="info-fact"><span class="value">90 days</span><span class="label">How long fan votes are kept</span></div>
+    </div>
+    <p>Nothing is sold or shared for marketing. Fonts and icons are served by the site itself, so they do not
+       tell anyone else that you visited.</p>
+</section>
 
-    <p><strong>Privacy contact:</strong>
-        <a href="mailto:rhkhabure@gmail.com">rhkhabure@gmail.com</a>
-    </p>
+<section class="info-section" id="controller">
+    <h2><i class="ti ti-users-group" aria-hidden="true"></i>Who is responsible</h2>
+    <p>The data controller is <strong>Richard Howard</strong>, Kenya, who runs Melios Dira Odds.
+       Contact: <a href="mailto:rhkhabure@gmail.com">rhkhabure@gmail.com</a>.</p>
+</section>
 
-    <h2>What is collected</h2>
-    <p>
-        If you enable fan voting, this browser stores a random identifier in
-        local storage. The server receives only a one-way hash of that
-        identifier, your selected outcome, the match or game identifier, and
-        the vote timestamp. No name, email address, account, precise location,
-        or advertising profile is requested by fan voting.
-    </p>
+<section class="info-section" id="collect">
+    <h2><i class="ti ti-clipboard-list" aria-hidden="true"></i>What is collected</h2>
+    <h3>1. Fan voting (optional)</h3>
+    <p>If you choose <em>Enable voting</em>, your browser creates a random code and keeps it in its local
+       storage. When you vote, the code is sent with your pick; the site immediately turns it into a
+       <strong>one-way scrambled version (hash)</strong> and stores only that, together with the match, your
+       pick and the time. The code is not linked to your name, email, device or location.</p>
+    <p><em>Why:</em> to stop the same browser voting twice on one match and to show community totals.
+       <em>Legal basis:</em> your consent, which you can withdraw at any time (see below).</p>
+    <h3>2. Technical data needed to run the site</h3>
+    <ul>
+        <li><strong>Your IP address</strong> is held in the server's memory for a few minutes to apply request
+            limits that protect the site from abuse and overload. It is not written to the database or
+            to any file the site keeps.</li>
+        <li>While the server is running, its console may briefly show requests as they happen. These are not
+            stored as logs.</li>
+        <li>The site counts totals such as the number of requests and errors, without any visitor details.</li>
+    </ul>
+    <p><em>Legal basis:</em> legitimate interest in keeping the service secure and working.</p>
+    <h3>3. What is stored in your browser</h3>
+    <div class="info-table-wrap">
+        <table class="info-table">
+            <thead><tr><th>Name</th><th>Purpose</th><th>When it is set</th></tr></thead>
+            <tbody>
+                <tr><td><code>fan-voting-consent</code></td><td>Remembers that you switched voting on</td><td>When you enable voting</td></tr>
+                <tr><td><code>football-fan-voter-id</code></td><td>The random voting code (football and NBA)</td><td>When you enable voting</td></tr>
+                <tr><td><code>fan-voting-onboarding-seen</code></td><td>Stops the voting invitation reappearing</td><td>When you close the invitation</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p>These are local storage entries, not cookies; they are never sent anywhere automatically.</p>
+</section>
 
-    <h2>Why it is used</h2>
-    <p>
-        The identifier prevents duplicate votes for the same event, while the
-        choice and timestamp produce aggregate community results separate from
-        the prediction model. Fan voting is optional and is not required to
-        browse the site.
-    </p>
+<section class="info-section" id="third">
+    <h2><i class="ti ti-sitemap" aria-hidden="true"></i>Outside services your browser contacts</h2>
+    <p>Some pictures (NBA team and player images, a few club crests, country flags and player photos) are
+       loaded by your browser directly from the services that publish them. Those services see your IP address
+       when your browser asks for the picture, under their own privacy policies:</p>
+    <ul>
+        <li>NBA image service (<code>cdn.nba.com</code>)</li>
+        <li>football-data.org crest images (<code>crests.football-data.org</code>)</li>
+        <li>TheSportsDB player photos (<code>thesportsdb.com</code>)</li>
+        <li>ESPN images (<code>a.espncdn.com</code>)</li>
+        <li>Flag images (<code>flagcdn.com</code>)</li>
+    </ul>
+    <p>When you reach the site through its public link, the connection passes through
+       <strong>Cloudflare</strong>, which provides the secure connection and blocks attacks and abusive
+       traffic. Cloudflare processes connection data such as your IP address for that purpose.</p>
+    <p>Match data from providers such as football-data.org, ESPN and NBA.com is fetched by the server, not
+       by your browser; those providers never learn about your visit.</p>
+</section>
 
-    <h2>Choice, retention, and deletion</h2>
-    <p>
-        The browser identifier is created only after you select “Enable fan
-        voting”. You can withdraw that choice by clearing this site's local
-        storage. Vote records are automatically deleted after the configured
-        retention period, which is 90 days by default. The operator should
-        document any different deployment setting.
-    </p>
+<section class="info-section" id="keep">
+    <h2><i class="ti ti-clock" aria-hidden="true"></i>How long data is kept</h2>
+    <ul>
+        <li>Fan votes are deleted automatically after <strong>90 days</strong>.</li>
+        <li>IP addresses used for request limits are forgotten within minutes, and on every restart.</li>
+        <li>Database backups, which may contain fan votes, are kept for 30 days.</li>
+    </ul>
+</section>
 
-    <h2>Your rights</h2>
-    <p>
-        Subject to applicable law, you may request access, correction,
-        deletion, restriction, or information about processing. Contact the
-        site operator using the deployment's published privacy contact. For
-        Kenyan users, complaints may also be directed to the Office of the
-        Data Protection Commissioner (ODPC). This notice is an implementation
-        baseline for the EU GDPR and Kenya Data Protection Act, not legal
-        advice; the operator must confirm its controller details, lawful
-        bases, cross-border arrangements, and response process before launch.
-    </p>
+<section class="info-section" id="where">
+    <h2><i class="ti ti-shield-check" aria-hidden="true"></i>Where data is kept</h2>
+    <p>The site's databases and backups are stored on the operator's own computer in Kenya, on an encrypted
+       disk. Any copy kept elsewhere is encrypted first. Data is not transferred to other countries, except
+       for connection data processed by Cloudflare and the image services listed above.</p>
+</section>
 
-    <h2>Other technical data</h2>
-    <p>
-        Hosting and security infrastructure may process request metadata in
-        provider logs. The site may also use basic analytics to understand
-        general page usage and improve reliability. Analytics providers and
-        their retention settings may vary by deployment. This application
-        does not intentionally store IP addresses in the fan-vote database.
-    </p>
+<section class="info-section" id="rights">
+    <h2><i class="ti ti-users-group" aria-hidden="true"></i>Your rights and choices</h2>
+    <p>Under Kenya's Data Protection Act, 2019 you can ask to access, correct or delete personal data about
+       you, object to its use, or withdraw consent. Email
+       <a href="mailto:rhkhabure@gmail.com">rhkhabure@gmail.com</a>.</p>
+    <h3>Withdraw from fan voting</h3>
+    <p>Clear this site's data in your browser settings (look for "site data" or "storage"). That deletes the
+       voting code, so no further votes can be linked to it. Your earlier votes expire within 90 days.</p>
+    <h3>Delete your past votes now</h3>
+    <p>Votes are stored only against the scrambled code, so the operator cannot find them without it. To get
+       the code, open your browser's developer tools on this site, look under <em>Application → Local
+       Storage</em> for <code>football-fan-voter-id</code>, and include its value in your email.</p>
+    <h3>Complaints</h3>
+    <p>If you are unhappy with how your data is handled, you can complain to Kenya's
+       <strong>Office of the Data Protection Commissioner</strong> (<a href="https://www.odpc.go.ke" rel="noopener">odpc.go.ke</a>).</p>
+</section>
 
-    <h2>Effective date</h2>
-    <p>Effective 30 November 2026. Last updated 30 November 2026.</p>
-</article>
+<section class="info-section" id="children">
+    <h2><i class="ti ti-alert-triangle" aria-hidden="true"></i>Age limit</h2>
+    <p>The site is intended for adults aged 18 and over and does not knowingly collect data from children.</p>
+</section>
+
+<section class="info-section" id="changes">
+    <h2><i class="ti ti-calendar-event" aria-hidden="true"></i>Changes to this notice</h2>
+    <p>If the way data is handled changes, this page will be updated and the date at the top will change.
+       Previous version: 30 November 2026.</p>
+</section>
 {% endblock %}
