@@ -18,6 +18,7 @@ PAYLOAD = {"matches": [{"id": 1, "utcDate": "2026-12-05T15:00:00Z", "status": "T
 class FixtureCacheTests(unittest.TestCase):
     def setUp(self):
         footballdata._fixtures_cache.clear()
+        footballdata._recent_failures.clear()
 
     def test_second_call_within_ttl_uses_cache(self):
         with mock.patch.object(footballdata, "_fetch", return_value=PAYLOAD) as fetch:
@@ -40,10 +41,13 @@ class FixtureCacheTests(unittest.TestCase):
         self.assertEqual(stale, good)
 
     def test_errors_are_not_cached(self):
+        footballdata._recent_failures.clear()
         with mock.patch.object(footballdata, "_fetch", return_value={}) as fetch:
             footballdata.get_fixtures_by_date_fd("BL1", "2026-12-01", "2026-12-07", 2026)
+            footballdata._recent_failures.clear()
             footballdata.get_fixtures_by_date_fd("BL1", "2026-12-01", "2026-12-07", 2026)
         self.assertEqual(fetch.call_count, 2)
+        self.assertNotIn(("BL1", "2026-12-01", "2026-12-07", 2026), footballdata._fixtures_cache)
 
 
 if __name__ == "__main__":
@@ -109,3 +113,28 @@ class BbsStaleTests(unittest.TestCase):
         bbs._cache["k"] = ({"data": [1]}, time.time() - 1000)   # too old: synchronous
         with mock.patch.object(bbs, "_fetch", return_value={"data": [2]}):
             self.assertEqual(bbs._cached("k", "x", 30), {"data": [2]})
+
+
+class NoCachingOfErrorsTests(unittest.TestCase):
+    def test_errors_are_not_cached_and_cool_down(self):
+        footballdata._competition_standings_cache.clear()
+        footballdata._team_matches_cache.clear()
+        footballdata._recent_failures.clear()
+        with mock.patch.object(footballdata, "_fetch", return_value={}) as fetch:
+            self.assertEqual(footballdata.get_competition_standings_fd("PL", 2026), [])
+            footballdata.get_competition_standings_fd("PL", 2026)     # cooling down
+            self.assertEqual(footballdata.get_team_matches_fd(57, "PL", 2026), [])
+            footballdata.get_team_matches_fd(57, "PL", 2026)          # cooling down
+        self.assertEqual(fetch.call_count, 2)
+        self.assertNotIn(("PL", 2026), footballdata._competition_standings_cache)
+        footballdata._recent_failures.clear()                        # cooldown over
+        with mock.patch.object(footballdata, "_fetch", return_value={}) as fetch:
+            footballdata.get_competition_standings_fd("PL", 2026)
+        self.assertEqual(fetch.call_count, 1)
+
+    def test_error_keeps_last_good_standings(self):
+        footballdata._competition_standings_cache.clear()
+        good = [{"team_name": "Arsenal"}]
+        footballdata._competition_standings_cache[("PL", 2026)] = (good, 0.0)   # very old
+        with mock.patch.object(footballdata, "_fetch", return_value={}):
+            self.assertEqual(footballdata.get_competition_standings_fd("PL", 2026), good)

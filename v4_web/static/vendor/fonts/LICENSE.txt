@@ -1,0 +1,8 @@
+Inter (c) The Inter Project Authors (https://github.com/rsms/inter)
+JetBrains Mono (c) The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+
+Both fonts are licensed under the SIL Open Font License, Version 1.1:
+https://openfontlicense.org/open-font-license-official-text/
+
+The woff2 files here are unmodified Google Fonts subsets (latin, latin-ext),
+downloaded by v4_web/scripts/vendor_fonts.py.

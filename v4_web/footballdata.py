@@ -73,6 +73,33 @@ _team_detail_cache: dict[int, tuple[dict, float]] = {}
 # matches, so the lifetime is short; it still keeps page views from spending
 # the free tier's 10 requests/minute (plan P1).
 _fixtures_cache: dict[tuple[str, str, str, int], tuple[list[dict], float]] = {}
+# Crest URLs seen in any parsed response (team name -> URL). The crest proxy
+# reads this first, so standings and fixture crests resolve without another
+# API call when the free-tier quota is spent (plan P1).
+known_crests: dict[str, str] = {}
+# After a failed call, the same call is not retried for this long; the last
+# good copy (or nothing) is served instead. Errors are never cached as data.
+FAILURE_COOLDOWN = 60
+_recent_failures: dict[tuple, float] = {}
+
+
+def _cooling_down(key: tuple) -> bool:
+    failed_at = _recent_failures.get(key)
+    return failed_at is not None and _time.time() - failed_at < FAILURE_COOLDOWN
+
+
+def _mark_failure(key: tuple) -> None:
+    _recent_failures[key] = _time.time()
+
+
+def remember_crest(name: str, url: str | None) -> None:
+    if name and url:
+        known_crests[name] = url
+
+
+def remember_crest_and_return(name: str, url: str | None) -> str:
+    remember_crest(name, url)
+    return url or ""
 _FIXTURES_TTL = 120
 
 
@@ -151,10 +178,16 @@ def get_competition_teams_fd(
     if cached and _time.time() - cached[1] < _TEAM_TTL:
         return cached[0]
 
+    if _cooling_down(("teams",) + cache_key):
+        return cached[0] if cached else []
     data = _fetch(
         f"competitions/{comp_code}/teams",
         {"season": season},
     )
+    if "teams" not in data:
+        # Provider error or rate limit: keep the last good list, cache nothing.
+        _mark_failure(("teams",) + cache_key)
+        return cached[0] if cached else []
     from v4_backend.feature_builder import TEAM_NAME_ALIASES
 
     teams = []
@@ -165,7 +198,8 @@ def get_competition_teams_fd(
             "name": TEAM_NAME_ALIASES.get(source_name, source_name),
             "short_name": raw.get("shortName", ""),
             "tla": raw.get("tla", ""),
-            "crest": raw.get("crest", ""),
+            "crest": remember_crest_and_return(TEAM_NAME_ALIASES.get(source_name, source_name),
+                                               raw.get("crest", "")),
             "venue": raw.get("venue", ""),
             "founded": raw.get("founded"),
             "colours": raw.get("clubColors", ""),
@@ -207,10 +241,16 @@ def get_team_matches_fd(
         if fresh is not None:
             return fresh
 
+    if _cooling_down(("team",) + cache_key):
+        return cached[0] if cached else []
     data = _fetch(
         f"teams/{team_id}/matches",
         {"competitions": comp_code, "season": season, "limit": 100},
     )
+    if "matches" not in data:
+        # Provider error or rate limit: keep the last good list, cache nothing.
+        _mark_failure(("team",) + cache_key)
+        return cached[0] if cached else []
     from v4_backend.feature_builder import TEAM_NAME_ALIASES
 
     EAT = timezone(timedelta(hours=3))
@@ -280,10 +320,16 @@ def get_competition_standings_fd(
             lambda: get_competition_standings_fd(comp_code, season, _sync=True))
         if fresh is not None:
             return fresh
+    if _cooling_down(("standings",) + cache_key):
+        return cached[0] if cached else []
     data = _fetch(
         f"competitions/{comp_code}/standings",
         {"season": season},
     )
+    if "standings" not in data:
+        # Provider error or rate limit: keep the last good table, cache nothing.
+        _mark_failure(("standings",) + cache_key)
+        return cached[0] if cached else []
     from v4_backend.feature_builder import TEAM_NAME_ALIASES
 
     try:
@@ -301,7 +347,8 @@ def get_competition_standings_fd(
             "position": row.get("position"),
             "team_id": team.get("id"),
             "team_name": TEAM_NAME_ALIASES.get(source_name, source_name),
-            "crest": team.get("crest", ""),
+            "crest": remember_crest_and_return(TEAM_NAME_ALIASES.get(source_name, source_name),
+                                               team.get("crest", "")),
             "played": row.get("playedGames", 0),
             "won": row.get("won", 0),
             "draw": row.get("draw", 0),
@@ -436,11 +483,15 @@ def get_fixtures_by_date_fd(comp_code: str, date_from: str,
             refresh_async(f"fd:fixtures:{cache_key}",
                           lambda: _refresh_fixtures(comp_code, date_from, date_to, season))
             return stale
+    if _cooling_down(("fixtures",) + cache_key):
+        return [dict(f) for f in cached[0]] if cached else []
     data = _fetch(f"competitions/{comp_code}/matches", {
         "dateFrom": date_from,
         "dateTo": date_to,
         "season": season,
     })
+    if "matches" not in data:
+        _mark_failure(("fixtures",) + cache_key)
     if not data.get("matches") and cached:
         # Provider error or rate limit: keep showing the last good fixtures.
         return [dict(f) for f in cached[0]]
@@ -470,6 +521,9 @@ def get_fixtures_by_date_fd(comp_code: str, date_from: str,
         if away_score is None:
             away_score = full_time.get("away")
 
+        for side in ("homeTeam", "awayTeam"):
+            remember_crest(_clean_name(match.get(side, {}).get("name", "")),
+                           match.get(side, {}).get("crest"))
         result.append({
             "match_id": str(match.get("id", "")),
             "home": _clean_name(match.get("homeTeam", {}).get("name", "Unknown")),

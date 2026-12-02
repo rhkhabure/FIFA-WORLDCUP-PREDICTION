@@ -29,6 +29,8 @@
 .stat-val { font-size: 28px; font-weight: 900; letter-spacing: -0.5px; font-family: var(--font-mono); }
 .stat-lbl { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
 .stat-sub { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+.history-pager { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; font-size:13px; color:var(--text-muted); }
+.history-pager a { min-height:44px; display:inline-flex; align-items:center; padding:0 14px; border:1px solid var(--border, rgba(255,255,255,0.12)); border-radius:8px; color:var(--league-primary); font-weight:700; text-decoration:none; }
 .league-mini-card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -319,6 +321,15 @@
             </tbody>
         </table>
     </div>
+    {% if history_page and history_page.pages > 1 %}
+    {% set hp = history_page %}
+    {% set league_q = "" if league_filter == "all" else "league=" ~ league_filter ~ "&" %}
+    <nav class="history-pager" aria-label="Prediction history pages">
+        {% if hp.page > 1 %}<a href="/history?{{ league_q }}page={{ hp.page - 1 }}" rel="prev">&larr; Newer</a>{% else %}<span aria-hidden="true"></span>{% endif %}
+        <span>{{ hp.first }}–{{ hp.last }} of {{ hp.total }} · page {{ hp.page }} of {{ hp.pages }}</span>
+        {% if hp.page < hp.pages %}<a href="/history?{{ league_q }}page={{ hp.page + 1 }}" rel="next">Older &rarr;</a>{% else %}<span aria-hidden="true"></span>{% endif %}
+    </nav>
+    {% endif %}
 </div>
 {% endif %}
 

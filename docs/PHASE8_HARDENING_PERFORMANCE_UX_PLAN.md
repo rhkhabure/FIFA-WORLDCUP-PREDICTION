@@ -178,6 +178,46 @@ Each item states what we do, why, and how.
    (live probability, fan votes, NBA curve) get fixed-size placeholders, so
    nothing jumps.
 
+**P1 results (2026-12-02).**
+
+| Measure | Before | After |
+|---|---|---|
+| Home, warm | 2.2 s | 0.04–0.17 s |
+| Home, first request after a restart | 6–25 s | 0.17 s (keep-warm) |
+| La Liga page | 2.2 s | 0.01 s |
+| `/history` | 525 KB | 140 KB, 50 rows per page |
+| Fonts and icons | Google and jsDelivr, ~980 KB of icon CSS and font | Self-hosted; 27-icon subset, 8 KB |
+| Crests | Hot-linked from external hosts; proxy blocked the event loop | Same-origin, disk-cached, lazy-loaded |
+
+**Root causes found:**
+- `get_fixtures_by_date_fd` was the one football-data.org call without a
+  cache. Every home view made 5 or more calls and spent the free tier's 10
+  requests a minute.
+- Errors were cached as data: an empty standings or team list was kept for an
+  hour, and "no crest" was kept forever.
+- Football routes did blocking I/O inside `async def`.
+
+**Fixes:**
+- 120 s fixture cache.
+- Serve-stale-while-refreshing for BBS and every football-data cache
+  (`background_refresh.py`).
+- Errors are never cached as data; failed calls cool down for 60 s and keep
+  the last good copy.
+- Crest URLs are remembered from responses already loaded.
+- A keep-warm loop runs every 10 minutes and at startup
+  (`KEEP_WARM_ENABLED=0` turns it off).
+- Blocking football routes are now sync `def`, so they run in the thread
+  pool.
+- Cache-Control headers: 30 days for vendor files, 1 day for other static
+  files.
+
+**Dev-mode note:** every reload of the `--reload` server reruns the keep-warm
+(about 18 football-data calls), so rapid edits can use up the quota for a
+minute. Normal runs (`run_app.ps1`) do not have this problem.
+
+Not yet done in P1: placeholders for late-loading sections, and the Lighthouse
+and layout-shift baseline. Both move to the P3 measurement step.
+
 **P2. Model runtime.**
 - **NumPy inference.** The live networks are tiny multilayer perceptrons:
   football is 8→40→20→3 and NBA is 14→128→64→32→1 with batch-norm. Inference

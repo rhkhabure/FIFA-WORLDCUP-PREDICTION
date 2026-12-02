@@ -499,6 +499,11 @@ async def security_headers(request: Request, call_next):
     )
     if request.url.path.startswith(("/api/", "/admin/")):
         response.headers.setdefault("Cache-Control", "no-store")
+    elif request.url.path.startswith("/static/vendor/"):
+        # Self-hosted fonts and icons change only when the vendor scripts run.
+        response.headers.setdefault("Cache-Control", "public, max-age=2592000")
+    elif request.url.path.startswith("/static/"):
+        response.headers.setdefault("Cache-Control", "public, max-age=86400")
     if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
         response.headers.setdefault(
             "Strict-Transport-Security",
@@ -890,16 +895,23 @@ def _resolve_competition_crest(team_name: str) -> str:
     direct_url = get_crest_url(team_name)
     if direct_url:
         return direct_url
+    from footballdata import known_crests
+    if known_crests.get(team_name):
+        return known_crests[team_name]
 
     lookup_key = _crest_lookup_key(team_name)
     if lookup_key in _COMPETITION_CREST_CACHE:
         return _COMPETITION_CREST_CACHE[lookup_key]
 
+    complete = True
     for league_cfg in MATCH_LEAGUES.values():
         try:
             teams = get_competition_teams_fd(league_cfg["comp"])
         except Exception as exc:
             print(f"[crest] {league_cfg['comp']} lookup error: {exc}")
+            teams = []
+        if not teams:
+            complete = False
             continue
         for team in teams:
             if _crest_lookup_key(team.get("name", "")) == lookup_key:
@@ -907,32 +919,64 @@ def _resolve_competition_crest(team_name: str) -> str:
                 _COMPETITION_CREST_CACHE[lookup_key] = crest
                 return crest
 
-    _COMPETITION_CREST_CACHE[lookup_key] = ""
+    # Remember "no crest" only when every league's team list loaded; a
+    # rate-limited lookup must not hide a crest until the next restart.
+    if complete:
+        _COMPETITION_CREST_CACHE[lookup_key] = ""
     return ""
 
 
 # ── DC pre-game ───────────────────────────────────────────────────────────────
 
-@app.get("/crest/{team_name}")
-def crest_proxy(team_name: str):
-    """Proxy crest images to avoid CORS issues in SVG <image> tags."""
+CREST_CACHE_DIR = ROOT / "data" / "crest_cache"
+CREST_CACHE_SECONDS = 7 * 24 * 3600
+
+
+def _crest_file(team_name: str) -> Path:
+    import hashlib
+    return CREST_CACHE_DIR / hashlib.sha256(team_name.encode("utf-8")).hexdigest()[:32]
+
+
+def _fetch_crest(team_name: str) -> bytes | None:
+    """Fetch a known team's crest and store it on disk; None if unavailable."""
     url = _resolve_competition_crest(team_name)
     if not url:
-        return _Response(status_code=404)
-    try:
-        req = _urllib_req.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with _urllib_req.urlopen(req, timeout=5) as resp:
-            data = resp.read()
-        media_type = (
-            "image/svg+xml"
-            if data.lstrip().startswith(b"<svg")
-            else "image/png"
-        )
-        return _Response(content=data, media_type=media_type,
-                        headers={"Cache-Control": "public, max-age=86400"})
-    except Exception:
-        return _Response(status_code=404)
+        return None
+    req = _urllib_req.Request(url, headers={"User-Agent": "MeliosDira/4.2"})
+    with _urllib_req.urlopen(req, timeout=5) as resp:
+        data = resp.read(2_000_000)          # crests are small; cap the read
+    CREST_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    _crest_file(team_name).write_bytes(data)
+    return data
 
+
+@app.get("/crest/{team_name}")
+def crest_proxy(team_name: str):
+    """Serve a known team's crest from the disk cache (plan P1).
+
+    Only crests resolvable for known teams are fetched (no open proxy). A cached
+    crest is served immediately; one older than a week is refreshed in the
+    background. Runs in the thread pool, so a slow crest host never blocks
+    other requests.
+    """
+    from background_refresh import refresh_async
+
+    path = _crest_file(team_name)
+    data = None
+    if path.is_file():
+        data = path.read_bytes()
+        if time.time() - path.stat().st_mtime > CREST_CACHE_SECONDS:
+            refresh_async(f"crest:{team_name}", lambda: _fetch_crest(team_name))
+    else:
+        try:
+            data = _fetch_crest(team_name)
+        except Exception:
+            data = None
+    if not data:
+        return _Response(status_code=404)
+    media_type = "image/svg+xml" if data.lstrip().startswith((b"<svg", b"<?xml")) else "image/png"
+    return _Response(content=data, media_type=media_type,
+                     headers={"Cache-Control": "public, max-age=604800"})
 
 
 @app.get("/teams", response_class=HTMLResponse)
@@ -1744,6 +1788,28 @@ def tournament_page(request: Request):
 
 
 
+HISTORY_PAGE_SIZE = 50
+
+
+def history_page_slice(finished: list, page_param: str | None) -> dict:
+    """One page of finished predictions (plan P1: /history was 525 KB).
+
+    Accuracy statistics are still computed from every row; only the table is
+    paginated. Returns the template keys ``finished`` and ``history_page``.
+    """
+    total = len(finished)
+    pages = max(1, -(-total // HISTORY_PAGE_SIZE))
+    try:
+        page = min(max(1, int(page_param or 1)), pages)
+    except ValueError:
+        page = 1
+    start = (page - 1) * HISTORY_PAGE_SIZE
+    return {"finished": finished[start:start + HISTORY_PAGE_SIZE],
+            "history_page": {"page": page, "pages": pages, "total": total,
+                             "first": start + 1 if total else 0,
+                             "last": min(start + HISTORY_PAGE_SIZE, total)}}
+
+
 @app.get("/history", response_class=HTMLResponse)
 def history_page(request: Request):
     """Prediction history — model accuracy tracker, filterable by league."""
@@ -1902,7 +1968,7 @@ def history_page(request: Request):
             "bl_count"        : bl_count,
             "l1_count"        : l1_count,
             "league_filter"   : league_filter,
-            "finished"        : finished,
+            **history_page_slice(finished, request.query_params.get("page")),
             "upcoming"        : upcoming[:10],
             "band_stats"      : band_stats,
             "draws_actual"    : draws_actual,

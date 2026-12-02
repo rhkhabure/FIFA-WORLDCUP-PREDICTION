@@ -765,7 +765,7 @@
       {% set row = rows[0] %}
       <div class="snapshot-row">
         <span class="snapshot-rank">{{ row.position }}</span>
-        <img src="{{ row.crest }}" alt="" loading="lazy" onerror="this.style.display='none'">
+        <img src="/crest/{{ row.team_name | urlencode }}" alt="" width="22" height="22" loading="lazy" decoding="async" onerror="this.style.display='none'">
         <span class="snapshot-team">{{ row.team_name }}</span>
         <span class="snapshot-points">{{ row.points }} pts</span>
       </div>
@@ -909,7 +909,7 @@
                         <td style="padding: 6px; color: var(--text-muted);">{{ row.position }}</td>
                         <td style="padding: 6px; font-weight: 700;">
                             <div style="display: flex; align-items: center; gap: 8px;">
-                                <img src="{{ row.crest }}" style="width: 16px; height: 16px; object-fit: contain;" onerror="this.style.display='none'">
+                                <img src="/crest/{{ row.team_name | urlencode }}" alt="" width="16" height="16" loading="lazy" decoding="async" style="width: 16px; height: 16px; object-fit: contain;" onerror="this.style.display='none'">
                                 <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px;">{{ row.team_name }}</span>
                             </div>
                         </td>
