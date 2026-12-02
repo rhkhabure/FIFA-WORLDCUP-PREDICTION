@@ -59,6 +59,40 @@ class TeamMatchingTests(unittest.TestCase):
                                                   "2026-12-02T19:30:00Z", board))
 
 
+LALIGA = ["Alavés", "Athletic Club", "Atlético Madrid", "Barcelona", "Deportivo", "Málaga",
+          "Racing Santander", "Real Betis", "Real Madrid", "Real Sociedad"]
+
+
+class LeagueMembershipTests(unittest.TestCase):
+    def test_cup_tie_is_not_a_league_fixture(self):
+        self.assertFalse(espn_lineups.is_league_fixture(
+            "CD Artistico Navalcarnero", "Real Betis", "laliga", LALIGA))
+        for home, away in [("Atletico Madrid", "Real Betis"), ("Malaga", "Athletic Club"),
+                           ("Deportivo La Coruna", "Barcelona"), ("Alaves", "Real Sociedad")]:
+            self.assertTrue(espn_lineups.is_league_fixture(home, away, "laliga", LALIGA), (home, away))
+
+    def test_unavailable_team_list_fails_open(self):
+        self.assertIsNone(espn_lineups.is_league_fixture("A", "B", "laliga", []))
+
+    def test_league_teams_parses_and_caches(self):
+        store = {}
+        fake_cache = SimpleNamespace(
+            get_provider_api_cache=lambda k: store.get(k),
+            save_provider_api_cache=lambda k, t, p: store.__setitem__(k, {"fetched_at": t, "payload": p}))
+        calls = []
+
+        def fetch(url):
+            calls.append(url)
+            return {"sports": [{"leagues": [{"teams": [{"team": {"displayName": n}} for n in LALIGA]}]}]}
+
+        with patch.dict(sys.modules, {"predictions": fake_cache}):
+            self.assertEqual(espn_lineups.league_teams("laliga", fetch), LALIGA)
+            espn_lineups.league_teams("laliga", fetch)
+            self.assertIsNone(espn_lineups.league_teams("mls", fetch))
+        self.assertEqual(len(calls), 1)
+        self.assertIn("esp.1/teams", calls[0])
+
+
 class SummaryTests(unittest.TestCase):
     def test_parse_summary_shape(self):
         lineup = espn_lineups.parse_summary(_summary())

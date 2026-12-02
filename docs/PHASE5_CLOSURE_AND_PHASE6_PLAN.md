@@ -603,6 +603,23 @@ Order of priority:
 
 ---
 
+### La Liga cup-tie filter (2026-12-02)
+- BBS has no competition field: every item says `league: "La Liga"` and
+  `round` is null. So a Copa del Rey tie (CD Artistico Navalcarnero v Real
+  Betis, 2026-11-12) was logged and settled as La Liga.
+- Job step 1b now skips BBS fixtures unless both clubs are in ESPN's current
+  La Liga team list (20 clubs, promoted sides included). The check fails open
+  when the list is unavailable and records `competition_check`.
+- Of this season's 133 La Liga rows, only that tie fails the check; there are
+  no false positives.
+- **Existing row corrected 2026-12-02 (owner approval).**
+  `scripts/reclassify_fixture_competition.py` wrote the manifest
+  `MeliosDira-backups/corrections/laliga-copa-reclassify-20261202.json`. A dry
+  run and then `--apply` set `league = 'copadelrey'` on that one row, with an
+  audit row in `data_correction_audit`.
+- Both databases were backed up just before (`*-20261202T080606Z.db`).
+- `model_updates` now skips non-league rows when fitting rating factors.
+
 ### Post-promotion monitoring (added 2026-12-02)
 - `v4_web/scripts/monitor_promotions.py` checks the written rollback criteria
   for football live v5 (to 2026-12-30) and NBA live v4 (to 2026-12-23). The

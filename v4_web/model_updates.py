@@ -382,6 +382,10 @@ def refresh_football_ratings(
         accepted_factors: dict[str, dict[str, dict[str, float]]] = {}
         evaluations = []
         for league, games in games_by_league.items():
+            # Only league competitions have priors; rows reclassified to a cup
+            # (e.g. "copadelrey") must never be fitted.
+            if league not in ("pl", "laliga", "bundesliga", "seriea", "ligue1"):
+                continue
             league_cfg = {
                 "ENG-Premier League": "pl",
                 "ESP-La Liga": "laliga",

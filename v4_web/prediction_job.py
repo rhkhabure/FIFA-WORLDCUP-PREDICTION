@@ -405,12 +405,22 @@ async def run_prediction_job(priors_db: dict, league_key: str):
         if bbs_ok():
             ll_upcoming = bbs_fixtures("laliga", max_fixtures=50)
             ll_logged = 0
+            # BBS labels every match "La Liga" (cup ties included) and has no
+            # competition field, so check both clubs against ESPN's current
+            # La Liga list. If the list is unavailable, log and record that.
+            import espn_lineups
+            ll_teams = espn_lineups.league_teams("laliga")
+            skipped = []
             for f in ll_upcoming:
                 mid     = f"ll_{f.get('bbs_id','')}"
                 home    = f.get("home", "")
                 away    = f.get("away", "")
                 kickoff = f.get("kickoff_utc", "")
                 if not mid or not home or not away:
+                    continue
+                league_check = espn_lineups.is_league_fixture(home, away, "laliga", ll_teams)
+                if league_check is False:
+                    skipped.append(f"{home} v {away}")
                     continue
                 try:
                     result = _dc_probs(home, away, priors_db, "ESP-La Liga")
@@ -431,15 +441,20 @@ async def run_prediction_job(priors_db: dict, league_key: str):
                         rating_version="dc-rating-v1" if (
                             lam_factor != 1.0 or mu_factor != 1.0
                         ) else "dc-static-v0",
-                        input_metadata=_dc_input_metadata(
-                            home, away, priors_db, "ESP-La Liga"
-                        ),
+                        input_metadata={
+                            **_dc_input_metadata(home, away, priors_db, "ESP-La Liga"),
+                            "competition_check": (
+                                "espn_league_teams" if league_check else "unavailable"),
+                        },
                     )
                     ll_logged += 1
                 except Exception as e:
                     print(f"[prediction_job] log_pre LL error {mid}: {e}")
             if ll_logged:
                 print(f"[prediction_job] La Liga: {ll_logged} fixtures logged")
+            if skipped:
+                print(f"[prediction_job] La Liga: skipped {len(skipped)} non-league "
+                      f"fixtures (not both clubs in La Liga): {', '.join(skipped[:5])}")
     except Exception as e:
         print(f"[prediction_job] BBS fixtures error: {e}")
 

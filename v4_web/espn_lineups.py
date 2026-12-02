@@ -138,6 +138,34 @@ def find_event(home: str, away: str, league: str, kickoff_utc: str | None,
     return best if best_score >= MIN_NAME_SCORE else None
 
 
+# ── League membership (keeps cup ties out of league logs) ───────────────────
+
+TEAMS_TTL = 24 * 60 * 60
+
+
+def league_teams(league: str, fetch=None) -> list[str] | None:
+    """Current clubs in a league from ESPN (cached a day); None if unavailable."""
+    slug = ESPN_SLUGS.get(league or "pl")
+    if not slug:
+        return None
+    data = _cached(f"espn:teams:{slug}", f"{BASE}/{slug}/teams", lambda _p: TEAMS_TTL, fetch)
+    try:
+        teams = [t["team"]["displayName"] for t in data["sports"][0]["leagues"][0]["teams"]]
+    except (KeyError, IndexError, TypeError):
+        return None
+    return teams or None
+
+
+def is_league_fixture(home: str, away: str, league: str, teams: list[str] | None = None,
+                      fetch=None) -> bool | None:
+    """True if both clubs are in the league, False if either is not, None if
+    the team list is unavailable (callers then fail open and record it)."""
+    teams = teams if teams is not None else league_teams(league, fetch)
+    if not teams:
+        return None
+    return all(max(team_score(side, t) for t in teams) >= MIN_NAME_SCORE for side in (home, away))
+
+
 # ── Lineups ─────────────────────────────────────────────────────────────────
 
 def parse_summary(summary: dict) -> dict | None:

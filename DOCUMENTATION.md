@@ -1519,8 +1519,16 @@ confirmed schedule each job cycle.
 **Impact:** a Copa del Rey tie (CD Artistico Navalcarnero v Real Betis,
 2026-11-12) was logged as La Liga.
 
-**Status:** open. ESPN's La Liga scoreboard does not list it; the kickoff
-check reports such fixtures as `not_found`.
+**Status:** fixed for new fixtures (2026-12-02). The BBS payload labels every
+match "La Liga" and leaves `round` empty, so the job now checks both clubs
+against ESPN's current La Liga team list (`espn_lineups.is_league_fixture`,
+cached daily). Fixtures that fail are skipped. If the list is unavailable,
+the job logs as before and records `competition_check: "unavailable"`. Of
+this season's 133 La Liga rows, only that tie fails the check. With owner
+approval it was reclassified to `copadelrey` on 2026-12-02 by
+`scripts/reclassify_fixture_competition.py` (manifest, then `--apply`, with an
+audit row in `data_correction_audit`). It stays in "all leagues" history and
+leaves La Liga accuracy and rating updates.
 
 ### 10.5 fd.org team name mismatch
 
