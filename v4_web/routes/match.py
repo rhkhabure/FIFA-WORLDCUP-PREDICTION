@@ -607,9 +607,29 @@ def _simulate_pl_payload() -> dict:
 
 
 
+def espn_confirmed_lineup(home_name: str, away_name: str, league_key: str,
+                          kickoff_utc: str | None) -> dict | None:
+    """Confirmed starting XIs from ESPN for the match page, or None.
+
+    Finished matches may load theirs too (any_time); confirmed lineups are
+    cached permanently, so a match costs at most one ESPN call.
+    """
+    try:
+        import espn_lineups
+        event = espn_lineups.find_event(home_name, away_name, league_key, kickoff_utc)
+        if event:
+            lineup = espn_lineups.get_lineup(event, kickoff_utc, any_time=True)
+            if lineup and lineup.get("home_players"):
+                return lineup
+    except Exception:
+        log.exception("ESPN lineup lookup failed")
+    return None
+
+
 @router.get("/match", response_class=HTMLResponse)
 def match(request: Request):
     match_id = request.query_params.get("match_id")
+    lineup_source = None   # "ESPN"/"FotMob" when a confirmed XI is shown
 
     # ── League selection ────────────────────────────────────────────
     # URL: /match?match_id=X&league=laliga
@@ -854,6 +874,18 @@ def match(request: Request):
             away_players = snap["away_players"] or None
             home_formation = snap["home_formation"] or get_formation_for_team(home_name)
             away_formation = snap["away_formation"] or get_formation_for_team(away_name)
+            if home_players:
+                lineup_source = "saved snapshot"
+            else:
+                espn_lineup = espn_confirmed_lineup(
+                    home_name, away_name, active_ctx_key,
+                    snap.get("kickoff_utc") or (recorded_prediction or {}).get("kickoff_utc"))
+                if espn_lineup:
+                    home_players = espn_lineup["home_players"]
+                    away_players = espn_lineup["away_players"]
+                    home_formation = espn_lineup["home_formation"] or home_formation
+                    away_formation = espn_lineup["away_formation"] or away_formation
+                    lineup_source = "ESPN"
             fotmob_id   = snap.get("fotmob_id", "")
 
             featured = {
@@ -962,25 +994,20 @@ def match(request: Request):
         home_colour    = home_theme["primary"]
         away_colour    = away_theme["primary"]
 
-        # Try FotMob for confirmed lineup
-        # FotMob IDs differ from FPL codes -- resolve via team name lookup
-        fotmob_lineup = None
-        fotmob_id = None
-        if fotmob_available():
+        # Confirmed lineup: ESPN first (keyless; plan P6.4), FotMob only when
+        # ESPN cannot identify the match. Finished matches may load their
+        # lineup too; confirmed lineups are cached, so one call per match.
+        fotmob_lineup, fotmob_id, lineup_source = None, None, None
+        fotmob_lineup = espn_confirmed_lineup(home_name, away_name, active_ctx_key, kickoff)
+        if fotmob_lineup:
+            lineup_source = "ESPN"
+        if not fotmob_lineup and fotmob_available():
             fotmob_id = get_fotmob_match_id(home_name, away_name)
             if fotmob_id:
                 fotmob_lineup = get_lineup(fotmob_id, kickoff)
                 featured["fotmob_id"] = fotmob_id
-
-        # Try FotMob for confirmed lineup
-        # FotMob IDs differ from FPL codes -- resolve via team name lookup
-        fotmob_lineup = None
-        fotmob_id = None
-        if fotmob_available():
-            fotmob_id = get_fotmob_match_id(home_name, away_name)
-            if fotmob_id:
-                fotmob_lineup = get_lineup(fotmob_id, kickoff)
-                featured["fotmob_id"] = fotmob_id
+                if fotmob_lineup and fotmob_lineup.get("home_players"):
+                    lineup_source = "FotMob"
 
         if fotmob_lineup and fotmob_lineup.get("home_players"):
             home_formation = fotmob_lineup["home_formation"]
@@ -1767,6 +1794,7 @@ def match(request: Request):
         "vote_match_id"    : vote_match_id,
         "posterior"        : posterior,
         "pitch_svg"        : pitch_svg,
+        "lineup_source"    : lineup_source,
         "timeline_svg"     : timeline_svg,
         "matrix_svg"       : matrix_svg,
         "fixtures"         : fixtures,

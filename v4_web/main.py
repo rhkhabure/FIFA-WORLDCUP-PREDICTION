@@ -465,6 +465,8 @@ app.include_router(match_router)
 app.include_router(nba_router, prefix="/nba")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
+from club_locations import LALIGA_CLUBS, PL_CLUBS, current_clubs, current_season_label
+templates.env.globals["current_season_label"] = current_season_label
 templates.env.globals["public_base_url"] = get_env(
     "PUBLIC_BASE_URL", "https://melios-dira-odds.onrender.com"
 ).rstrip("/")
@@ -1046,6 +1048,8 @@ def teams_hub(request: Request):
         context={
             "request"      : request,
             "team_colours" : team_colours,
+            "clubs"        : current_clubs("pl", PL_CLUBS),
+            "season_label" : current_season_label(),
             **league_ctx("pl"),
         }
     )
@@ -1057,6 +1061,8 @@ def teams_laliga(request: Request):
     return templates.TemplateResponse(
         request=request, name="teams_laliga.html",
         context={
+            "clubs": current_clubs("laliga", LALIGA_CLUBS),
+            "season_label": current_season_label(),
             "request": request,
             **league_ctx("laliga"),
         }

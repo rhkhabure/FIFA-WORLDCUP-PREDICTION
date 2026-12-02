@@ -198,9 +198,16 @@ def parse_summary(summary: dict) -> dict | None:
     }
 
 
-def get_lineup(event: dict, kickoff_utc: str | None, fetch=None) -> dict | None:
-    """Confirmed lineup for an ESPN event inside the lineup or live window."""
-    if not (lineup_window_is_open(kickoff_utc) or _match_window_is_active(kickoff_utc)):
+def get_lineup(event: dict, kickoff_utc: str | None, fetch=None,
+               any_time: bool = False) -> dict | None:
+    """Confirmed lineup for an ESPN event.
+
+    The prediction job only asks inside the lineup or live window. The match
+    page passes ``any_time=True`` so finished matches show their lineups; a
+    confirmed lineup is cached permanently, so that costs one call per match.
+    """
+    if not any_time and not (lineup_window_is_open(kickoff_utc)
+                             or _match_window_is_active(kickoff_utc)):
         return None
     summary = _cached(
         f"espn:summary:{event['slug']}:{event['id']}",

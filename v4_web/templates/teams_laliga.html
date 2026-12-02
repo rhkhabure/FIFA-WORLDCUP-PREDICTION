@@ -70,7 +70,7 @@
 }
 </style>
 
-<div class="section-head">La Liga 2025/26 · Spain</div>
+<div class="section-head">La Liga {{ season_label }} · Spain</div>
 
 <div class="map-controls">
     <button class="ctrl-btn active" id="btn-country" onclick="setZoom(1)">
@@ -111,35 +111,9 @@ const lerp = (a,b,t)=>a+(b-a)*t;
 const ease = t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 
-// ── All 20 La Liga 2025/26 clubs ─────────────────────────────────
 // lat/lon of stadiums (accurate coordinates)
-const CLUBS = [
-    // Madrid cluster
-    {name:'Real Madrid',     city:'Madrid',     lat:40.4531,lon:-3.6883,color:'#FEBE10',abbr:'RMA',cluster:'madrid'},
-    {name:'Atletico Madrid', city:'Madrid',     lat:40.4361,lon:-3.5996,color:'#CB3524',abbr:'ATM',cluster:'madrid'},
-    {name:'Rayo Vallecano',  city:'Madrid',     lat:40.3919,lon:-3.6610,color:'#E40000',abbr:'RAY',cluster:'madrid'},
-    {name:'Getafe',          city:'Getafe',     lat:40.3258,lon:-3.7144,color:'#1B4F9C',abbr:'GET',cluster:'madrid'},
-    // Barcelona cluster
-    {name:'Barcelona',       city:'Barcelona',  lat:41.3809,lon:2.1228, color:'#A50044',abbr:'BAR',cluster:'barcelona'},
-    {name:'Espanyol',        city:'Barcelona',  lat:41.3475,lon:2.0754, color:'#005499',abbr:'ESP',cluster:'barcelona'},
-    // Seville cluster
-    {name:'Sevilla',         city:'Seville',    lat:37.3841,lon:-5.9705,color:'#E40000',abbr:'SEV',cluster:'seville'},
-    {name:'Real Betis',      city:'Seville',    lat:37.3564,lon:-5.9813,color:'#007A2F',abbr:'BET',cluster:'seville'},
-    // Valencia cluster
-    {name:'Valencia',        city:'Valencia',   lat:39.4750,lon:-0.3585,color:'#FF6900',abbr:'VAL',cluster:'valencia'},
-    {name:'Levante',         city:'Valencia',   lat:39.4929,lon:-0.3406,color:'#003B8B',abbr:'LEV',cluster:'valencia'},
-    // Scattered clubs
-    {name:'Villarreal',      city:'Villarreal', lat:39.9451,lon:-0.1040,color:'#FFD700',abbr:'VIL',cluster:'none'},
-    {name:'Elche',           city:'Elche',      lat:38.2670,lon:-0.6979,color:'#2E7D32',abbr:'ELC',cluster:'none'},
-    {name:'Athletic Bilbao', city:'Bilbao',     lat:43.2642,lon:-2.9493,color:'#E40000',abbr:'ATH',cluster:'none'},
-    {name:'Real Sociedad',   city:'San Seb.',   lat:43.3014,lon:-1.9731,color:'#0064A8',abbr:'RSO',cluster:'none'},
-    {name:'Alaves',          city:'Vitoria',    lat:42.8459,lon:-2.6742,color:'#1B4F9C',abbr:'ALA',cluster:'none'},
-    {name:'Celta Vigo',      city:'Vigo',       lat:42.2118,lon:-8.7392,color:'#6ECAD4',abbr:'CEL',cluster:'none'},
-    {name:'Oviedo',          city:'Oviedo',     lat:43.3620,lon:-5.8490,color:'#003B8B',abbr:'OVI',cluster:'none'},
-    {name:'Girona',          city:'Girona',     lat:41.9654,lon:2.8203, color:'#B22222',abbr:'GIR',cluster:'none'},
-    {name:'Mallorca',        city:'Mallorca',   lat:39.5908,lon:2.6966, color:'#E40000',abbr:'MLL',cluster:'none'},
-    {name:'Osasuna',         city:'Pamplona',   lat:42.7974,lon:-1.6368,color:'#B22222',abbr:'OSA',cluster:'none'},
-];
+// Clubs in the current season, positions from club_locations.py.
+const CLUBS = {{ clubs | tojson }};
 
 // Spain geographic bounding box
 const LAT_MAX=44.2, LAT_MIN=35.9, LON_MIN=-9.4, LON_MAX=4.4;

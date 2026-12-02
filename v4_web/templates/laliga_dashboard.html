@@ -120,7 +120,7 @@
 <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px">
   <div>
     <h1 style="font-size:22px;font-weight:900;color:var(--league-primary);
-               letter-spacing:-0.5px;margin-bottom:4px">La Liga 2025/26</h1>
+               letter-spacing:-0.5px;margin-bottom:4px">La Liga {{ current_season_label() }}</h1>
     <p style="font-size:12px;color:var(--text-muted);font-weight:500">
       Dixon-Coles predictions · Spain · {{ upcoming|length + today_matches|length + yesterday_matches|length }} fixtures loaded
     </p>
@@ -270,7 +270,7 @@
     No upcoming fixtures found — check back on matchday
   </div>
   <div style="font-size:11px;color:var(--text-muted);margin-top:6px">
-    football-data.org may not have loaded 2025/26 La Liga fixtures yet
+    football-data.org may not have loaded {{ current_season_label() }} La Liga fixtures yet
   </div>
 </div>
 {% endif %}

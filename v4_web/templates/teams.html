@@ -5,7 +5,7 @@
     <!-- Header + Search -->
     <div class="flex items-center justify-between gap-4" style="flex-wrap:wrap">
         <div>
-            <h1 class="text-lg font-bold text-white tracking-wide">Premier League 2025/26</h1>
+            <h1 class="text-lg font-bold text-white tracking-wide">Premier League {{ season_label }}</h1>
             <p class="text-[10px] font-mono text-slate-500">
                 Scroll to zoom · drag to pan · click club to open profile
             </p>
@@ -84,31 +84,8 @@ body { background-color: #0b0f19 !important; }
 
 <script>
 // ── Club data ──────────────────────────────────────────────────────────────────
-const CLUBS = [
-    {name:"Arsenal",                  city:"London (N)",    id:57,   lat:51.5549,lon:-0.1084,colour:"#EF0107"},
-    {name:"Aston Villa",              city:"Birmingham",    id:58,   lat:52.5092,lon:-1.8847,colour:"#670E36"},
-    {name:"Bournemouth",              city:"Bournemouth",   id:1044, lat:50.7353,lon:-1.8382,colour:"#DA291C"},
-    {name:"Brentford",               city:"London (W)",    id:402,  lat:51.4882,lon:-0.2886,colour:"#D40000"},
-    {name:"Brighton",                city:"Brighton",      id:397,  lat:50.8617,lon:-0.0836,colour:"#0057B8"},
-    {name:"Burnley",                 city:"Burnley",       id:328,  lat:53.7890,lon:-2.2300,colour:"#6C1D45"},
-    {name:"Chelsea",                 city:"London (SW)",   id:61,   lat:51.4816,lon:-0.1910,colour:"#034694"},
-    {name:"Crystal Palace",          city:"London (SE)",   id:354,  lat:51.3983,lon:-0.0855,colour:"#C4122E"},
-    {name:"Everton",                 city:"Liverpool",     id:62,   lat:53.4388,lon:-2.9609,colour:"#003399"},
-    {name:"Fulham",                  city:"London (SW)",   id:63,   lat:51.4750,lon:-0.2218,colour:"#888888"},
-    {name:"Ipswich",                 city:"Ipswich",       id:610,  lat:52.0550,lon: 1.1450,colour:"#0044A9"},
-    {name:"Leeds",                   city:"Leeds",         id:341,  lat:53.7775,lon:-1.5722,colour:"#CCAA00"},
-    {name:"Leicester",               city:"Leicester",     id:338,  lat:52.6204,lon:-1.1421,colour:"#003090"},
-    {name:"Liverpool",               city:"Liverpool",     id:64,   lat:53.4088,lon:-2.9508,colour:"#C8102E"},
-    {name:"Manchester City",         city:"Manchester",    id:65,   lat:53.4831,lon:-2.2004,colour:"#6CABDD"},
-    {name:"Manchester United",       city:"Manchester",    id:66,   lat:53.4631,lon:-2.2913,colour:"#8B0000"},
-    {name:"Newcastle United",        city:"Newcastle",     id:67,   lat:54.9756,lon:-1.6216,colour:"#4a5568"},
-    {name:"Nottingham Forest",       city:"Nottingham",    id:351,  lat:52.9399,lon:-1.1323,colour:"#DD0000"},
-    {name:"Southampton",             city:"Southampton",   id:340,  lat:50.9058,lon:-1.3914,colour:"#D71920"},
-    {name:"Sunderland",              city:"Sunderland",    id:71,   lat:54.9145,lon:-1.3883,colour:"#EB172B"},
-    {name:"Tottenham",               city:"London (N)",    id:73,   lat:51.6042,lon:-0.0661,colour:"#3355AA"},
-    {name:"West Ham",                city:"London (E)",    id:563,  lat:51.5388,lon: 0.0169,colour:"#7A263A"},
-    {name:"Wolverhampton Wanderers", city:"Wolverhampton", id:76,   lat:52.5900,lon:-2.1305,colour:"#FDB913"},
-];
+// Clubs in the current season, positions from club_locations.py.
+const CLUBS = {{ clubs | tojson }};
 const SHORT = {
     "Wolverhampton Wanderers":"Wolves","Manchester United":"Man Utd",
     "Manchester City":"Man City","Newcastle United":"Newcastle",

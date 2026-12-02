@@ -412,7 +412,7 @@
                 </div>
                 {{ pitch_svg | safe }}
                 <p class="text-[9px] text-slate-600 font-mono text-center mt-1">
-                    Typical XI · Live lineups require paid API
+                    {% if lineup_source %}Confirmed starting XI · {{ lineup_source }}{% else %}Typical formation · confirmed XI appears about an hour before kickoff{% endif %}
                 </p>
             </div>
             {% endif %}
