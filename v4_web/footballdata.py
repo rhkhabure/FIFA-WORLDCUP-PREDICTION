@@ -69,6 +69,25 @@ _TEAM_TTL = 3600
 _team_matches_cache: dict[tuple[int, str, int], tuple[list[dict], float]] = {}
 _competition_standings_cache: dict[tuple[str, int], tuple[list[dict], float]] = {}
 _team_detail_cache: dict[int, tuple[dict, float]] = {}
+# Fixtures by date range (home page, league pages). Scores change during
+# matches, so the lifetime is short; it still keeps page views from spending
+# the free tier's 10 requests/minute (plan P1).
+_fixtures_cache: dict[tuple[str, str, str, int], tuple[list[dict], float]] = {}
+_FIXTURES_TTL = 120
+
+
+def _serve_or_refresh(cached: tuple, ttl: float, key: str, refetch) -> list | None:
+    """Fresh copy, or an expired copy served while ``refetch`` runs in the
+    background (plan P1). None means the copy is too old: fetch now."""
+    from background_refresh import refresh_async, too_old
+
+    age = _time.time() - cached[1]
+    if age < ttl:
+        return cached[0]
+    if too_old(age, ttl):
+        return None
+    refresh_async(key, refetch)
+    return cached[0]
 
 
 def _current_season() -> int:
@@ -174,15 +193,19 @@ def get_team_details_fd(team_id: int) -> dict:
 
 
 def get_team_matches_fd(
-    team_id: int, comp_code: str, season: int | None = None
+    team_id: int, comp_code: str, season: int | None = None, _sync: bool = False
 ) -> list[dict]:
     """Return cached season matches for a club in a competition."""
     if season is None:
         season = _current_season()
     cache_key = (team_id, comp_code, season)
     cached = _team_matches_cache.get(cache_key)
-    if cached and _time.time() - cached[1] < _TEAM_TTL:
-        return cached[0]
+    if cached and not _sync:
+        fresh = _serve_or_refresh(
+            cached, _TEAM_TTL, f"fd:team:{cache_key}",
+            lambda: get_team_matches_fd(team_id, comp_code, season, _sync=True))
+        if fresh is not None:
+            return fresh
 
     data = _fetch(
         f"teams/{team_id}/matches",
@@ -244,15 +267,19 @@ def get_team_matches_fd(
 
 
 def get_competition_standings_fd(
-    comp_code: str, season: int | None = None
+    comp_code: str, season: int | None = None, _sync: bool = False
 ) -> list[dict]:
     """Return the competition table in the shape expected by team pages."""
     if season is None:
         season = _current_season()
     cache_key = (comp_code, season)
     cached = _competition_standings_cache.get(cache_key)
-    if cached and _time.time() - cached[1] < _TEAM_TTL:
-        return cached[0]
+    if cached and not _sync:
+        fresh = _serve_or_refresh(
+            cached, _TEAM_TTL, f"fd:standings:{cache_key}",
+            lambda: get_competition_standings_fd(comp_code, season, _sync=True))
+        if fresh is not None:
+            return fresh
     data = _fetch(
         f"competitions/{comp_code}/standings",
         {"season": season},
@@ -381,20 +408,42 @@ def get_upcoming_fixtures_fd(comp_code: str = PD_CODE,
     return result
 
 
+def _refresh_fixtures(comp_code: str, date_from: str, date_to: str, season: int) -> None:
+    """Background refresh: refetch now, keeping the old copy if the call fails."""
+    get_fixtures_by_date_fd(comp_code, date_from, date_to, season, _sync=True)
+
+
 def get_fixtures_by_date_fd(comp_code: str, date_from: str,
                             date_to: str,
-                            season: int | None = None) -> list[dict]:
+                            season: int | None = None,
+                            _sync: bool = False) -> list[dict]:
     """Return all fixtures in an inclusive date range, including their scores."""
     from datetime import datetime, timezone, timedelta
     EAT = timezone(timedelta(hours=3))
 
     if season is None:
         season = _current_season()
+    cache_key = (comp_code, date_from, date_to, season)
+    cached = _fixtures_cache.get(cache_key)
+    if cached and not _sync:
+        age = _time.time() - cached[1]
+        if age < _FIXTURES_TTL:
+            return [dict(f) for f in cached[0]]
+        from background_refresh import refresh_async, too_old
+        if not too_old(age, _FIXTURES_TTL):
+            # Serve the expired copy; refresh it off the request path.
+            stale = [dict(f) for f in cached[0]]
+            refresh_async(f"fd:fixtures:{cache_key}",
+                          lambda: _refresh_fixtures(comp_code, date_from, date_to, season))
+            return stale
     data = _fetch(f"competitions/{comp_code}/matches", {
         "dateFrom": date_from,
         "dateTo": date_to,
         "season": season,
     })
+    if not data.get("matches") and cached:
+        # Provider error or rate limit: keep showing the last good fixtures.
+        return [dict(f) for f in cached[0]]
 
     result = []
     for match in data.get("matches", []):
@@ -435,7 +484,9 @@ def get_fixtures_by_date_fd(comp_code: str, date_from: str,
         })
 
     result.sort(key=lambda fixture: fixture["kickoff_utc"])
-    return result
+    if "matches" in data:
+        _fixtures_cache[cache_key] = (result, _time.time())
+    return [dict(f) for f in result]
 
 
 # ── Internal parsers ───────────────────────────────────────────────

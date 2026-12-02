@@ -231,6 +231,56 @@ from predictions import (DB_PATH as FOOTBALL_PREDICTIONS_DB, init_db,
 
 _nba_db = None
 
+KEEP_WARM_SECONDS = 600
+
+
+def _internal_request(path: str = "/", query: bytes = b"") -> Request:
+    """A minimal local request for rendering pages off the request path."""
+    return Request({
+        "type": "http", "method": "GET", "path": path, "query_string": query,
+        "headers": [(b"host", b"127.0.0.1")], "scheme": "http",
+        "server": ("127.0.0.1", 8000), "client": ("127.0.0.1", 0),
+        "app": app, "root_path": "",
+    })
+
+
+def warm_page_caches() -> float:
+    """Render the provider-heavy pages once so their caches are filled.
+
+    The home page needs ~18 football-data.org calls when cold (about 22 s,
+    partly waiting out the 10 requests/minute limit). Doing this here means
+    no visitor pays for it (plan P1). Returns the seconds spent.
+    """
+    started = time.perf_counter()
+    try:
+        hub(_internal_request())
+    except Exception as exc:
+        print(f"[keep-warm] home page warm failed: {exc}")
+    try:
+        from bbs import get_today_matches as _bbs_today, get_upcoming_fixtures as _bbs_upcoming
+        _bbs_today("laliga")
+        _bbs_upcoming("laliga", max_fixtures=50)
+    except Exception as exc:
+        print(f"[keep-warm] La Liga warm failed: {exc}")
+    try:
+        from nba_api_client import get_today_scoreboard, get_tomorrow_scoreboard
+        get_today_scoreboard()
+        get_tomorrow_scoreboard()
+    except Exception as exc:
+        print(f"[keep-warm] NBA scoreboard warm failed: {exc}")
+    return time.perf_counter() - started
+
+
+async def keep_warm_loop() -> None:
+    """Warm the page caches at startup, then keep them warm (plan P1)."""
+    await asyncio.sleep(5)
+    while True:
+        spent = await asyncio.to_thread(warm_page_caches)
+        if spent > 2:
+            print(f"[keep-warm] caches refreshed in {spent:.1f}s")
+        await asyncio.sleep(KEEP_WARM_SECONDS)
+
+
 @asynccontextmanager
 async def lifespan(app):
     """Initialize critical state, then run cache warming and jobs in background."""
@@ -385,6 +435,9 @@ async def lifespan(app):
             ),
         ]
         print("[startup] Live feature capture scheduled (football 150 s, NBA 180 s)")
+    if get_env("KEEP_WARM_ENABLED", "1") != "0":
+        capture_tasks.append(asyncio.create_task(keep_warm_loop(), name="keep-warm"))
+        print(f"[startup] Keep-warm loop scheduled (every {KEEP_WARM_SECONDS} s)")
     print(
         "[startup] application ready in "
         f"{time.perf_counter() - startup_started:.2f}s"
@@ -861,7 +914,7 @@ def _resolve_competition_crest(team_name: str) -> str:
 # ── DC pre-game ───────────────────────────────────────────────────────────────
 
 @app.get("/crest/{team_name}")
-async def crest_proxy(team_name: str):
+def crest_proxy(team_name: str):
     """Proxy crest images to avoid CORS issues in SVG <image> tags."""
     url = _resolve_competition_crest(team_name)
     if not url:
@@ -883,7 +936,7 @@ async def crest_proxy(team_name: str):
 
 
 @app.get("/teams", response_class=HTMLResponse)
-async def teams_hub(request: Request):
+def teams_hub(request: Request):
     """Teams hub — England map with all PL clubs plotted."""
     team_colours = {
         name: get_theme_for_team(name)["primary"]
@@ -900,7 +953,7 @@ async def teams_hub(request: Request):
 
 
 @app.get("/teams/laliga", response_class=HTMLResponse)
-async def teams_laliga(request: Request):
+def teams_laliga(request: Request):
     """Spain map — all La Liga clubs with zoom tiers."""
     return templates.TemplateResponse(
         request=request, name="teams_laliga.html",
@@ -912,7 +965,7 @@ async def teams_laliga(request: Request):
 
 
 @app.get("/teams/seriea", response_class=HTMLResponse)
-async def teams_seriea(request: Request):
+def teams_seriea(request: Request):
     """Stadium-location map and alphabetical Serie A club directory."""
     locations = {
         "AC Milan": ("Milan", "San Siro", 45.4781, 9.1240, -12, -12),
@@ -1017,7 +1070,7 @@ async def teams_seriea(request: Request):
 
 
 @app.get("/league-team", response_class=HTMLResponse)
-async def league_team_page(
+def league_team_page(
     request: Request, league: str, team: str, season: int | None = None
 ):
     """League-specific team profile for clubs outside the FPL team directory."""
@@ -1265,7 +1318,7 @@ async def league_team_page(
 
 
 @app.get("/team/{team_id}", response_class=HTMLResponse)
-async def team_profile(request: Request, team_id: int, season: int = 2025):
+def team_profile(request: Request, team_id: int, season: int = 2025):
     """Team profile page — squad, ratings, form, season results."""
 
     profile  = get_team_profile(team_id)
@@ -1451,7 +1504,7 @@ async def admin_run_predictions(request: Request):
 
 
 @app.get("/admin/predictions-status")
-async def admin_predictions_status(request: Request):
+def admin_predictions_status(request: Request):
     """Check what's in the predictions DB."""
     require_admin(request)
     try:
@@ -1478,7 +1531,7 @@ async def admin_predictions_status(request: Request):
 
 
 @app.get("/admin/cache-status")
-async def admin_cache_status(request: Request):
+def admin_cache_status(request: Request):
     """Check FPL cache state — what's cached and how stale it is."""
     require_admin(request)
     now = time.time()
@@ -1502,7 +1555,7 @@ async def admin_cache_status(request: Request):
 
 
 @app.get("/admin/metrics")
-async def admin_metrics(request: Request):
+def admin_metrics(request: Request):
     require_admin(request)
     metrics = request.app.state.metrics
     return JSONResponse({
@@ -1519,7 +1572,7 @@ async def admin_metrics(request: Request):
 
 
 @app.get("/player", response_class=HTMLResponse)
-async def player_page(request: Request):
+def player_page(request: Request):
     """Player profile — powered by TheSportsDB + DC priors."""
     name    = request.query_params.get("name", "").strip()
     team    = request.query_params.get("team", "").strip()
@@ -1654,7 +1707,7 @@ async def player_page(request: Request):
 
 
 @app.get("/tournament", response_class=HTMLResponse)
-async def tournament_page(request: Request):
+def tournament_page(request: Request):
     """Tournament simulator — CL knockout + PL season Monte Carlo."""
 
     # Build team list per league from priors
@@ -1692,7 +1745,7 @@ async def tournament_page(request: Request):
 
 
 @app.get("/history", response_class=HTMLResponse)
-async def history_page(request: Request):
+def history_page(request: Request):
     """Prediction history — model accuracy tracker, filterable by league."""
 
     # League filter from query param: ?league=pl|laliga|seriea|bundesliga|ligue1 / (all)
@@ -1898,7 +1951,7 @@ def _stored_fixture_fallback(
 
 
 @app.get("/", response_class=HTMLResponse)
-async def hub(request: Request):
+def hub(request: Request):
 
     today_date = datetime.now(EAT).date()
     today = today_date.isoformat()
@@ -2256,7 +2309,7 @@ async def hub(request: Request):
 
 
 @app.get("/league/{league_key}", response_class=HTMLResponse)
-async def league_page(request: Request, league_key: str):
+def league_page(request: Request, league_key: str):
     """
     League dashboard router.
     Premier League, La Liga, Serie A and Bundesliga share the match dashboard.

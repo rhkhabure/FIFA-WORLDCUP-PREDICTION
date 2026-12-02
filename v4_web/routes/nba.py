@@ -1014,7 +1014,7 @@ async def nba_submit_fan_vote(game_id: str, request: Request):
 
 
 @router.get("/history", response_class=HTMLResponse)
-async def nba_history(request: Request, conference: str = "all"):
+def nba_history(request: Request, conference: str = "all"):
     """
     /nba/history — prediction accuracy tracker.
     """

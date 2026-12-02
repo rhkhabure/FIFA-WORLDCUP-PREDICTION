@@ -144,7 +144,7 @@ class FootballPlayerStatsTests(unittest.TestCase):
                 side_effect=lambda **kwargs: kwargs["context"],
             ),
         ):
-            context = asyncio.run(main.player_page(request))
+            context = main.player_page(request)
 
         self.assertEqual(context["player_stats"]["selected_season"], "pl:2022")
         self.assertEqual(lookup.call_args.kwargs["selected_season"], "pl:2022")

@@ -1,0 +1,32 @@
+"""Keep-warm renders the provider-heavy pages off the request path (plan P1)."""
+
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import main
+
+
+class KeepWarmTests(unittest.TestCase):
+    def test_warm_renders_home_and_la_liga_caches(self):
+        with mock.patch.object(main, "hub") as hub, \
+                mock.patch("bbs.get_today_matches") as today, \
+                mock.patch("bbs.get_upcoming_fixtures") as upcoming,                 mock.patch("nba_api_client.get_today_scoreboard") as nba_today,                 mock.patch("nba_api_client.get_tomorrow_scoreboard"):
+            main.warm_page_caches()
+        nba_today.assert_called_once()
+        self.assertEqual(hub.call_count, 1)
+        self.assertEqual(hub.call_args[0][0].url.path, "/")
+        today.assert_called_once_with("laliga")
+        upcoming.assert_called_once()
+
+    def test_failures_do_not_raise(self):
+        with mock.patch.object(main, "hub", side_effect=RuntimeError("provider down")), \
+                mock.patch("bbs.get_today_matches", side_effect=RuntimeError("x")):
+            self.assertGreaterEqual(main.warm_page_caches(), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

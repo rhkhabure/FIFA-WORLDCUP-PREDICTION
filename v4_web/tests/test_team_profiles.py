@@ -62,7 +62,7 @@ class TeamProfileTests(unittest.TestCase):
                 side_effect=lambda **kwargs: kwargs["context"],
             ),
         ):
-            context = asyncio.run(
+            context = (
                 main.league_team_page(None, "laliga", "Barcelona", season=2025)
             )
 
@@ -82,7 +82,7 @@ class TeamProfileTests(unittest.TestCase):
                 side_effect=lambda **kwargs: kwargs["context"],
             ),
         ):
-            context = asyncio.run(
+            context = (
                 main.league_team_page(None, "seriea", "Inter", season=2026)
             )
 
@@ -111,7 +111,7 @@ class TeamProfileTests(unittest.TestCase):
                 side_effect=lambda **kwargs: kwargs["context"],
             ),
         ):
-            context = asyncio.run(
+            context = (
                 main.team_profile(None, 57, season=2025)
             )
 

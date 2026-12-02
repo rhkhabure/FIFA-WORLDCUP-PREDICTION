@@ -81,11 +81,30 @@ def _fetch(endpoint: str) -> dict:
     return {}
 
 
+def _store(key: str, endpoint: str) -> dict | list:
+    data = _fetch(endpoint)
+    if data and not data.get("error"):
+        _cache[key] = (data, time.time())
+    return data
+
+
 def _cached(key: str, endpoint: str, ttl: int) -> dict | list:
-    """Fetch with in-memory TTL cache."""
+    """Fetch with in-memory TTL cache.
+
+    An expired entry is served while a background thread refreshes it, so no
+    visitor waits for BBS (plan P1). With no copy, or one older than ten
+    lifetimes, the fetch is synchronous.
+    """
+    from background_refresh import refresh_async, too_old
+
     now = time.time()
-    if key in _cache and now - _cache[key][1] < ttl:
-        return _cache[key][0]
+    if key in _cache:
+        age = now - _cache[key][1]
+        if age < ttl:
+            return _cache[key][0]
+        if not too_old(age, ttl):
+            refresh_async(f"bbs:{key}", lambda: _store(key, endpoint))
+            return _cache[key][0]
     data = _fetch(endpoint)
     if data and not data.get("error"):
         _cache[key] = (data, now)

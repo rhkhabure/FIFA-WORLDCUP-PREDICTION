@@ -371,7 +371,7 @@ from fastapi.responses import Response as _Response, JSONResponse
 
 
 @router.get("/live/{match_id}")
-async def live_poll(match_id: str, request: Request):
+def live_poll(match_id: str, request: Request):
     """Live polling — returns score, minute from BBS (La Liga) or FotMob (PL)."""
 
     # BBS live poll for La Liga matches
@@ -510,7 +510,7 @@ async def api_simulate_cl(request: Request):
 
 
 @router.post("/api/simulate/pl")
-async def api_simulate_pl(request: Request):
+def api_simulate_pl(request: Request):
     """
     Run PL season Monte Carlo simulation.
     Fetches current standings from fd.org, remaining fixtures from FPL.
@@ -591,7 +591,7 @@ async def api_simulate_pl(request: Request):
 
 
 @router.get("/match", response_class=HTMLResponse)
-async def match(request: Request):
+def match(request: Request):
     match_id = request.query_params.get("match_id")
 
     # ── League selection ────────────────────────────────────────────
