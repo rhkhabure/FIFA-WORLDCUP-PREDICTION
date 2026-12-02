@@ -37,7 +37,7 @@ Copy `.env.example` to `.env` in the project root and fill in your keys:
 FOOTBALLDATA_ORG_KEY=your_key_from_football-data.org
 BBS_API_KEY=your_key_from_bigballssports.com
 PARSE_BOT_KEY=your_key_from_parse.bot    # optional — lineup fallback only
-ADMIN_API_TOKEN=use_a-long-random-secret
+ADMIN_API_TOKEN=your_long_random_secret
 ALLOWED_HOSTS=localhost,127.0.0.1
 FAN_VOTE_RETENTION_DAYS=90
 PUBLIC_BASE_URL=http://localhost:8000

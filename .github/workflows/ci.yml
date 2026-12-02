@@ -67,3 +67,26 @@ jobs:
 
       - name: Load both prediction models
         run: python v4_web/scripts/runtime_smoke.py
+
+  security:
+    # Plan Phase 8 S1/S2: no committed secrets, no known-vulnerable runtime pins.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Secret scan of tracked files
+        run: python v4_web/scripts/check_secrets.py
+
+      - name: Audit runtime dependencies
+        run: |
+          python -m pip install pip-audit
+          grep -v -e '^torch' -e 'extra-index-url' v4_web/requirements.txt > runtime-audit.txt
+          pip-audit -r runtime-audit.txt --progress-spinner off

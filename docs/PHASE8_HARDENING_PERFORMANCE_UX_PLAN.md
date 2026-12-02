@@ -130,6 +130,69 @@ Each item states what we do, why, and how.
 - **Security log:** count 4xx/429 responses and admin access, and show them
   in `/admin/metrics`.
 
+**S1 + S2 results (2026-12-02).**
+- **TLS verification restored.** Six clients had certificate checks switched
+  off while sending API keys: `bbs.py`, `fpl.py`, `thesportsdb.py`,
+  `football_co_uk.py`, `laliga_teamdata.py` and the PL simulator. All hosts
+  verify correctly, so the workaround was removed, and
+  `tests/test_tls_verification.py` blocks its return.
+- **Rate limits** (`security.py`, `request_guard` middleware), per client IP
+  and sliding window:
+
+  | Endpoint group | Limit |
+  |---|---|
+  | Simulations | 3/min |
+  | Fan votes | 10/min |
+  | CSP reports | 30/min |
+  | Crests | 300/min |
+  | JSON endpoints | 60/min |
+  | Pages | 120/min |
+
+  - Limited requests get `429` with `Retry-After`.
+  - `CF-Connecting-IP` is trusted only from loopback (the tunnel).
+  - Direct requests on the laptop are not limited.
+  - `RATE_LIMITS_ENABLED=0` turns limits off.
+- **Same-origin POSTs:** the `Origin` or `Referer` host must be this site.
+  Cross-site POSTs get `403`.
+- **Content-Security-Policy, report-only:**
+  - It allows self, the listed image hosts and inline script and style. The
+    pages have 39 inline scripts and 496 inline handlers, so inline stays
+    until those move to files.
+  - It blocks third-party scripts, framing, plugins and foreign form
+    targets.
+  - Violations are counted at `/csp-report` and shown in `/admin/metrics`.
+  - Enforce it after a week of clean reports.
+- **Simulations:**
+  - results are cached for 10 minutes, and only one runs at a time (a
+    second request gets `429`);
+  - CL input is validated, and the CL run moved off the event loop;
+  - errors no longer echo exception text;
+  - the PL season simulator was found broken since the routes were split
+    (`ssl` was never imported, and FPL names did not match). It now uses the
+    cached standings with canonical names and works: 7.4 s first run,
+    0.003 s cached.
+- **`robots.txt`** also disallows `/live/`, `/nba/live/`, `/nba/curve|flow|lineup/`,
+  `/nba/api/`, `/crest/` and `/csp-report`.
+- **Dependencies:** `pip-audit` found advisories in the pinned jinja2,
+  python-multipart and starlette (through fastapi) and in pillow and lxml.
+  - The web runtime pins now match the versions the app runs and is tested
+    on (fastapi 0.141.1 with starlette 1.3.1, jinja2 3.1.6,
+    python-multipart 0.0.32, uvicorn 0.52.1). `v4_web/requirements.txt`
+    audits clean.
+  - Pillow 12.3.0 in the global Python is used only by python-pptx and
+    Streamlit, not the web app; upgrading it is left to the owner.
+  - torch is not on PyPI, so it is not audited.
+- **Secrets:** `scripts/check_secrets.py` runs in CI and as a local
+  pre-commit hook (installed). It blocks `.env` files, real values for the
+  app's key variables and common token formats.
+- **CI:** a new `security` job runs the secret scan and `pip-audit`.
+- **Disk:** BitLocker/Device Encryption is on for `C:` (checked), which covers
+  the databases, local backups and `.env`.
+- **Off-laptop copies:** `scripts/export_encrypted_backup.py` writes AES-256-GCM
+  files with a scrypt key from a passphrase. It runs in `.venv-train`, which
+  has `cryptography`. A round trip on the real backups passed SQLite's
+  integrity check.
+
 **S3. Bots and scraping.**
 - **`robots.txt`:** keep it, and disallow `/api/`, `/live/`, `/nba/live/` and
   `/crest/`.

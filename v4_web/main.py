@@ -27,7 +27,7 @@ import urllib.request as _urllib_req
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from config import get_env
 
 _PROCESS_START = time.perf_counter()
@@ -131,7 +131,10 @@ from routes.nba import router as nba_router, nba_setup
 from nba_model import nba_model
 from constants import EAT, DRAW_PROPENSITY, LEAGUE_FILTERS, LEAGUE_MAP, MATCH_LEAGUES
 from football_player_stats import get_player_season_stats
-from security import allowed_hosts, require_admin
+from security import (
+    RateLimiter, allowed_hosts, client_ip, content_security_policy, is_local_operator,
+    origin_ok, rate_bucket, require_admin,
+)
 from monitoring import readiness_report, sqlite_probe
 from database_migrations import NBA_MIGRATIONS, apply_migrations
 from performance import record_request_timing
@@ -463,7 +466,11 @@ app.state.metrics = {
     "duration_ms_max": 0.0,
     "slow_requests": 0,
     "status_counts": {},
+    # Plan S2: rate-limited requests by bucket, rejected cross-site POSTs,
+    # and Content-Security-Policy violation reports by directive and host.
+    "security": {"rate_limited": {}, "origin_rejected": 0, "csp_reports": {}},
 }
+_rate_limiter = RateLimiter()
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts())
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.include_router(match_router)
@@ -489,10 +496,37 @@ async def log_slow_requests(request: Request, call_next):
 
 
 @app.middleware("http")
+async def request_guard(request: Request, call_next):
+    """Per-client rate limits and same-origin POSTs (plan S2)."""
+    security_stats = request.app.state.metrics["security"]
+    path, method = request.url.path, request.method
+    bucket = rate_bucket(method, path)
+    if (bucket and get_env("RATE_LIMITS_ENABLED", "1") != "0"
+            and not is_local_operator(request)):
+        name, limit, window = bucket
+        wait = _rate_limiter.check(name, client_ip(request), limit, window)
+        if wait:
+            security_stats["rate_limited"][name] = security_stats["rate_limited"].get(name, 0) + 1
+            headers = {"Retry-After": str(wait), "Cache-Control": "no-store"}
+            if name in ("page",):
+                return _Response("Too many requests. Please wait a moment and try again.",
+                                 status_code=429, media_type="text/plain", headers=headers)
+            return JSONResponse({"error": "rate_limited", "retry_after": wait},
+                                status_code=429, headers=headers)
+    if (method in ("POST", "PUT", "PATCH", "DELETE") and path != "/csp-report"
+            and not origin_ok(request, allowed_hosts())):
+        security_stats["origin_rejected"] += 1
+        return JSONResponse({"error": "cross_site_request"}, status_code=403)
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
+    # Report-only while violations are reviewed; enforce after (plan S2).
+    response.headers.setdefault("Content-Security-Policy-Report-Only", content_security_policy())
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault(
         "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
@@ -651,6 +685,31 @@ async def accessibility_page(request: Request):
     )
 
 
+@app.post("/csp-report")
+async def csp_report(request: Request):
+    """Count Content-Security-Policy violation reports (report-only phase)."""
+    try:
+        body = await request.json()
+    except Exception:
+        return _Response(status_code=204)
+    reports = body if isinstance(body, list) else [body]
+    counts = request.app.state.metrics["security"]["csp_reports"]
+    for item in reports[:20]:
+        if not isinstance(item, dict):
+            continue
+        report = item.get("csp-report") or item.get("body") or {}
+        if not isinstance(report, dict):
+            continue
+        directive = str(report.get("effective-directive") or report.get("violated-directive")
+                        or report.get("effectiveDirective") or "?").split(" ")[0][:40]
+        blocked = str(report.get("blocked-uri") or report.get("blockedURL") or "?")
+        source = (urlsplit(blocked).hostname or blocked)[:80]
+        key = f"{directive} {source}"
+        if key in counts or len(counts) < 200:
+            counts[key] = counts.get(key, 0) + 1
+    return _Response(status_code=204)
+
+
 @app.get("/robots.txt", response_class=PlainTextResponse)
 async def robots_txt():
     base_url = get_env(
@@ -661,6 +720,14 @@ async def robots_txt():
         "Allow: /\n"
         "Disallow: /admin/\n"
         "Disallow: /api/\n"
+        "Disallow: /nba/api/\n"
+        "Disallow: /live/\n"
+        "Disallow: /nba/live/\n"
+        "Disallow: /nba/curve/\n"
+        "Disallow: /nba/flow/\n"
+        "Disallow: /nba/lineup/\n"
+        "Disallow: /crest/\n"
+        "Disallow: /csp-report\n"
         "Disallow: /nba/debug\n"
         f"Sitemap: {base_url}/sitemap.xml\n"
     )
@@ -1612,6 +1679,11 @@ def admin_metrics(request: Request):
         "status_counts": dict(metrics["status_counts"]),
         # Swallowed feature-provenance capture failures since start (WS2.6).
         "provenance_capture_failures": capture_failure_counts(),
+        "security": {
+            "rate_limited": dict(metrics["security"]["rate_limited"]),
+            "origin_rejected": metrics["security"]["origin_rejected"],
+            "csp_reports": dict(metrics["security"]["csp_reports"]),
+        },
     })
 
 

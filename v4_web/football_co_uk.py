@@ -39,9 +39,9 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 # Unverified SSL context for football-data.co.uk
 # Safe to do: public read-only CSV, no credentials involved
+# Certificates are verified (plan S2): the hosts present valid certificates,
+# and disabling verification exposed API keys to interception.
 _SSL_CTX = ssl.create_default_context()
-_SSL_CTX.check_hostname = False
-_SSL_CTX.verify_mode    = ssl.CERT_NONE
 
 # football-data.co.uk team names → our internal names
 # Their names differ slightly from football-data.org

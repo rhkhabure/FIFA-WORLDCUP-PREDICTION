@@ -35,9 +35,9 @@ BASE_URL  = "https://www.football-data.co.uk/mmz4281"
 CACHE_DIR = Path(__file__).resolve().parent / "data" / "fdco"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
+# Certificates are verified (plan S2): the hosts present valid certificates,
+# and disabling verification exposed API keys to interception.
 _SSL_CTX = ssl.create_default_context()
-_SSL_CTX.check_hostname = False
-_SSL_CTX.verify_mode    = ssl.CERT_NONE
 
 # ── Name normalisation ─────────────────────────────────────────────
 # football-data.co.uk uses their own Spanish name conventions.

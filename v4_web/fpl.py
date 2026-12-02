@@ -28,9 +28,9 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; V4-Dashboard/1.0)"}
 
 # Unverified SSL context — required on Windows where the system certificate
 # store may not include the FPL CDN root CA. Safe: public read-only API.
+# Certificates are verified (plan S2): the hosts present valid certificates,
+# and disabling verification exposed API keys to interception.
 _SSL_CTX = ssl.create_default_context()
-_SSL_CTX.check_hostname = False
-_SSL_CTX.verify_mode    = ssl.CERT_NONE
 
 # In-memory cache: key → (data, timestamp)
 # Different TTLs per data type:

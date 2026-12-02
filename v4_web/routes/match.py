@@ -18,6 +18,7 @@ Routes registered in main.py via:
 # ── Standard library ──────────────────────────────────────────────────────────
 import json
 import logging
+import threading
 import time
 from datetime import datetime, timezone, timedelta
 from collections import defaultdict
@@ -26,6 +27,7 @@ from collections import defaultdict
 import numpy as np
 import torch
 from fastapi import APIRouter
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.requests import Request
 from scipy.stats import poisson
@@ -45,6 +47,7 @@ from footballdata import (
     find_finished_match_by_teams,
     get_upcoming_fixtures_fd,
     get_fixtures_by_date_fd,
+    get_competition_standings_fd,
     _populate_finished_cache,
     PL_CODE,
 )
@@ -483,6 +486,34 @@ def live_poll(match_id: str, request: Request):
 
 
 
+# ── Simulation guard (plan S2) ─────────────────────────────────────────────
+# Each run is 10,000 Monte Carlo simulations. Identical requests within
+# SIM_CACHE_SECONDS reuse the result, and only one simulation runs at a time:
+# a second request while one is running gets 429 (the client can retry).
+SIM_CACHE_SECONDS = 600
+_sim_cache: dict[str, tuple[dict, float]] = {}
+_sim_slot = threading.Semaphore(1)
+
+
+def run_simulation_guarded(cache_key: str, run):
+    """Return (result, status). Cached result, a fresh run, or a busy answer."""
+    hit = _sim_cache.get(cache_key)
+    if hit and time.time() - hit[1] < SIM_CACHE_SECONDS:
+        return hit[0], 200
+    if not _sim_slot.acquire(blocking=False):
+        return {"error": "simulation_busy", "retry_after": 5}, 429
+    try:
+        result = run()
+    finally:
+        _sim_slot.release()
+    if isinstance(result, dict) and "error" not in result:
+        _sim_cache[cache_key] = (result, time.time())
+        if len(_sim_cache) > 200:
+            oldest = min(_sim_cache, key=lambda k: _sim_cache[k][1])
+            del _sim_cache[oldest]
+    return result, 200
+
+
 @router.post("/api/simulate/cl")
 async def api_simulate_cl(request: Request):
     """
@@ -494,19 +525,26 @@ async def api_simulate_cl(request: Request):
     teams     = body.get("teams", [])
     league_map= body.get("league_map", {})
 
-    if len(teams) != 16:
-        return JSONResponse({"error": f"Need 16 teams, got {len(teams)}"}, status_code=400)
+    if (not isinstance(teams, list) or len(teams) != 16
+            or not all(isinstance(t, str) and 0 < len(t) <= 80 for t in teams)
+            or len(set(teams)) != 16):
+        return JSONResponse({"error": "Need 16 distinct team names"}, status_code=400)
+    if not isinstance(league_map, dict):
+        return JSONResponse({"error": "league_map must be an object"}, status_code=400)
+    league_map = {t: str(league_map.get(t, ""))[:40] for t in teams}
 
-    try:
-        result = simulate_cl_tournament(
-            teams=teams,
-            league_map=league_map,
-            priors_db=priors_db,
-            n_runs=10_000,
-        )
-        return JSONResponse(result)
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
+    def run():
+        try:
+            return simulate_cl_tournament(teams=teams, league_map=league_map,
+                                          priors_db=priors_db, n_runs=10_000)
+        except Exception as e:
+            log.exception("CL simulation failed")
+            return {"error": "simulation_failed"}
+
+    key = "cl:" + json.dumps(sorted(league_map.items()))
+    result, status = await run_in_threadpool(run_simulation_guarded, key, run)
+    return JSONResponse(result, status_code=500 if result.get("error") == "simulation_failed" else status,
+                        headers={"Retry-After": "5"} if status == 429 else None)
 
 
 @router.post("/api/simulate/pl")
@@ -515,48 +553,29 @@ def api_simulate_pl(request: Request):
     Run PL season Monte Carlo simulation.
     Fetches current standings from fd.org, remaining fixtures from FPL.
     Returns: predicted table with title/top4/relegation probabilities.
+    The result has no inputs from the client, so it is cached (plan S2).
     """
+    result, status = run_simulation_guarded("pl-season", lambda: _simulate_pl_payload())
+    code = status if status == 429 else (result.pop("_status", 200) if isinstance(result, dict) else 200)
+    return JSONResponse(result, status_code=code,
+                        headers={"Retry-After": "5"} if status == 429 else None)
 
-    # Get current standings
-    current_table = []
-    try:
-        ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode    = ssl.CERT_NONE
-        API_KEY = get_env("FOOTBALLDATA_ORG_KEY")
-        r = _urllib_req.Request(
-            "https://api.football-data.org/v4/competitions/PL/standings",
-            headers={"X-Auth-Token": API_KEY}
-        )
-        with _urllib_req.urlopen(r, timeout=8, context=ctx) as resp:
-            data = json.loads(resp.read())
-        for row in data.get("standings", [{}])[0].get("table", []):
-            current_table.append({
-                "team"  : row["team"]["name"],
-                "played": row["playedGames"],
-                "won"   : row["won"],
-                "drawn" : row["draw"],
-                "lost"  : row["lost"],
-                "gf"    : row["goalsFor"],
-                "ga"    : row["goalsAgainst"],
-                "points": row["points"],
-            })
-    except Exception as e:
-        print(f"[simulate/pl] standings error: {e}")
-        # Fallback: build from fd.org finished cache
-        cache = _populate_finished_cache(PL_CODE)
-        tbl   = defaultdict(lambda: {"played":0,"won":0,"drawn":0,"lost":0,"gf":0,"ga":0,"points":0})
-        for m in cache.values():
-            home, away = m.get("home_team",""), m.get("away_team","")
-            hg, ag = m.get("h_score"), m.get("a_score")
-            if not home or not away or hg is None: continue
-            tbl[home]["played"]+=1; tbl[away]["played"]+=1
-            tbl[home]["gf"]+=hg;   tbl[home]["ga"]+=ag
-            tbl[away]["gf"]+=ag;   tbl[away]["ga"]+=hg
-            if hg>ag:  tbl[home]["won"]+=1;   tbl[home]["points"]+=3; tbl[away]["lost"]+=1
-            elif hg==ag: tbl[home]["drawn"]+=1; tbl[home]["points"]+=1; tbl[away]["drawn"]+=1; tbl[away]["points"]+=1
-            else:      tbl[away]["won"]+=1;   tbl[away]["points"]+=3; tbl[home]["lost"]+=1
-        current_table = [{"team":t,**v} for t,v in tbl.items()]
+
+def _simulate_pl_payload() -> dict:
+
+    # Current standings: the cached football-data table (verified TLS, no
+    # extra API call). Before plan S2 this used an unverified request and a
+    # module without `import ssl`, so the simulator always failed.
+    from v4_backend.feature_builder import TEAM_NAME_ALIASES as _ALIASES
+
+    def canonical(name: str) -> str:
+        return _ALIASES.get(name, name)
+
+    current_table = [{
+        "team": canonical(row["team_name"]),
+        "played": row["played"], "won": row["won"], "drawn": row["draw"],
+        "lost": row["lost"], "gf": row["gf"], "ga": row["ga"], "points": row["points"],
+    } for row in get_competition_standings_fd(PL_CODE)]
 
     # Get remaining fixtures from FPL
     remaining = []
@@ -568,25 +587,25 @@ def api_simulate_pl(request: Request):
         fpl_teams    = {t["id"]: t["name"] for t in fpl_bootstrap.get("teams",[])}
         for f in fpl_fixtures:
             remaining.append({
-                "home": f.get("home", ""),
-                "away": f.get("away", ""),
+                "home": canonical(f.get("home", "")),
+                "away": canonical(f.get("away", "")),
             })
     except Exception as e:
         print(f"[simulate/pl] fixtures error: {e}")
 
     if not current_table:
-        return JSONResponse({"error": "Could not load standings"}, status_code=503)
+        return {"error": "Could not load standings", "_status": 503}
 
     try:
-        result = simulate_pl_season(
+        return simulate_pl_season(
             current_table=current_table,
             remaining_fixtures=remaining,
             priors_db=priors_db,
             n_runs=10_000,
         )
-        return JSONResponse(result)
-    except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
+    except Exception:
+        log.exception("PL simulation failed")
+        return {"error": "simulation_failed", "_status": 500}
 
 
 

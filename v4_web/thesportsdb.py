@@ -24,9 +24,9 @@ from http_resilience import urlopen_with_retry
 
 BASE_URL = "https://www.thesportsdb.com/api/v1/json/3"
 
+# Certificates are verified (plan S2): the hosts present valid certificates,
+# and disabling verification exposed API keys to interception.
 _SSL_CTX = ssl.create_default_context()
-_SSL_CTX.check_hostname = False
-_SSL_CTX.verify_mode    = ssl.CERT_NONE
 
 _cache: dict = {}
 _PLAYER_TTL  = 3600   # player profiles — 1 hour
