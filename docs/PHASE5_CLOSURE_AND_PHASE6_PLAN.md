@@ -464,6 +464,40 @@ Order of priority:
   is not flooded (~27 attempts per fixture in the first 6.5 hours).
 - The lineup weights remain a heuristic; adjusted predictions are evaluated
   separately and only from rows produced after the fix.
+- **Step 3 triggered (2026-12-02).**
+  - **What failed:** the provider, not our code. The last FotMob date feed
+    that loaded was 30 November at 18:15 UTC. From then on parse.bot answers
+    HTTP 503 with `upstream_status_code` 401, because FotMob rejects
+    parse.bot's scraper. This happens for both `get_matches_by_date` and
+    `get_match_lineup`. Our key is accepted. The 1 December attempts after the
+    window fix therefore still ended `match_id_not_found`, since the date feed
+    was empty.
+  - **Owner decision:** use ESPN as the primary source, with FotMob as a
+    fallback.
+  - **What was built:**
+    - `v4_web/espn_lineups.py` is a keyless client. It uses the ESPN scoreboard
+      to find the event and the summary for both rosters with a `starter`
+      flag. It returns the FotMob client's lineup shape and applies the same
+      window gating. Confirmed lineups are kept; an empty roster is retried
+      after 10 minutes.
+    - `prediction_job.resolve_lineup` tries ESPN first. It calls FotMob only
+      when ESPN cannot identify the match.
+    - Attempts and adjusted rows record `source` = `espn` or `fotmob`.
+  - **Matching check:** 113 of the 120 November fixtures logged with real
+    kickoffs were matched. The 7 misses are correct non-matches: 6 Premier
+    League games moved from 7 to 8 November (see below), and one Copa del Rey
+    tie was logged as La Liga.
+  - **Still to verify:** that ESPN publishes lineups before kickoff. The first
+    live windows are tonight's 2 December Premier League fixtures.
+  - **Data issues found (not fixed in this step):**
+    - The La Liga (BBS) feed logged the whole 28–29 November matchday with a
+      midnight placeholder kickoff (`T00:00:00.000Z`). The real kickoffs were
+      13:00–20:00, so the lineup window can never open at the right time for
+      those fixtures.
+    - Logged kickoffs are not updated when a fixture is rescheduled. Six
+      Premier League games moved from 7 to 8 November but kept the old time.
+      The lineup window, and the "before kickoff" checks that depend on it,
+      use the stale time.
 
 ### P6.5 NBA live neural net
 - Only if WS5 shows the rebuilt dataset does not match, or drift on Elo spread

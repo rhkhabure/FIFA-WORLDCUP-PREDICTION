@@ -75,6 +75,26 @@ def select_lineup_candidates(predictions: list[dict], now_utc: datetime):
     return candidates
 
 
+def resolve_lineup(p, fixture_date, espn, fotmob_ok, get_fotmob_match_id,
+                   get_fotmob_lineup, get_fotmob_cache_age):
+    """(source, provider_match_id, lineup, cache_age_seconds) for one fixture.
+
+    ESPN first; FotMob only when ESPN cannot identify the match. source is
+    None when neither provider knows the match.
+    """
+    kickoff_utc = p.get("kickoff_utc")
+    event = espn.find_event(p["home_team"], p["away_team"], p.get("league", "pl"), kickoff_utc)
+    if event:
+        return (espn.SOURCE, event["id"], espn.get_lineup(event, kickoff_utc),
+                espn.lineup_cache_age(event))
+    if fotmob_ok():
+        fotmob_id = get_fotmob_match_id(p["home_team"], p["away_team"], fixture_date)
+        if fotmob_id:
+            return ("fotmob", str(fotmob_id), get_fotmob_lineup(fotmob_id, kickoff_utc),
+                    get_fotmob_cache_age(fotmob_id))
+    return None, None, None, None
+
+
 DRAW_PROPENSITY_PREGAME = 0.10
 
 
@@ -433,95 +453,71 @@ async def run_prediction_job(priors_db: dict, league_key: str):
         print(f"[prediction_job] football-data.org fixtures error: {e}")
 
     # ── Step 2: Check for confirmed lineups → snapshot 2 ───────────────────
-    if fotmob_ok():
-        existing = get_all_predictions(season)
-        needs_lineup = select_lineup_candidates(existing, now_utc)
+    # ESPN is the primary lineup source (no key; plan P6.4 step 3). FotMob via
+    # parse.bot is tried only when ESPN cannot identify the match, so a dead
+    # parse.bot feed does not spend credits on every cycle.
+    import espn_lineups
 
-        # Pre-warm the FotMob date feed once per fixture date before the loop.
-        # get_fotmob_match_id() reads this cache; without it every fixture
-        # would trigger its own date request.
-        for date_str in sorted({d for _, d in needs_lineup}):
-            try:
-                from fotmob import _refresh_date_cache_if_stale
-                _refresh_date_cache_if_stale(date_str)
-            except Exception as e:
-                print(f"[prediction_job] FotMob cache warm error: {e}")
+    existing = get_all_predictions(season)
+    for p, fixture_date in select_lineup_candidates(existing, now_utc):
+        mid   = p["match_id"]
+        home  = p["home_team"]
+        away  = p["away_team"]
+        source, provider_id = None, None
+        attempt_started = time.perf_counter()
 
-        for p, fixture_date in needs_lineup:
-            mid   = p["match_id"]
-            home  = p["home_team"]
-            away  = p["away_team"]
-            fotmob_id = None
-            attempt_started = time.perf_counter()
+        try:
+            source, provider_id, lineup, cache_age_seconds = resolve_lineup(
+                p, fixture_date, espn_lineups,
+                fotmob_ok, get_fotmob_match_id, get_lineup, get_lineup_cache_age)
+            latency_ms = (time.perf_counter() - attempt_started) * 1000
 
-            try:
-                fotmob_id = get_fotmob_match_id(home, away, fixture_date)
-                if not fotmob_id:
-                    log_adjustment_attempt(mid, "unavailable", "match_id_not_found")
-                    continue
-                lineup = get_lineup(fotmob_id, p.get("kickoff_utc"))
-                latency_ms = (time.perf_counter() - attempt_started) * 1000
-                cache_age_seconds = get_lineup_cache_age(fotmob_id)
-                if not lineup or not lineup.get("home_players"):
-                    log_adjustment_attempt(
-                        mid,
-                        "unavailable",
-                        "lineup_not_confirmed",
-                        provider_match_id=str(fotmob_id),
-                        latency_ms=latency_ms,
-                        cache_age_seconds=cache_age_seconds,
-                    )
-                    continue
-
-                # Has a confirmed lineup — compute adjusted odds
-                adj, adj_lam, adj_mu = compute_lineup_adjusted_odds(
-                    home_name=home, away_name=away,
-                    home_lineup=lineup["home_players"],
-                    away_lineup=lineup["away_players"],
-                    base_lam=p["pre_dc_lam"],
-                    base_mu=p["pre_dc_mu"],
-                )
-                absent_h = get_absent_key_players(home, lineup["home_players"])
-                absent_a = get_absent_key_players(away, lineup["away_players"])
-
-                written = log_post_lineup(
-                    match_id=mid,
-                    adj_home=adj[0], adj_draw=adj[1], adj_away=adj[2],
-                    adj_lam=adj_lam, adj_mu=adj_mu,
-                    absent_home=absent_h, absent_away=absent_a,
-                    source="fotmob",
-                    provider_match_id=str(fotmob_id),
-                    latency_ms=latency_ms,
+            if source is None:
+                log_adjustment_attempt(mid, "unavailable", "match_id_not_found",
+                                       source="espn", latency_ms=latency_ms)
+                continue
+            if not lineup or not lineup.get("home_players"):
+                log_adjustment_attempt(
+                    mid, "unavailable", "lineup_not_confirmed", source=source,
+                    provider_match_id=provider_id, latency_ms=latency_ms,
                     cache_age_seconds=cache_age_seconds,
                 )
-                if written:
-                    print(f"[prediction_job] lineup logged: {home} v {away}")
+                continue
 
-            except Exception as e:
-                log_adjustment_attempt(
-                    mid,
-                    "error",
-                    type(e).__name__,
-                    provider_match_id=str(fotmob_id) if fotmob_id else None,
-                    latency_ms=(time.perf_counter() - attempt_started) * 1000,
-                )
-                print(f"[prediction_job] lineup error {mid}: {e}")
-    else:
-        # Do not leave active fixtures silently indistinguishable from an
-        # unattempted adjustment when the lineup provider is not configured.
-        existing = get_all_predictions(season)
-        for prediction in existing:
-            if (
-                prediction["pre_logged_at"]
-                and not prediction["adj_logged_at"]
-                and not prediction["actual_result"]
-                and prediction.get("league", "pl") != "seriea"
-            ):
-                log_adjustment_attempt(
-                    prediction["match_id"],
-                    "unavailable",
-                    "provider_not_configured",
-                )
+            # Has a confirmed lineup — compute adjusted odds
+            adj, adj_lam, adj_mu = compute_lineup_adjusted_odds(
+                home_name=home, away_name=away,
+                home_lineup=lineup["home_players"],
+                away_lineup=lineup["away_players"],
+                base_lam=p["pre_dc_lam"],
+                base_mu=p["pre_dc_mu"],
+            )
+            absent_h = get_absent_key_players(home, lineup["home_players"])
+            absent_a = get_absent_key_players(away, lineup["away_players"])
+
+            written = log_post_lineup(
+                match_id=mid,
+                adj_home=adj[0], adj_draw=adj[1], adj_away=adj[2],
+                adj_lam=adj_lam, adj_mu=adj_mu,
+                absent_home=absent_h, absent_away=absent_a,
+                source=source,
+                provider_match_id=provider_id,
+                latency_ms=latency_ms,
+                cache_age_seconds=cache_age_seconds,
+            )
+            if written:
+                print(f"[prediction_job] lineup logged ({source}): {home} v {away}")
+
+        except Exception as e:
+            log_adjustment_attempt(
+                mid,
+                "error",
+                type(e).__name__,
+                source=source or "espn",
+                provider_match_id=provider_id,
+                latency_ms=(time.perf_counter() - attempt_started) * 1000,
+            )
+            print(f"[prediction_job] lineup error {mid}: {e}")
 
     # ── Step 3: Log results for finished matches ───────────────────────────
     from footballdata import find_finished_match_by_teams
