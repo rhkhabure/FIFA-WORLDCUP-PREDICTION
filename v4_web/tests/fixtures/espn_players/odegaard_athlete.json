@@ -1,0 +1,141 @@
+{
+ "athlete": {
+  "active": true,
+  "age": 27,
+  "citizenship": "Norway",
+  "citizenshipCountry": {
+   "abbreviation": "NOR",
+   "alternateId": "11"
+  },
+  "displayDOB": "17/12/1998",
+  "displayHeight": "5' 10\"",
+  "displayJersey": "#8",
+  "displayName": "Martin Ødegaard",
+  "displayWeight": "150 lbs",
+  "firstName": "Martin",
+  "flag": {
+   "alt": "Norway",
+   "href": "https://a.espncdn.com/i/teamlogos/countries/500/nor.png",
+   "rel": [
+    "country-flag"
+   ]
+  },
+  "fullName": "Martin Ødegaard",
+  "gender": "MALE",
+  "id": "203669",
+  "jersey": "8",
+  "lastName": "Ødegaard",
+  "position": {
+   "abbreviation": "M",
+   "displayName": "Midfielder",
+   "id": "10",
+   "leaf": false,
+   "name": "Midfielder",
+   "slug": "midfielder"
+  },
+  "statsSummary": {
+   "displayName": "2026-27 Premier League Stats",
+   "statistics": [
+    {
+     "abbreviation": "START (SUB)",
+     "description": "The number of starts a player has made in matches.-The number of times a player has come on a sub in a match.",
+     "displayName": "Starts-Substitute Appearances",
+     "displayValue": "12 (0)",
+     "name": "starts-subIns",
+     "shortDisplayName": "STRT-SUBIN",
+     "type": "START (SUB)",
+     "value": 12.0
+    },
+    {
+     "abbreviation": "G",
+     "description": "The number of goals scored against the opposing team.",
+     "displayName": "Total Goals",
+     "displayValue": "3",
+     "name": "totalGoals",
+     "shortDisplayName": "G",
+     "value": 3.0
+    },
+    {
+     "abbreviation": "A",
+     "description": "The number of assists.",
+     "displayName": "Assists",
+     "displayValue": "1",
+     "name": "goalAssists",
+     "shortDisplayName": "A",
+     "value": 1.0
+    },
+    {
+     "abbreviation": "SHOT",
+     "description": "The number of shots attempted.",
+     "displayName": "Shots",
+     "displayValue": "16",
+     "name": "totalShots",
+     "shortDisplayName": "SHOT",
+     "value": 16.0
+    }
+   ]
+  },
+  "status": {
+   "abbreviation": "Active",
+   "id": "1",
+   "name": "Active",
+   "type": "active"
+  },
+  "team": {
+   "abbreviation": "ARS",
+   "alternateColor": "003399",
+   "athletes": {},
+   "coaches": {},
+   "color": "e20520",
+   "defaultLeague": {},
+   "displayName": "Arsenal",
+   "franchise": {},
+   "groups": {
+    "abbreviation": "2026-2027",
+    "id": "1",
+    "name": "2026-27 English Premier League",
+    "season": {},
+    "standings": {}
+   },
+   "id": "359",
+   "isActive": true,
+   "isAllStar": false,
+   "isNational": false,
+   "location": "Arsenal",
+   "logos": [
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
+     "rel": [
+      "full",
+      "default"
+     ],
+     "width": 500
+    },
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/359.png",
+     "rel": [
+      "full",
+      "dark"
+     ],
+     "width": 500
+    }
+   ],
+   "name": "Arsenal",
+   "nickname": "Gunners",
+   "record": {},
+   "shortDisplayName": "Arsenal",
+   "slug": "eng.arsenal",
+   "venue": {
+    "address": {
+     "city": "London",
+     "country": "England"
+    },
+    "fullName": "Emirates Stadium",
+    "id": "2267"
+   }
+  },
+  "type": "soccer"
+ }
+}

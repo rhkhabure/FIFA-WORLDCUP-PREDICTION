@@ -1,0 +1,141 @@
+{
+ "athlete": {
+  "active": true,
+  "age": 31,
+  "citizenship": "Spain",
+  "citizenshipCountry": {
+   "abbreviation": "ESP",
+   "alternateId": "13"
+  },
+  "displayDOB": "15/9/1995",
+  "displayHeight": "6' 0\"",
+  "displayJersey": "#1",
+  "displayName": "David Raya",
+  "displayWeight": "174 lbs",
+  "firstName": "David",
+  "flag": {
+   "alt": "Spain",
+   "href": "https://a.espncdn.com/i/teamlogos/countries/500/esp.png",
+   "rel": [
+    "country-flag"
+   ]
+  },
+  "fullName": "David Raya",
+  "gender": "MALE",
+  "id": "196176",
+  "jersey": "1",
+  "lastName": "Raya",
+  "position": {
+   "abbreviation": "G",
+   "displayName": "Goalkeeper",
+   "id": "1",
+   "leaf": false,
+   "name": "Goalkeeper",
+   "slug": "goalkeeper"
+  },
+  "statsSummary": {
+   "displayName": "2026-27 Premier League Stats",
+   "statistics": [
+    {
+     "abbreviation": "START (SUB)",
+     "description": "The number of starts a player has made in matches.-The number of times a player has come on a sub in a match.",
+     "displayName": "Starts-Substitute Appearances",
+     "displayValue": "12 (0)",
+     "name": "starts-subIns",
+     "shortDisplayName": "STRT-SUBIN",
+     "type": "START (SUB)",
+     "value": 12.0
+    },
+    {
+     "abbreviation": "SV",
+     "description": "The number of times a goalkeeper makes a save.",
+     "displayName": "Saves",
+     "displayValue": "25",
+     "name": "saves",
+     "shortDisplayName": "SV",
+     "value": 25.0
+    },
+    {
+     "abbreviation": "CS",
+     "description": "The number of times a goalkeeper doesn't let in a goal.",
+     "displayName": "Clean Sheet",
+     "displayValue": "7",
+     "name": "cleanSheet",
+     "shortDisplayName": "CS",
+     "value": 7.0
+    },
+    {
+     "abbreviation": "GA",
+     "description": "The number of goals allowed by the goalkeeper.",
+     "displayName": "Goals Against",
+     "displayValue": "9",
+     "name": "goalsConceded",
+     "shortDisplayName": "GA",
+     "value": 9.0
+    }
+   ]
+  },
+  "status": {
+   "abbreviation": "Active",
+   "id": "1",
+   "name": "Active",
+   "type": "active"
+  },
+  "team": {
+   "abbreviation": "ARS",
+   "alternateColor": "003399",
+   "athletes": {},
+   "coaches": {},
+   "color": "e20520",
+   "defaultLeague": {},
+   "displayName": "Arsenal",
+   "franchise": {},
+   "groups": {
+    "abbreviation": "2026-2027",
+    "id": "1",
+    "name": "2026-27 English Premier League",
+    "season": {},
+    "standings": {}
+   },
+   "id": "359",
+   "isActive": true,
+   "isAllStar": false,
+   "isNational": false,
+   "location": "Arsenal",
+   "logos": [
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
+     "rel": [
+      "full",
+      "default"
+     ],
+     "width": 500
+    },
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/359.png",
+     "rel": [
+      "full",
+      "dark"
+     ],
+     "width": 500
+    }
+   ],
+   "name": "Arsenal",
+   "nickname": "Gunners",
+   "record": {},
+   "shortDisplayName": "Arsenal",
+   "slug": "eng.arsenal",
+   "venue": {
+    "address": {
+     "city": "London",
+     "country": "England"
+    },
+    "fullName": "Emirates Stadium",
+    "id": "2267"
+   }
+  },
+  "type": "soccer"
+ }
+}

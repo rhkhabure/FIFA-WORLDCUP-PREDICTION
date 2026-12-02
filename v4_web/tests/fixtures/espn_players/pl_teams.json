@@ -1,0 +1,412 @@
+{
+ "sports": [
+  {
+   "leagues": [
+    {
+     "teams": [
+      {
+       "team": {
+        "abbreviation": "BOU",
+        "color": "f42727",
+        "displayName": "AFC Bournemouth",
+        "id": "349",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/349.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "ARS",
+        "color": "e20520",
+        "displayName": "Arsenal",
+        "id": "359",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "AVL",
+        "color": "660e36",
+        "displayName": "Aston Villa",
+        "id": "362",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/362.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "BRE",
+        "color": "f42727",
+        "displayName": "Brentford",
+        "id": "337",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "BHA",
+        "color": "0606fa",
+        "displayName": "Brighton & Hove Albion",
+        "id": "331",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/331.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "CHE",
+        "color": "144992",
+        "displayName": "Chelsea",
+        "id": "363",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/363.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "COV",
+        "color": "87cced",
+        "displayName": "Coventry City",
+        "id": "388",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/388.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "CRY",
+        "color": "0202fb",
+        "displayName": "Crystal Palace",
+        "id": "384",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/384.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "EVE",
+        "color": "0606fa",
+        "displayName": "Everton",
+        "id": "368",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/368.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "FUL",
+        "color": "ffffff",
+        "displayName": "Fulham",
+        "id": "370",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "HUL",
+        "color": "f28800",
+        "displayName": "Hull City",
+        "id": "306",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/306.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "IPS",
+        "color": "0000fa",
+        "displayName": "Ipswich Town",
+        "id": "373",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/373.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "LEE",
+        "color": "ffffff",
+        "displayName": "Leeds United",
+        "id": "357",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/357.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "LIV",
+        "color": "d11317",
+        "displayName": "Liverpool",
+        "id": "364",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "MNC",
+        "color": "99c5ea",
+        "displayName": "Manchester City",
+        "id": "382",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/382.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "MAN",
+        "color": "da020e",
+        "displayName": "Manchester United",
+        "id": "360",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/360.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "NEW",
+        "color": "000000",
+        "displayName": "Newcastle United",
+        "id": "361",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/361.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "NFO",
+        "color": "c8102e",
+        "displayName": "Nottingham Forest",
+        "id": "393",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/393.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "SUN",
+        "color": "EB172B",
+        "displayName": "Sunderland",
+        "id": "366",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/366.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "team": {
+        "abbreviation": "TOT",
+        "color": "ffffff",
+        "displayName": "Tottenham Hotspur",
+        "id": "367",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/367.png",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

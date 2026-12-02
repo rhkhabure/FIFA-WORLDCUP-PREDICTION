@@ -1,0 +1,211 @@
+{
+ "events": [
+  {
+   "competitions": [
+    {
+     "competitors": [
+      {
+       "homeAway": "home",
+       "team": {
+        "abbreviation": "BRE",
+        "color": null,
+        "displayName": "Brentford",
+        "id": "337",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/337.png",
+          "lastUpdated": "2020-07-16T16:13Z",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "team": {
+        "abbreviation": "ARS",
+        "color": null,
+        "displayName": "Arsenal",
+        "id": "359",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
+          "lastUpdated": "2019-05-08T16:07Z",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      }
+     ],
+     "status": {
+      "type": {
+       "state": "pre"
+      }
+     },
+     "venue": {
+      "fullName": "Gtech Community Stadium"
+     }
+    }
+   ],
+   "date": "2026-12-02T20:15Z",
+   "id": "401878750",
+   "league": {
+    "abbreviation": "Premier League"
+   },
+   "name": "Arsenal at Brentford",
+   "seasonType": {
+    "name": "2026-27 English Premier League"
+   }
+  },
+  {
+   "competitions": [
+    {
+     "competitors": [
+      {
+       "homeAway": "home",
+       "team": {
+        "abbreviation": "TOT",
+        "color": null,
+        "displayName": "Tottenham Hotspur",
+        "id": "367",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/367.png",
+          "lastUpdated": "2024-01-04T17:49Z",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "team": {
+        "abbreviation": "ARS",
+        "color": null,
+        "displayName": "Arsenal",
+        "id": "359",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
+          "lastUpdated": "2019-05-08T16:07Z",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      }
+     ],
+     "status": {
+      "type": {
+       "state": "pre"
+      }
+     },
+     "venue": {
+      "fullName": "Tottenham Hotspur Stadium"
+     }
+    }
+   ],
+   "date": "2026-12-06T16:30Z",
+   "id": "401879209",
+   "league": {
+    "abbreviation": "Premier League"
+   },
+   "name": "Arsenal at Tottenham Hotspur",
+   "seasonType": {
+    "name": "2026-27 English Premier League"
+   }
+  },
+  {
+   "competitions": [
+    {
+     "competitors": [
+      {
+       "homeAway": "home",
+       "team": {
+        "abbreviation": "ARS",
+        "color": null,
+        "displayName": "Arsenal",
+        "id": "359",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
+          "lastUpdated": "2019-05-08T16:07Z",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "team": {
+        "abbreviation": "BOU",
+        "color": null,
+        "displayName": "AFC Bournemouth",
+        "id": "349",
+        "logos": [
+         {
+          "alt": "",
+          "height": 500,
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/349.png",
+          "lastUpdated": "2019-05-08T16:07Z",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "width": 500
+         }
+        ]
+       }
+      }
+     ],
+     "status": {
+      "type": {
+       "state": "pre"
+      }
+     },
+     "venue": {
+      "fullName": "Emirates Stadium"
+     }
+    }
+   ],
+   "date": "2026-12-13T14:00Z",
+   "id": "401878746",
+   "league": {
+    "abbreviation": "Premier League"
+   },
+   "name": "AFC Bournemouth at Arsenal",
+   "seasonType": {
+    "name": "2026-27 English Premier League"
+   }
+  }
+ ]
+}

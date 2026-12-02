@@ -1,0 +1,497 @@
+{
+ "categories": [
+  {
+   "descriptions": [
+    "The number of starts a player has made in matches.",
+    "The number of fouls comitted by a player or team.",
+    "The number of fouls suffered by a player or team.",
+    "The number of yellow cards accumulated.",
+    "The number of red cards that have been issued.",
+    "The number of goals scored against the opposing team.",
+    "The number of assists.",
+    "The number of shots attempted.",
+    "The number of shots that are on goal.",
+    "The number of times a player or team gets caught offside."
+   ],
+   "displayName": "offensive",
+   "displayNames": [
+    "Starts",
+    "Fouls Committed",
+    "Fouls Suffered",
+    "Yellow Cards",
+    "Red Cards",
+    "Total Goals",
+    "Assists",
+    "Shots",
+    "Shots On Goal",
+    "Offsides"
+   ],
+   "labels": [
+    "STRT",
+    "FC",
+    "FA",
+    "YC",
+    "RC",
+    "G",
+    "A",
+    "SHOT",
+    "SOG",
+    "OFF"
+   ],
+   "names": [
+    "STRT",
+    "FC",
+    "FA",
+    "YC",
+    "RC",
+    "G",
+    "A",
+    "SHOT",
+    "SOG",
+    "OFF"
+   ],
+   "statistics": [
+    {
+     "leagueId": "740",
+     "leagueSlug": "esp.1",
+     "season": {
+      "abbreviation": "2020-21",
+      "displayName": "2020-21 Spanish LaLiga",
+      "endDate": "2021-07-01T03:59:00.000+00:00",
+      "shortDisplayName": "2020-21 LaLiga",
+      "startDate": "2020-07-01T04:00:00.000+00:00",
+      "type": {
+       "abbreviation": "2020-21 LaLiga",
+       "endDate": "2021-07-01T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": false,
+       "hasStandings": true,
+       "id": "1",
+       "name": "2020-2021 LaLiga",
+       "slug": "2020-2021-laliga",
+       "startDate": "2020-08-01T04:00:00.000+00:00",
+       "type": 9626
+      },
+      "types": {
+       "count": 1,
+       "items": [
+        {
+         "abbreviation": "2020-21 LaLiga",
+         "endDate": "2021-07-01T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "1",
+         "name": "2020-2021 LaLiga",
+         "slug": "2020-2021-laliga",
+         "startDate": "2020-08-01T04:00:00.000+00:00",
+         "type": 9626
+        }
+       ],
+       "pageCount": 1,
+       "pageIndex": 1,
+       "pageSize": 1
+      },
+      "year": 2020
+     },
+     "stats": [
+      "3",
+      "1",
+      "1",
+      "0",
+      "0",
+      "0",
+      "0",
+      "3",
+      "0",
+      "0"
+     ],
+     "teamId": "86",
+     "teamSlug": "esp.real_madrid"
+    },
+    {
+     "leagueId": "740",
+     "leagueSlug": "esp.1",
+     "season": {
+      "abbreviation": "2015-16",
+      "displayName": "2015-16 Spanish LaLiga",
+      "endDate": "2016-07-01T03:59:00.000+00:00",
+      "shortDisplayName": "2015-16 LaLiga",
+      "startDate": "2015-07-01T04:00:00.000+00:00",
+      "type": {
+       "abbreviation": "2015-16 Spanish LaLiga",
+       "endDate": "2016-07-01T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": false,
+       "hasStandings": true,
+       "id": "1",
+       "name": "2015-16 Spanish LaLiga",
+       "slug": "2015-16-spanish-laliga",
+       "startDate": "2015-07-01T04:00:00.000+00:00",
+       "type": 6513
+      },
+      "types": {
+       "count": 1,
+       "items": [
+        {
+         "abbreviation": "2015-16 Spanish LaLiga",
+         "endDate": "2016-07-01T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "1",
+         "name": "2015-16 Spanish LaLiga",
+         "slug": "2015-16-spanish-laliga",
+         "startDate": "2015-07-01T04:00:00.000+00:00",
+         "type": 6513
+        }
+       ],
+       "pageCount": 1,
+       "pageIndex": 1,
+       "pageSize": 1
+      },
+      "year": 2015
+     },
+     "stats": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "teamId": "86",
+     "teamSlug": "esp.real_madrid"
+    },
+    {
+     "leagueId": "740",
+     "leagueSlug": "esp.1",
+     "season": {
+      "abbreviation": "2014-15",
+      "displayName": "2014-15 Spanish Primera División",
+      "endDate": "2015-07-01T03:59:00.000+00:00",
+      "shortDisplayName": "2014-15 Spanish Primera División",
+      "startDate": "2014-07-01T04:00:00.000+00:00",
+      "type": {
+       "abbreviation": "2014-15",
+       "endDate": "2015-07-01T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": false,
+       "hasStandings": true,
+       "id": "1",
+       "name": "2014/2015 Spanish Primera División",
+       "slug": "20142015-spanish-primera-division",
+       "startDate": "2014-07-01T04:00:00.000+00:00",
+       "type": 6036
+      },
+      "types": {
+       "count": 1,
+       "items": [
+        {
+         "abbreviation": "2014-15",
+         "endDate": "2015-07-01T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "1",
+         "name": "2014/2015 Spanish Primera División",
+         "slug": "20142015-spanish-primera-division",
+         "startDate": "2014-07-01T04:00:00.000+00:00",
+         "type": 6036
+        }
+       ],
+       "pageCount": 1,
+       "pageIndex": 1,
+       "pageSize": 1
+      },
+      "year": 2014
+     },
+     "stats": [
+      "0",
+      "0",
+      "1",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "teamId": "86",
+     "teamSlug": "esp.real_madrid"
+    }
+   ]
+  }
+ ],
+ "filters": [
+  {
+   "displayName": "Team",
+   "name": "team",
+   "options": [
+    {
+     "displayValue": "Arsenal",
+     "value": "359"
+    },
+    {
+     "displayValue": "Heerenveen",
+     "value": "146"
+    },
+    {
+     "displayValue": "Norway",
+     "value": "464"
+    },
+    {
+     "displayValue": "Real Madrid",
+     "value": "86"
+    },
+    {
+     "displayValue": "Real Sociedad",
+     "value": "89"
+    },
+    {
+     "displayValue": "Stromsgodset",
+     "value": "9811"
+    },
+    {
+     "displayValue": "Vitesse",
+     "value": "154"
+    }
+   ],
+   "value": "86"
+  },
+  {
+   "displayName": "League",
+   "name": "league",
+   "options": [
+    {
+     "displayValue": "Club Friendly",
+     "value": "club.friendly"
+    },
+    {
+     "displayValue": "Copa del Rey",
+     "value": "esp.copa_del_rey"
+    },
+    {
+     "displayValue": "LALIGA",
+     "value": "esp.1"
+    },
+    {
+     "displayValue": "Spanish Supercopa",
+     "value": "esp.super_cup"
+    },
+    {
+     "displayValue": "UEFA Champions League",
+     "value": "uefa.champions"
+    }
+   ],
+   "value": "esp.1"
+  }
+ ],
+ "leagues": {
+  "esp.1": {
+   "abbreviation": "LALIGA",
+   "calendar": {},
+   "displayName": "LALIGA",
+   "events": {},
+   "franchises": {},
+   "gender": "MALE",
+   "id": "740",
+   "isTournament": false,
+   "logos": [
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/leaguelogos/soccer/500/15.png",
+     "rel": [
+      "full",
+      "default"
+     ],
+     "width": 500
+    },
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/15.png",
+     "rel": [
+      "full",
+      "dark"
+     ],
+     "width": 500
+    }
+   ],
+   "midsizeName": "ESP.1",
+   "name": "Spanish LALIGA",
+   "season": {
+    "abbreviation": "2026-27",
+    "displayName": "2026-27 Spanish LALIGA",
+    "endDate": "2027-06-01T03:59:00.000+00:00",
+    "shortDisplayName": "2026-27 LALIGA",
+    "startDate": "2026-06-01T04:00:00.000+00:00",
+    "type": {
+     "abbreviation": "2026-27 LALIGA",
+     "endDate": "2027-06-01T03:59:00.000+00:00",
+     "hasGroups": false,
+     "hasLegs": false,
+     "hasStandings": true,
+     "id": "1",
+     "name": "2026-27 LALIGA",
+     "slug": "2026-27-laliga",
+     "startDate": "2026-06-01T04:00:00.000+00:00",
+     "type": 14357
+    },
+    "types": {
+     "count": 1,
+     "items": [
+      {
+       "abbreviation": "2026-27 LALIGA",
+       "endDate": "2027-06-01T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": false,
+       "hasStandings": true,
+       "id": "1",
+       "name": "2026-27 LALIGA",
+       "slug": "2026-27-laliga",
+       "startDate": "2026-06-01T04:00:00.000+00:00",
+       "type": 14357
+      }
+     ],
+     "pageCount": 1,
+     "pageIndex": 1,
+     "pageSize": 1
+    },
+    "year": 2026
+   },
+   "seasons": {},
+   "shortName": "LALIGA",
+   "slug": "esp.1"
+  }
+ },
+ "teams": {
+  "esp.real_madrid": {
+   "abbreviation": "RMA",
+   "alternateColor": "1B4D3E",
+   "athletes": {},
+   "coaches": {},
+   "color": "ffffff",
+   "defaultLeague": {
+    "abbreviation": "LALIGA",
+    "calendar": {},
+    "displayName": "LALIGA",
+    "events": {},
+    "franchises": {},
+    "gender": "MALE",
+    "id": "740",
+    "isTournament": false,
+    "logos": [
+     {
+      "height": 500,
+      "href": "https://a.espncdn.com/i/leaguelogos/soccer/500/15.png",
+      "rel": [
+       "full",
+       "default"
+      ],
+      "width": 500
+     },
+     {
+      "height": 500,
+      "href": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/15.png",
+      "rel": [
+       "full",
+       "dark"
+      ],
+      "width": 500
+     }
+    ],
+    "midsizeName": "ESP.1",
+    "name": "Spanish LALIGA",
+    "season": {
+     "abbreviation": "2026-27",
+     "displayName": "2026-27 Spanish LALIGA",
+     "endDate": "2027-06-01T03:59:00.000+00:00",
+     "shortDisplayName": "2026-27 LALIGA",
+     "startDate": "2026-06-01T04:00:00.000+00:00",
+     "type": {
+      "abbreviation": "2026-27 LALIGA",
+      "endDate": "2027-06-01T03:59:00.000+00:00",
+      "hasGroups": false,
+      "hasLegs": false,
+      "hasStandings": true,
+      "id": "1",
+      "name": "2026-27 LALIGA",
+      "slug": "2026-27-laliga",
+      "startDate": "2026-06-01T04:00:00.000+00:00",
+      "type": 14357
+     },
+     "types": {
+      "count": 1,
+      "items": [
+       {
+        "abbreviation": "2026-27 LALIGA",
+        "endDate": "2027-06-01T03:59:00.000+00:00",
+        "hasGroups": false,
+        "hasLegs": false,
+        "hasStandings": true,
+        "id": "1",
+        "name": "2026-27 LALIGA",
+        "slug": "2026-27-laliga",
+        "startDate": "2026-06-01T04:00:00.000+00:00",
+        "type": 14357
+       }
+      ],
+      "pageCount": 1,
+      "pageIndex": 1,
+      "pageSize": 1
+     },
+     "year": 2026
+    },
+    "seasons": {},
+    "shortName": "LALIGA",
+    "slug": "esp.1"
+   },
+   "displayName": "Real Madrid",
+   "franchise": {},
+   "groups": {},
+   "id": "86",
+   "isActive": true,
+   "isAllStar": false,
+   "isNational": false,
+   "location": "Real Madrid",
+   "logos": [
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/teamlogos/soccer/500/86.png",
+     "rel": [
+      "full",
+      "default"
+     ],
+     "width": 500
+    },
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/86.png",
+     "rel": [
+      "full",
+      "dark"
+     ],
+     "width": 500
+    }
+   ],
+   "name": "Real Madrid",
+   "record": {},
+   "shortDisplayName": "Real Madrid",
+   "slug": "esp.real_madrid",
+   "venue": {
+    "address": {
+     "city": "Madrid",
+     "country": "Spain"
+    },
+    "fullName": "Santiago Bernabéu",
+    "id": "10630",
+    "shortName": "Santiago Bernabéu"
+   }
+  }
+ }
+}

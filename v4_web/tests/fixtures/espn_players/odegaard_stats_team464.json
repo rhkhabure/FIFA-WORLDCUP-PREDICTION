@@ -1,0 +1,1149 @@
+{
+ "categories": [
+  {
+   "descriptions": [
+    "The number of starts a player has made in matches.",
+    "The number of fouls comitted by a player or team.",
+    "The number of fouls suffered by a player or team.",
+    "The number of yellow cards accumulated.",
+    "The number of red cards that have been issued.",
+    "The number of goals scored against the opposing team.",
+    "The number of assists.",
+    "The number of shots attempted.",
+    "The number of shots that are on goal.",
+    "The number of times a player or team gets caught offside."
+   ],
+   "displayName": "offensive",
+   "displayNames": [
+    "Starts",
+    "Fouls Committed",
+    "Fouls Suffered",
+    "Yellow Cards",
+    "Red Cards",
+    "Total Goals",
+    "Assists",
+    "Shots",
+    "Shots On Goal",
+    "Offsides"
+   ],
+   "labels": [
+    "STRT",
+    "FC",
+    "FA",
+    "YC",
+    "RC",
+    "G",
+    "A",
+    "SHOT",
+    "SOG",
+    "OFF"
+   ],
+   "names": [
+    "STRT",
+    "FC",
+    "FA",
+    "YC",
+    "RC",
+    "G",
+    "A",
+    "SHOT",
+    "SOG",
+    "OFF"
+   ],
+   "statistics": [
+    {
+     "leagueId": "2395",
+     "leagueSlug": "uefa.nations",
+     "season": {
+      "abbreviation": "2026",
+      "displayName": "2026-27 UEFA Nations League",
+      "endDate": "2028-04-01T03:59:00.000+00:00",
+      "shortDisplayName": "2026-27 UEFA Nations League",
+      "startDate": "2026-06-01T04:00:00.000+00:00",
+      "type": {
+       "abbreviation": "Quarterfinals",
+       "endDate": "2027-04-01T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": true,
+       "hasStandings": false,
+       "id": "2",
+       "name": "Quarterfinals",
+       "slug": "quarterfinals",
+       "startDate": "2026-11-19T05:00:00.000+00:00",
+       "type": 14104
+      },
+      "types": {
+       "count": 6,
+       "items": [
+        {
+         "abbreviation": "League Phase",
+         "endDate": "2026-11-19T04:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "1",
+         "name": "League Phase",
+         "slug": "league-phase",
+         "startDate": "2026-04-02T04:00:00.000+00:00",
+         "type": 14105
+        },
+        {
+         "abbreviation": "Quarterfinals",
+         "endDate": "2027-04-01T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": true,
+         "hasStandings": false,
+         "id": "2",
+         "name": "Quarterfinals",
+         "slug": "quarterfinals",
+         "startDate": "2026-11-19T05:00:00.000+00:00",
+         "type": 14104
+        },
+        {
+         "abbreviation": "Pro/Rel Playoffs",
+         "endDate": "2028-04-03T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": true,
+         "hasStandings": false,
+         "id": "3",
+         "name": "Promotion/Relegation Playoffs",
+         "slug": "promotionrelegation-playoffs",
+         "startDate": "2026-11-19T05:00:00.000+00:00",
+         "type": 14103
+        },
+        {
+         "abbreviation": "Semifinals",
+         "endDate": "2027-06-12T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "4",
+         "name": "Semifinals",
+         "slug": "semifinals",
+         "startDate": "2027-04-01T04:00:00.000+00:00",
+         "type": 14102
+        },
+        {
+         "abbreviation": "3rd-Place Match",
+         "endDate": "2027-06-15T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "5",
+         "name": "3rd-Place Match",
+         "slug": "3rd-place-match",
+         "startDate": "2027-06-12T04:00:00.000+00:00",
+         "type": 14101
+        },
+        {
+         "abbreviation": "Final",
+         "endDate": "2027-06-15T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "6",
+         "name": "Final",
+         "slug": "final",
+         "startDate": "2027-06-12T04:00:00.000+00:00",
+         "type": 14100
+        }
+       ],
+       "pageCount": 1,
+       "pageIndex": 1,
+       "pageSize": 6
+      },
+      "year": 2026
+     },
+     "stats": [
+      "8",
+      "8",
+      "16",
+      "1",
+      "0",
+      "1",
+      "7",
+      "12",
+      "4",
+      "0"
+     ],
+     "teamId": "464",
+     "teamSlug": "nor"
+    },
+    {
+     "leagueId": "2395",
+     "leagueSlug": "uefa.nations",
+     "season": {
+      "abbreviation": "2024",
+      "displayName": "2024-25 UEFA Nations League",
+      "endDate": "2026-04-01T03:59:00.000+00:00",
+      "shortDisplayName": "2024-25 UEFA Nations League",
+      "startDate": "2024-06-01T04:00:00.000+00:00",
+      "type": {
+       "abbreviation": "Final",
+       "endDate": "2026-04-01T04:00:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": false,
+       "hasStandings": false,
+       "id": "6",
+       "name": "Final",
+       "slug": "final",
+       "startDate": "2026-03-26T04:00:00.000+00:00",
+       "type": 12466
+      },
+      "types": {
+       "count": 6,
+       "items": [
+        {
+         "abbreviation": "Group Stage",
+         "endDate": "2024-11-21T04:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "1",
+         "name": "Group Stage",
+         "slug": "group-stage",
+         "startDate": "2024-03-28T04:00:00.000+00:00",
+         "type": 12465
+        },
+        {
+         "abbreviation": "Quarterfinals",
+         "endDate": "2026-03-27T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": true,
+         "hasStandings": false,
+         "id": "2",
+         "name": "Quarterfinals",
+         "slug": "quarterfinals",
+         "startDate": "2024-11-21T05:00:00.000+00:00",
+         "type": 12464
+        },
+        {
+         "abbreviation": "Relegation Playoffs",
+         "endDate": "2026-04-02T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": true,
+         "hasStandings": false,
+         "id": "3",
+         "name": "Relegation Playoffs",
+         "slug": "relegation-playoffs",
+         "startDate": "2024-11-21T05:00:00.000+00:00",
+         "type": 12463
+        },
+        {
+         "abbreviation": "Semifinals",
+         "endDate": "2026-04-02T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "4",
+         "name": "Semifinals",
+         "slug": "semifinals",
+         "startDate": "2025-03-27T04:00:00.000+00:00",
+         "type": 12462
+        },
+        {
+         "abbreviation": "3rd-Place Match",
+         "endDate": "2026-04-02T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "5",
+         "name": "3rd-Place Match",
+         "slug": "3rd-place-match",
+         "startDate": "2025-03-26T04:00:00.000+00:00",
+         "type": 12461
+        },
+        {
+         "abbreviation": "Final",
+         "endDate": "2026-04-01T04:00:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "6",
+         "name": "Final",
+         "slug": "final",
+         "startDate": "2026-03-26T04:00:00.000+00:00",
+         "type": 12466
+        }
+       ],
+       "pageCount": 1,
+       "pageIndex": 1,
+       "pageSize": 6
+      },
+      "year": 2024
+     },
+     "stats": [
+      "2",
+      "2",
+      "6",
+      "0",
+      "0",
+      "0",
+      "0",
+      "5",
+      "0",
+      "0"
+     ],
+     "teamId": "464",
+     "teamSlug": "nor"
+    },
+    {
+     "leagueId": "2395",
+     "leagueSlug": "uefa.nations",
+     "season": {
+      "abbreviation": "2022",
+      "displayName": "2022-23 UEFA Nations League",
+      "endDate": "2024-06-01T03:59:00.000+00:00",
+      "shortDisplayName": "2022-23 UEFA Nations League",
+      "startDate": "2022-06-01T04:00:00.000+00:00",
+      "type": {
+       "abbreviation": "Relegation Playoffs",
+       "endDate": "2024-04-01T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": true,
+       "hasStandings": false,
+       "id": "5",
+       "name": "Relegation Playoffs",
+       "slug": "relegation-playoffs",
+       "startDate": "2024-01-01T05:00:00.000+00:00",
+       "type": 10681
+      },
+      "types": {
+       "count": 5,
+       "items": [
+        {
+         "abbreviation": "Group Stage",
+         "endDate": "2023-01-01T04:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "1",
+         "name": "Group Stage",
+         "slug": "group-stage",
+         "startDate": "2022-06-01T04:00:00.000+00:00",
+         "type": 10685
+        },
+        {
+         "abbreviation": "Semifinals",
+         "endDate": "2023-06-18T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "2",
+         "name": "Semifinals",
+         "slug": "semifinals",
+         "startDate": "2023-01-01T05:00:00.000+00:00",
+         "type": 10684
+        },
+        {
+         "abbreviation": "3rd-Place Match",
+         "endDate": "2024-01-01T04:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "3",
+         "name": "3rd-Place Match",
+         "slug": "3rd-place-match",
+         "startDate": "2023-06-18T04:00:00.000+00:00",
+         "type": 10683
+        },
+        {
+         "abbreviation": "Final",
+         "endDate": "2024-01-01T04:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "4",
+         "name": "Final",
+         "slug": "final",
+         "startDate": "2023-06-18T04:00:00.000+00:00",
+         "type": 10682
+        },
+        {
+         "abbreviation": "Relegation Playoffs",
+         "endDate": "2024-04-01T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": true,
+         "hasStandings": false,
+         "id": "5",
+         "name": "Relegation Playoffs",
+         "slug": "relegation-playoffs",
+         "startDate": "2024-01-01T05:00:00.000+00:00",
+         "type": 10681
+        }
+       ],
+       "pageCount": 1,
+       "pageIndex": 1,
+       "pageSize": 5
+      },
+      "year": 2022
+     },
+     "stats": [
+      "6",
+      "6",
+      "5",
+      "1",
+      "0",
+      "0",
+      "0",
+      "5",
+      "1",
+      "1"
+     ],
+     "teamId": "464",
+     "teamSlug": "nor"
+    },
+    {
+     "leagueId": "2395",
+     "leagueSlug": "uefa.nations",
+     "season": {
+      "abbreviation": "2020",
+      "displayName": "2020-21 UEFA Nations League",
+      "endDate": "2022-03-30T03:59:00.000+00:00",
+      "shortDisplayName": "2020-21 UEFA Nations League",
+      "startDate": "2020-01-01T05:00:00.000+00:00",
+      "type": {
+       "abbreviation": "Final",
+       "endDate": "2022-03-30T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": false,
+       "hasStandings": false,
+       "id": "4",
+       "name": "Final",
+       "slug": "final",
+       "startDate": "2021-10-10T04:00:00.000+00:00",
+       "type": 9466
+      },
+      "types": {
+       "count": 5,
+       "items": [
+        {
+         "abbreviation": "2020-21 UEFA Nations League",
+         "endDate": "2020-11-18T04:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "1",
+         "name": "Group Stage",
+         "slug": "group-stage",
+         "startDate": "2020-01-01T05:00:00.000+00:00",
+         "type": 9465
+        },
+        {
+         "abbreviation": "Semifinals",
+         "endDate": "2021-10-10T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "2",
+         "name": "Semifinals",
+         "slug": "semifinals",
+         "startDate": "2020-11-18T05:00:00.000+00:00",
+         "type": 9460
+        },
+        {
+         "abbreviation": "3rd-Place Match",
+         "endDate": "2022-03-30T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "3",
+         "name": "3rd-Place Match",
+         "slug": "3rd-place-match",
+         "startDate": "2021-10-10T04:00:00.000+00:00",
+         "type": 9461
+        },
+        {
+         "abbreviation": "Final",
+         "endDate": "2022-03-30T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "4",
+         "name": "Final",
+         "slug": "final",
+         "startDate": "2021-10-10T04:00:00.000+00:00",
+         "type": 9466
+        },
+        {
+         "abbreviation": "Relegation Playoffs",
+         "endDate": "2022-03-30T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": true,
+         "hasStandings": false,
+         "id": "5",
+         "name": "Relegation Playoffs",
+         "slug": "relegation-playoffs",
+         "startDate": "2021-06-07T04:00:00.000+00:00",
+         "type": 9462
+        }
+       ],
+       "pageCount": 1,
+       "pageIndex": 1,
+       "pageSize": 5
+      },
+      "year": 2020
+     },
+     "stats": [
+      "2",
+      "2",
+      "1",
+      "0",
+      "0",
+      "0",
+      "2",
+      "1",
+      "1",
+      "1"
+     ],
+     "teamId": "464",
+     "teamSlug": "nor"
+    },
+    {
+     "leagueId": "2395",
+     "leagueSlug": "uefa.nations",
+     "season": {
+      "abbreviation": "2018",
+      "displayName": "League A",
+      "endDate": "2019-07-01T03:59:00.000+00:00",
+      "shortDisplayName": "League A",
+      "startDate": "2018-01-01T05:00:00.000+00:00",
+      "type": {
+       "abbreviation": "Final",
+       "endDate": "2019-07-01T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": false,
+       "hasStandings": false,
+       "id": "7",
+       "name": "Final",
+       "slug": "final",
+       "startDate": "2019-06-09T04:00:00.000+00:00",
+       "type": 8025
+      },
+      "types": {
+       "count": 7,
+       "items": [
+        {
+         "abbreviation": "League A",
+         "endDate": "2019-06-01T03:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "1",
+         "name": "League A",
+         "slug": "league-a",
+         "startDate": "2018-07-01T04:00:00.000+00:00",
+         "type": 8019
+        },
+        {
+         "abbreviation": "League B",
+         "endDate": "2019-06-01T03:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "2",
+         "name": "League B",
+         "slug": "league-b",
+         "startDate": "2018-07-01T04:00:00.000+00:00",
+         "type": 8020
+        },
+        {
+         "abbreviation": "League C",
+         "endDate": "2019-06-01T03:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "3",
+         "name": "League C",
+         "slug": "league-c",
+         "startDate": "2018-07-01T04:00:00.000+00:00",
+         "type": 8021
+        },
+        {
+         "abbreviation": "League D",
+         "endDate": "2019-06-01T03:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "4",
+         "name": "League D",
+         "slug": "league-d",
+         "startDate": "2018-07-01T04:00:00.000+00:00",
+         "type": 8022
+        },
+        {
+         "abbreviation": "Semifinals",
+         "endDate": "2019-06-09T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "5",
+         "name": "Semifinals",
+         "slug": "semifinals",
+         "startDate": "2019-06-01T04:00:00.000+00:00",
+         "type": 8023
+        },
+        {
+         "abbreviation": "3d Place",
+         "endDate": "2019-07-01T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "6",
+         "name": "Third Place Match",
+         "slug": "third-place-match",
+         "startDate": "2019-06-09T04:00:00.000+00:00",
+         "type": 8024
+        },
+        {
+         "abbreviation": "Final",
+         "endDate": "2019-07-01T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "7",
+         "name": "Final",
+         "slug": "final",
+         "startDate": "2019-06-09T04:00:00.000+00:00",
+         "type": 8025
+        }
+       ],
+       "pageCount": 1,
+       "pageIndex": 1,
+       "pageSize": 7
+      },
+      "year": 2018
+     },
+     "stats": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "1",
+      "1",
+      "0"
+     ],
+     "teamId": "464",
+     "teamSlug": "nor"
+    },
+    {
+     "leagueId": "2395",
+     "leagueSlug": "uefa.nations",
+     "season": {
+      "abbreviation": "2018",
+      "displayName": "League B",
+      "endDate": "2019-07-01T03:59:00.000+00:00",
+      "shortDisplayName": "League B",
+      "startDate": "2018-01-01T05:00:00.000+00:00",
+      "type": {
+       "abbreviation": "Final",
+       "endDate": "2019-07-01T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": false,
+       "hasStandings": false,
+       "id": "7",
+       "name": "Final",
+       "slug": "final",
+       "startDate": "2019-06-09T04:00:00.000+00:00",
+       "type": 8025
+      },
+      "types": {
+       "count": 7,
+       "items": [
+        {
+         "abbreviation": "League A",
+         "endDate": "2019-06-01T03:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "1",
+         "name": "League A",
+         "slug": "league-a",
+         "startDate": "2018-07-01T04:00:00.000+00:00",
+         "type": 8019
+        },
+        {
+         "abbreviation": "League B",
+         "endDate": "2019-06-01T03:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "2",
+         "name": "League B",
+         "slug": "league-b",
+         "startDate": "2018-07-01T04:00:00.000+00:00",
+         "type": 8020
+        },
+        {
+         "abbreviation": "League C",
+         "endDate": "2019-06-01T03:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "3",
+         "name": "League C",
+         "slug": "league-c",
+         "startDate": "2018-07-01T04:00:00.000+00:00",
+         "type": 8021
+        },
+        {
+         "abbreviation": "League D",
+         "endDate": "2019-06-01T03:59:00.000+00:00",
+         "hasGroups": true,
+         "hasLegs": false,
+         "hasStandings": true,
+         "id": "4",
+         "name": "League D",
+         "slug": "league-d",
+         "startDate": "2018-07-01T04:00:00.000+00:00",
+         "type": 8022
+        },
+        {
+         "abbreviation": "Semifinals",
+         "endDate": "2019-06-09T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "5",
+         "name": "Semifinals",
+         "slug": "semifinals",
+         "startDate": "2019-06-01T04:00:00.000+00:00",
+         "type": 8023
+        },
+        {
+         "abbreviation": "3d Place",
+         "endDate": "2019-07-01T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "6",
+         "name": "Third Place Match",
+         "slug": "third-place-match",
+         "startDate": "2019-06-09T04:00:00.000+00:00",
+         "type": 8024
+        },
+        {
+         "abbreviation": "Final",
+         "endDate": "2019-07-01T03:59:00.000+00:00",
+         "hasGroups": false,
+         "hasLegs": false,
+         "hasStandings": false,
+         "id": "7",
+         "name": "Final",
+         "slug": "final",
+         "startDate": "2019-06-09T04:00:00.000+00:00",
+         "type": 8025
+        }
+       ],
+       "pageCount": 1,
+       "pageIndex": 1,
+       "pageSize": 7
+      },
+      "year": 2018
+     },
+     "stats": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "1",
+      "1",
+      "0"
+     ],
+     "teamId": "464",
+     "teamSlug": "nor"
+    }
+   ]
+  }
+ ],
+ "filters": [
+  {
+   "displayName": "Team",
+   "name": "team",
+   "options": [
+    {
+     "displayValue": "Arsenal",
+     "value": "359"
+    },
+    {
+     "displayValue": "Heerenveen",
+     "value": "146"
+    },
+    {
+     "displayValue": "Norway",
+     "value": "464"
+    },
+    {
+     "displayValue": "Real Madrid",
+     "value": "86"
+    },
+    {
+     "displayValue": "Real Sociedad",
+     "value": "89"
+    },
+    {
+     "displayValue": "Stromsgodset",
+     "value": "9811"
+    },
+    {
+     "displayValue": "Vitesse",
+     "value": "154"
+    }
+   ],
+   "value": "464"
+  },
+  {
+   "displayName": "League",
+   "name": "league",
+   "options": [
+    {
+     "displayValue": "FIFA World Cup",
+     "value": "fifa.world"
+    },
+    {
+     "displayValue": "WCQ - UEFA",
+     "value": "fifa.worldq.uefa"
+    },
+    {
+     "displayValue": "Men's International Friendly",
+     "value": "fifa.friendly"
+    },
+    {
+     "displayValue": "EURO Qualifying",
+     "value": "uefa.euroq"
+    },
+    {
+     "displayValue": "UEFA Nations League",
+     "value": "uefa.nations"
+    }
+   ],
+   "value": "uefa.nations"
+  }
+ ],
+ "leagues": {
+  "uefa.nations": {
+   "abbreviation": "UEFA Nations League",
+   "calendar": {},
+   "displayName": "UEFA Nations League",
+   "events": {},
+   "franchises": {},
+   "gender": "MALE",
+   "id": "2395",
+   "isTournament": true,
+   "logos": [
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/leaguelogos/soccer/500/2395.png",
+     "rel": [
+      "full",
+      "default"
+     ],
+     "width": 500
+    },
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2395.png",
+     "rel": [
+      "full",
+      "dark"
+     ],
+     "width": 500
+    }
+   ],
+   "midsizeName": "UEFA.NATIONS",
+   "name": "UEFA Nations League",
+   "season": {
+    "abbreviation": "2026",
+    "displayName": "2026-27 UEFA Nations League",
+    "endDate": "2028-04-01T03:59:00.000+00:00",
+    "shortDisplayName": "2026-27 UEFA Nations League",
+    "startDate": "2026-06-01T04:00:00.000+00:00",
+    "type": {
+     "abbreviation": "Quarterfinals",
+     "endDate": "2027-04-01T03:59:00.000+00:00",
+     "hasGroups": false,
+     "hasLegs": true,
+     "hasStandings": false,
+     "id": "2",
+     "name": "Quarterfinals",
+     "slug": "quarterfinals",
+     "startDate": "2026-11-19T05:00:00.000+00:00",
+     "type": 14104
+    },
+    "types": {
+     "count": 6,
+     "items": [
+      {
+       "abbreviation": "League Phase",
+       "endDate": "2026-11-19T04:59:00.000+00:00",
+       "hasGroups": true,
+       "hasLegs": false,
+       "hasStandings": true,
+       "id": "1",
+       "name": "League Phase",
+       "slug": "league-phase",
+       "startDate": "2026-04-02T04:00:00.000+00:00",
+       "type": 14105
+      },
+      {
+       "abbreviation": "Quarterfinals",
+       "endDate": "2027-04-01T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": true,
+       "hasStandings": false,
+       "id": "2",
+       "name": "Quarterfinals",
+       "slug": "quarterfinals",
+       "startDate": "2026-11-19T05:00:00.000+00:00",
+       "type": 14104
+      },
+      {
+       "abbreviation": "Pro/Rel Playoffs",
+       "endDate": "2028-04-03T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": true,
+       "hasStandings": false,
+       "id": "3",
+       "name": "Promotion/Relegation Playoffs",
+       "slug": "promotionrelegation-playoffs",
+       "startDate": "2026-11-19T05:00:00.000+00:00",
+       "type": 14103
+      },
+      {
+       "abbreviation": "Semifinals",
+       "endDate": "2027-06-12T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": false,
+       "hasStandings": false,
+       "id": "4",
+       "name": "Semifinals",
+       "slug": "semifinals",
+       "startDate": "2027-04-01T04:00:00.000+00:00",
+       "type": 14102
+      },
+      {
+       "abbreviation": "3rd-Place Match",
+       "endDate": "2027-06-15T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": false,
+       "hasStandings": false,
+       "id": "5",
+       "name": "3rd-Place Match",
+       "slug": "3rd-place-match",
+       "startDate": "2027-06-12T04:00:00.000+00:00",
+       "type": 14101
+      },
+      {
+       "abbreviation": "Final",
+       "endDate": "2027-06-15T03:59:00.000+00:00",
+       "hasGroups": false,
+       "hasLegs": false,
+       "hasStandings": false,
+       "id": "6",
+       "name": "Final",
+       "slug": "final",
+       "startDate": "2027-06-12T04:00:00.000+00:00",
+       "type": 14100
+      }
+     ],
+     "pageCount": 1,
+     "pageIndex": 1,
+     "pageSize": 6
+    },
+    "year": 2026
+   },
+   "seasons": {},
+   "shortName": "UEFA Nations League",
+   "slug": "uefa.nations"
+  }
+ },
+ "teams": {
+  "nor": {
+   "abbreviation": "NOR",
+   "alternateColor": "C8102E",
+   "athletes": {},
+   "color": "C8102E",
+   "defaultLeague": {
+    "abbreviation": "UEFA Nations League",
+    "calendar": {},
+    "displayName": "UEFA Nations League",
+    "events": {},
+    "franchises": {},
+    "gender": "MALE",
+    "id": "2395",
+    "isTournament": true,
+    "logos": [
+     {
+      "height": 500,
+      "href": "https://a.espncdn.com/i/leaguelogos/soccer/500/2395.png",
+      "rel": [
+       "full",
+       "default"
+      ],
+      "width": 500
+     },
+     {
+      "height": 500,
+      "href": "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2395.png",
+      "rel": [
+       "full",
+       "dark"
+      ],
+      "width": 500
+     }
+    ],
+    "midsizeName": "UEFA.NATIONS",
+    "name": "UEFA Nations League",
+    "season": {
+     "abbreviation": "2026",
+     "displayName": "2026-27 UEFA Nations League",
+     "endDate": "2028-04-01T03:59:00.000+00:00",
+     "shortDisplayName": "2026-27 UEFA Nations League",
+     "startDate": "2026-06-01T04:00:00.000+00:00",
+     "type": {
+      "abbreviation": "Quarterfinals",
+      "endDate": "2027-04-01T03:59:00.000+00:00",
+      "hasGroups": false,
+      "hasLegs": true,
+      "hasStandings": false,
+      "id": "2",
+      "name": "Quarterfinals",
+      "slug": "quarterfinals",
+      "startDate": "2026-11-19T05:00:00.000+00:00",
+      "type": 14104
+     },
+     "types": {
+      "count": 6,
+      "items": [
+       {
+        "abbreviation": "League Phase",
+        "endDate": "2026-11-19T04:59:00.000+00:00",
+        "hasGroups": true,
+        "hasLegs": false,
+        "hasStandings": true,
+        "id": "1",
+        "name": "League Phase",
+        "slug": "league-phase",
+        "startDate": "2026-04-02T04:00:00.000+00:00",
+        "type": 14105
+       },
+       {
+        "abbreviation": "Quarterfinals",
+        "endDate": "2027-04-01T03:59:00.000+00:00",
+        "hasGroups": false,
+        "hasLegs": true,
+        "hasStandings": false,
+        "id": "2",
+        "name": "Quarterfinals",
+        "slug": "quarterfinals",
+        "startDate": "2026-11-19T05:00:00.000+00:00",
+        "type": 14104
+       },
+       {
+        "abbreviation": "Pro/Rel Playoffs",
+        "endDate": "2028-04-03T03:59:00.000+00:00",
+        "hasGroups": false,
+        "hasLegs": true,
+        "hasStandings": false,
+        "id": "3",
+        "name": "Promotion/Relegation Playoffs",
+        "slug": "promotionrelegation-playoffs",
+        "startDate": "2026-11-19T05:00:00.000+00:00",
+        "type": 14103
+       },
+       {
+        "abbreviation": "Semifinals",
+        "endDate": "2027-06-12T03:59:00.000+00:00",
+        "hasGroups": false,
+        "hasLegs": false,
+        "hasStandings": false,
+        "id": "4",
+        "name": "Semifinals",
+        "slug": "semifinals",
+        "startDate": "2027-04-01T04:00:00.000+00:00",
+        "type": 14102
+       },
+       {
+        "abbreviation": "3rd-Place Match",
+        "endDate": "2027-06-15T03:59:00.000+00:00",
+        "hasGroups": false,
+        "hasLegs": false,
+        "hasStandings": false,
+        "id": "5",
+        "name": "3rd-Place Match",
+        "slug": "3rd-place-match",
+        "startDate": "2027-06-12T04:00:00.000+00:00",
+        "type": 14101
+       },
+       {
+        "abbreviation": "Final",
+        "endDate": "2027-06-15T03:59:00.000+00:00",
+        "hasGroups": false,
+        "hasLegs": false,
+        "hasStandings": false,
+        "id": "6",
+        "name": "Final",
+        "slug": "final",
+        "startDate": "2027-06-12T04:00:00.000+00:00",
+        "type": 14100
+       }
+      ],
+      "pageCount": 1,
+      "pageIndex": 1,
+      "pageSize": 6
+     },
+     "year": 2026
+    },
+    "seasons": {},
+    "shortName": "UEFA Nations League",
+    "slug": "uefa.nations"
+   },
+   "displayName": "Norway",
+   "franchise": {},
+   "groups": {},
+   "id": "464",
+   "isActive": true,
+   "isAllStar": false,
+   "isNational": true,
+   "location": "Norway",
+   "logos": [
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/teamlogos/countries/500/nor.png",
+     "rel": [
+      "full",
+      "default"
+     ],
+     "width": 500
+    },
+    {
+     "height": 500,
+     "href": "https://a.espncdn.com/i/teamlogos/countries/500-dark/nor.png",
+     "rel": [
+      "full",
+      "dark"
+     ],
+     "width": 500
+    }
+   ],
+   "name": "Norway",
+   "record": {},
+   "shortDisplayName": "Norway",
+   "slug": "nor",
+   "venue": {
+    "address": {
+     "city": "Oslo",
+     "country": "Norway"
+    },
+    "fullName": "Ullevaal Stadion",
+    "id": "1392"
+   }
+  }
+ }
+}
