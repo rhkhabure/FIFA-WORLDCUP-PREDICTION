@@ -36,7 +36,7 @@ Copy `.env.example` to `.env` in the project root and fill in your keys:
 ```
 FOOTBALLDATA_ORG_KEY=your_key_from_football-data.org
 BBS_API_KEY=your_key_from_bigballssports.com
-PARSE_BOT_KEY=your_key_from_parse.bot    # optional — used for lineups
+PARSE_BOT_KEY=your_key_from_parse.bot    # optional — lineup fallback only
 ADMIN_API_TOKEN=use_a-long-random-secret
 ALLOWED_HOSTS=localhost,127.0.0.1
 FAN_VOTE_RETENTION_DAYS=90
@@ -46,7 +46,7 @@ PUBLIC_BASE_URL=http://localhost:8000
 **Getting the keys:**
 - **football-data.org** — free tier, sign up at https://www.football-data.org/client/register. Gives you PL finished scores and fixtures.
 - **Big Balls Sports** — used for La Liga live data. Contact bigballssports.com for a key.
-- **parse.bot** — used for FotMob lineups. This is a paid service with a credit system; the dashboard works without it but the pitch will show dots instead of confirmed player names.
+- **parse.bot** — optional FotMob lineup fallback. Pregame lineups come from ESPN's public API, which needs no key. FotMob has rejected parse.bot's scraper since about 2026-11-30, so this key currently adds nothing.
 
 ---
 
@@ -92,7 +92,7 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000
 Open `http://localhost:8000` in your browser. Keep this terminal open while you use the dashboard. To develop and automatically reload after editing files, use `--reload` instead; do not use that development option when sharing the site.
 
 **What happens at startup:**
-1. `football_v4.pth` loads into memory (neural net, ~1 second)
+1. `football_v5.pth` loads into memory (live neural net, ~1 second)
 2. FPL bootstrap is fetched and cached (PL team names + fixtures)
 3. The prediction logging job is scheduled to run every 30 minutes
 4. The first prediction job cycle runs immediately
@@ -321,8 +321,11 @@ A module-level import is missing. Check the error name against `routes/match.py`
 **`[fpl] fetch failed for bootstrap — serving stale cache`**
 FPL is temporarily blocking the IP. The dashboard serves stale cache and recovers automatically within a few hours. All functionality continues working.
 
-**`FotMob HTTP 402 on get_matches_by_date: Payment Required`**
-parse.bot credits exhausted. Lineups will show placeholder dots instead of confirmed player names. Scores and odds are unaffected — they come from fd.org and BBS respectively.
+**`FotMob HTTP 402` or `HTTP 503` on parse.bot calls**
+The FotMob fallback is unavailable: credits are exhausted, or FotMob is rejecting parse.bot. Lineups still come from ESPN; scores and odds are unaffected.
+
+**Lineup attempts end `lineup_not_confirmed`**
+ESPN has not published the starting XIs yet; they usually appear about an hour before kickoff. The job retries inside the 90-minute pregame window.
 
 **Prediction history not updating**
 Results come from fd.org's free tier which has a delay of several hours. Results are checked every 30 minutes automatically. If a result is still missing after 24 hours, check whether fd.org has the match under `season=2026` for PL.
@@ -352,7 +355,12 @@ neural-network weights or static prior file. For a deliberate offline refresh:
    `v4_backend/notebooks/train_v4_neural.ipynb` and
    `v4_backend/validate_v4_neural.py`.
 5. Keep the model checkpoint and scaler together:
-   `v4_backend/notebooks/v4_backend/models/football_v4.pth` and `scaler_v4.pkl`.
+   `v4_backend/notebooks/v4_backend/models/football_v5.pth` and `scaler_v5.pkl`.
+   The current network v5 was rebuilt with
+   `v4_web/scripts/rebuild_football_live_candidate.py`. That script uses real
+   goal minutes from ESPN and runs on the GPU training venv; prefer it over
+   the notebook, whose 44/75 goal approximation caused the problems that v5
+   fixed.
    The priors are loaded from `v4_backend/v4_priors.json`.
 6. Compare against a chronologically separate holdout before deploying, then
    restart the dashboard to load the artifacts.
@@ -363,9 +371,10 @@ recorded 2026 model metrics and the adaptive-factor acceptance gate are in
 [`FOOTBALL_MODEL.md`](FOOTBALL_MODEL.md).
 
 The NBA prediction system uses a separate pregame Elo model and a live
-16-feature neural classifier. Its deployed training artifacts are loaded at
-startup; this checkout does not include the NBA neural-network training script
-or a fully versioned training-data manifest, so NBA retraining is not a
-documented one-command workflow. The exact feature meanings, probability
+14-feature neural classifier (v4). The training rows can be rebuilt from Kaggle
+v57 (`scripts/rebuild_nba_training_features.py`). Retraining uses
+`scripts/train_nba_live_candidate.py`: `--stage features` with the app Python,
+then `--stage train` with the GPU venv. Promotion follows the gates in
+`docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md`. The exact feature meanings, probability
 calculation, season-held-out evaluation, result-driven Elo adjustment, and
 known training-provenance gaps are recorded in [`NBA_MODEL.md`](NBA_MODEL.md).

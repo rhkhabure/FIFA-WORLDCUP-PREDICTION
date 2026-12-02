@@ -369,10 +369,30 @@ hub logs newly settled NBA results. It does not run as an optimizer on every
 live-poll request. The accepted ratings feed both future pregame Elo estimates
 and the Elo features used by the live network.
 
-### 6.3 Current local result-driven evaluation
+### 6.3 Current evaluation (2026-12-02)
 
-The local `v4_web/predictions.db` recorded an accepted evaluation on
-**2026-11-06**:
+**Pregame Elo (P6.1 walk-forward evaluation, `scripts/evaluate_nba_elo_candidates.py`).**
+The incumbent pregame Elo never applied the 2025-26 results and carries no
+season regression. It is badly over-confident this season:
+
+| Test | Candidate (K 15, home advantage 50, carry 0.67, margin of victory) | Incumbent |
+|---|---|---|
+| 2025-26 Brier | 0.208 | 0.255 |
+| 2026-27 Brier | 0.227 | 0.275 |
+| 2026-27 ECE | 0.118 (fails the 0.03 gate) | 0.158 |
+
+On 108 verified logged 2026-27 rows the candidate scored 0.252, a coin flip
+0.250 and the logged incumbent 0.315. The home-win rate this season is 46 %
+(verified). Owner decision: keep the incumbent with the pregame caveat on
+display, and re-run the evaluation every two weeks.
+
+**Live network.** v4 replaced v3 on 2026-12-02. On unseen 2025-26, v4 scores
+Brier 0.148 (ECE 0.007). v3 as it was served scores 0.166 and is over-confident
+by 5.5 points in the 0.7–0.8 band. Daily monitoring:
+`scripts/monitor_promotions.py`.
+
+**Earlier record.** The local `v4_web/predictions.db` recorded an accepted
+evaluation on **2026-11-06**:
 
 | Eligible settled games | Baseline Brier → candidate | Baseline log-loss → candidate | Candidate accuracy | Decision |
 |---:|---:|---:|---:|---|
@@ -392,10 +412,10 @@ change as games are settled or corrected.
   not forecast future scoring possessions and does not receive sportsbook
   odds, player identities, box-score statistics, or the pregame Elo
   probability as a separate feature.
-- Availability fields exist but currently arrive as zero from the dashboard's
-  live route; they should not be described as active injury/player adjustments.
-- The current route marks all matches as non-playoff. That feature does not
-  currently distinguish postseason context in production.
+- Availability fields were always zero in training and serving. Live network
+  v4 no longer uses them.
+- Since v4, `is_playoffs` is the true value (game id prefix 004); v3 always
+  received 0.
 - Possession is inferred from the last scoring team, which can be wrong after
   turnovers, rebounds, timeouts, or other intervening events. The missing-PBP
   path substitutes a neutral value and zero bonus/lead-change features.
@@ -404,9 +424,10 @@ change as games are settled or corrected.
 - The stored validation and walk-forward scores describe historical snapshots.
   Consecutive snapshots within the same game are correlated, so snapshot count
   must not be interpreted as the same number of independent games.
-- The Elo update only has results in the site's prediction database. A game
-  that was never logged before tip-off may be absent from the baseline/update
-  comparison.
+- The pregame Elo update only has results in the site's prediction database.
+  A game that was never logged before tip-off may be missing from it. The live
+  network's feature Elo does not have this gap: it syncs every final result
+  from the NBA scoreboard.
 - The local historical profile database and current provider feeds have
   separate coverage and freshness boundaries; those records do not
   automatically refresh the trained model.

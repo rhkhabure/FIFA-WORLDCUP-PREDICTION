@@ -9,14 +9,14 @@ integrations, architecture decisions, and known limitations.
 ## Table of contents
 
 1. [System overview](#1-system-overview)
-2. [Mathematical models](#2-mathematical-models)
+2. [Models (summary)](#2-models-summary)
 3. [Data pipeline](#3-data-pipeline)
 4. [API integrations](#4-api-integrations)
 5. [Application architecture](#5-application-architecture)
 6. [Pages and routes](#6-pages-and-routes)
 7. [Database schema](#7-database-schema)
 8. [Key constants and configuration](#8-key-constants-and-configuration)
-9. [Model performance](#9-model-performance)
+9. [Model performance and current status](#9-model-performance-and-current-status)
 10. [Known issues and limitations](#10-known-issues-and-limitations)
 11. [Architecture decisions log](#11-architecture-decisions-log)
 
@@ -27,9 +27,9 @@ integrations, architecture decisions, and known limitations.
 The system has two layers:
 
 **Mathematical engines** — football uses Dixon–Coles (DC) for pre-match
-probabilities and an 11→40→20→3 PyTorch classifier for live match-state
-probabilities. The NBA dashboard uses Elo before tip-off and a 16-feature
-PyTorch classifier during games. Separate, result-driven rating layers can
+probabilities and an 8→40→20→3 PyTorch classifier (live network v5) for live
+match-state probabilities. The NBA dashboard uses Elo before tip-off and a
+14-feature PyTorch classifier (live network v4) during games. Separate, result-driven rating layers can
 adjust football DC factors or NBA Elo ratings when their walk-forward
 evaluations pass scoring-rule gates; neither retrains neural-network weights.
 
@@ -43,7 +43,7 @@ for the full equations, feature definitions, training procedure and current
 adaptive-rating status.
 
 The NBA model has its own lifecycle and feature contract; see
-[`NBA_MODEL.md`](NBA_MODEL.md) for its probability equations, all 16 inputs,
+[`NBA_MODEL.md`](NBA_MODEL.md) for its probability equations, its inputs,
 training artifacts and temporal test folds, result-driven Elo adjustment, and
 documented provenance gaps.
 
@@ -653,7 +653,7 @@ routes in a controlled staging environment. Do not treat this small utility as
 a capacity guarantee or run it against production without an approved test
 window.
 
-### 1.8 Privacy and fan voting
+### 1.14 Privacy and fan voting
 
 Fan voting is an optional feature and is not required to browse the site. The
 front end requests explicit opt-in before it creates or reads the random
@@ -677,7 +677,7 @@ route for requests or ODPC complaints.
 
 ---
 
-### 1.9 SEO and sharing metadata
+### 1.15 SEO and sharing metadata
 
 The shared `base.html` template emits a page title, meta description,
 canonical URL, Open Graph tags, Twitter summary metadata, and `WebSite`
@@ -690,7 +690,7 @@ hostname if the public domain changes.
 provider-backed endpoints, administrative data, and fan-vote APIs are not
 included in the sitemap.
 
-### 1.10 Public information and responsible-use pages
+### 1.16 Public information and responsible-use pages
 
 `/about`, `/contact`, and `/disclaimer` provide the operator identity,
 feedback/privacy contact, and a short responsible-use notice. The disclaimer
@@ -721,7 +721,7 @@ Football league cards use separate final-matchday targets for the supported
 2026/27 calendars and display the countdown in high-contrast white text.
 Update those dates when official future-season calendars are published.
 
-### 1.11 Accessibility and frontend asset delivery
+### 1.17 Accessibility and frontend asset delivery
 
 The shared layout uses explicit keyboard focus outlines, stronger light-mode
 contrast for labels and values, tabular numeric figures, empty alternative text
@@ -776,7 +776,7 @@ and the playoff panel uses the locally stored
 `static/larry-obrien-trophy.svg` illustration. The asset is by Xander89 and is
 used under CC BY-SA 3.0 from Wikimedia Commons.
 
-### 1.12 Deployment and rollback
+### 1.18 Deployment and rollback
 
 The Render service definition uses `/health/ready` as its health check. This
 requires the process, both model artifacts, and both SQLite stores to be ready
@@ -812,7 +812,7 @@ silently running old code against an unknown schema.
 
 ---
 
-## 2. Mathematical models
+## 2. Models (summary)
 
 The football prediction system is documented in detail in
 [`FOOTBALL_MODEL.md`](FOOTBALL_MODEL.md). In summary:
@@ -821,9 +821,10 @@ The football prediction system is documented in detail in
   goal rates and a 1X2 scoreline distribution; a bounded history-driven
   attack/concession factor is applied only for leagues where walk-forward
   validation accepts it.
-- **Live:** the 11-feature neural classifier consumes score, minute and
-  normalized DC-strength features. It does not consume xG. Stored validation
-  indicates that it belongs in the live role, not the pre-match role.
+- **Live:** the 8-feature neural classifier (v5, since 2026-12-02) consumes
+  score, minute and normalized DC-strength features. It was trained on real
+  goal minutes (ESPN) and does not consume xG or lead changes. It is used only
+  after kickoff.
 - **Optional lineup panel:** manually assigned key-player weights adjust
   expected goals when confirmed lineups are available; this remains a
   heuristic, separate from both trained models.
@@ -831,10 +832,11 @@ The football prediction system is documented in detail in
 The NBA prediction system is documented in detail in
 [`NBA_MODEL.md`](NBA_MODEL.md). In summary, pregame probabilities come from
 Elo ratings with a 100-point home-court advantage; live probabilities come
-from a calibrated 16-feature neural classifier. A separate chronological Elo
-replay can replace the baseline ratings after at least 30 settled games and
-only when Brier score improves without worsening log-loss. The Elo replay
-does not retrain the live classifier.
+from a 14-feature neural classifier (v4, since 2026-12-02). Its Elo inputs come
+from a separate feature Elo kept on its training rule (`nba_feature_elo.py`).
+A chronological replay of the pregame Elo can replace its baseline ratings
+after at least 30 settled games, and only when Brier score improves without
+worsening log loss. Neither Elo retrains the live classifier.
 
 ### 2.1 Monte Carlo simulation
 
@@ -853,24 +855,6 @@ does not retrain the live classifier.
 - Each simulation: sample a scoreline from Poisson(λ), Poisson(μ) for every remaining fixture, accumulate points
 - Output: median final table with P10/P90 range, title/top 4/relegation probabilities per team
 - 10,000 simulations, ~1.5 seconds
-
-### 2.2 Sports loading experience
-
-The shared page shell provides a sports-focused loading overlay for key page
-transitions and long-running simulations. Football pages show an animated ball
-crossing a pitch, while NBA pages show a basketball crossing a half-court.
-Navigation loading is delayed briefly to prevent flicker on fast responses.
-The loader exposes live status text, sets `aria-busy` while active, and disables
-motion through a static presentation when `prefers-reduced-motion` is enabled.
-
-### 2.3 Public information pages
-
-The shared footer links to the public About, Contact, Privacy, Terms of Use,
-Disclaimer, Data Sources, and Accessibility pages. These pages identify Melios
-Dira as the operator, explain the information-only purpose of the service,
-describe optional fan-voting data, provide attribution and data limitations,
-and publish the privacy/contact route. The model methodology remains a
-secondary technical reference rather than a front-facing navigation item.
 
 ---
 
@@ -941,6 +925,12 @@ saves `football_v4.pth` plus `scaler_v4.pkl`. It does not train from live xG.
 See [`FOOTBALL_MODEL.md`](FOOTBALL_MODEL.md) for all parameters and recorded
 validation results.
 
+The 44/75 approximation taught that network that leads never change. The
+serving network is therefore v5, rebuilt in P6.3 with
+`v4_web/scripts/fetch_espn_goal_timelines.py` (real goal minutes from ESPN)
+and `rebuild_football_live_candidate.py` (same match split, GPU training).
+v5 saves `football_v5.pth` and `scaler_v5.pkl`.
+
 ### 3.4 Live data flow (runtime)
 
 ```
@@ -959,10 +949,21 @@ football-data.org (FOOTBALLDATA_ORG_KEY)
     Bundesliga, Ligue 1)
   → Prediction job: log pre-match estimates and settle results
 
+ESPN public soccer API (no key)
+  → Pregame lineups (primary since 2026-12-02)
+  → Schedule: corrects logged kickoffs (placeholders, reschedules)
+
 FotMob via parse.bot (PARSE_BOT_KEY)
-  → Confirmed lineups (home/away starting XI + formation)
-  → Live scores during match (xG, scoreline, status; xG is not a neural-net input)
-  → Note: credit-based, gets exhausted during development
+  → Lineup fallback, used only when ESPN cannot identify the match
+  → Rejected upstream (HTTP 401) since about 2026-11-30
+
+NBA stats API via nba_api (no key)
+  → Scoreboard, live game state, play-by-play
+  → Hourly results sync into nba_game_results (feature Elo)
+
+Server-side live capture (live_capture.py)
+  → Football every 150 s, NBA every 180 s
+  → One feature-provenance vector per game per time bucket
 
 TheSportsDB (key "3", free)
   → Player cutout photos
@@ -982,12 +983,17 @@ TheSportsDB (key "3", free)
 **Endpoints used:**
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /competitions/PL/matches?status=FINISHED&season={current}` | PL finished scores for the current season |
-| `GET /competitions/PL/standings?season={current}` | Current PL table (for season simulator) |
+| `GET /competitions/{code}/matches` | Fixtures and finished scores (`PL`, `SA`, `BL1`, `FL1`) |
+| `GET /competitions/{code}/standings` | League tables (PL season simulator, league pages) |
+| `GET /competitions/{code}/teams` | Team lists and crests |
 | `GET /matches/{match_id}` | Single match detail (not reliable on free tier) |
 
 **Key facts:**
-- Free tier: 10 requests/minute, PL only
+- Free tier: 10 requests/minute; it covers the major European leagues. This
+  app uses it for the Premier League, Serie A, Bundesliga and Ligue 1 (La Liga
+  comes from BBS).
+- No live minute is reported; the live capture estimates it from kickoff and
+  flags those vectors `minute_estimated_from_kickoff`
 - Uses the season start year: 2026/27 → `season=2026`; the client selects it dynamically
 - Returns team names with `FC` suffix (e.g. `"Arsenal FC"`) — stripped in `norm()` before matching
 - Score updates are delayed by several hours on the free tier
@@ -1042,9 +1048,9 @@ TheSportsDB (key "3", free)
 
 ### 4.4 FotMob via parse.bot
 
-**Base URL:** `https://parse.bot/api`
+**Base URL:** `https://api.parse.bot/scraper/<scraper id>` (see `fotmob.py`)
 
-**Auth:** `Authorization: Bearer {PARSE_BOT_KEY}` header
+**Auth:** `X-API-Key: {PARSE_BOT_KEY}` header
 
 **Endpoints used:**
 | Endpoint | Purpose | Credits |
@@ -1056,9 +1062,14 @@ TheSportsDB (key "3", free)
 **Key facts:**
 - Credit-based — burns quickly during development (get_matches_by_date = 3 credits × many hot reloads)
 - Without credits: lineup pitch shows dots; xG chart falls back to DC expected goals
-- The date cache is stored in `_lineup_cache` (in-memory only — restarts clear it and burn credits)
+- Responses (date feed, lineups) are persisted in `provider_api_cache`, so
+  restarts do not refetch them
 
-**Status as of September 2026:** Credits exhausted. FPL/BBS cover most functionality. Lineups not available until credits are topped up or a replacement API is found.
+**Status (2026-12-02):** since about 2026-11-30 parse.bot returns HTTP 503
+with `upstream_status_code` 401, because FotMob rejects its scraper, for both
+`get_matches_by_date` and `get_match_lineup`. The key itself is accepted.
+FotMob is kept only as a lineup fallback when ESPN cannot identify a match
+(`prediction_job.resolve_lineup`).
 
 **Client:** `v4_web/fotmob.py`
 
@@ -1086,6 +1097,43 @@ TheSportsDB (key "3", free)
 
 ---
 
+### 4.6 ESPN public soccer API
+
+**Base URL:** `https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}`
+(`eng.1`, `esp.1`, `ita.1`, `ger.1`, `fra.1`)
+
+**Auth:** none
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /scoreboard?dates=YYYYMMDD` | Finds the ESPN event for a fixture; confirmed kickoff times (`timeValid`) |
+| `GET /summary?event={id}` | Both rosters with a `starter` flag and the formation (pregame lineups) |
+| `GET /scoreboard?dates=YYYYMM` | One league-month of goal details (P6.3 training timelines) |
+
+**Key facts:**
+- Unofficial API, so it may change without notice. Parsing is defensive: an
+  unexpected payload is logged as an attempt and never raises.
+- Lineups usually appear about an hour before kickoff; confirmed lineups are
+  kept, and an empty roster is retried after 10 minutes.
+- Own goals are credited to the team that benefits.
+- The scoreboard is cached per league and date for 6 hours in
+  `provider_api_cache`.
+
+**Clients:** `v4_web/espn_lineups.py`, `v4_web/fixture_times.py`
+
+---
+
+### 4.7 NBA stats API (results sync)
+
+The NBA capture job calls `nba_feature_elo.refresh` at most hourly. It fetches
+`ScoreboardV3` for every date since the season started (later runs start 2
+days before the latest stored result). Final results go into
+`nba_game_results`, which feeds the live network's feature Elo. Official
+scores take precedence over the app's own result log, which can hold an
+early score.
+
+---
+
 ## 5. Application architecture
 
 ### 5.1 File structure
@@ -1095,14 +1143,25 @@ v4_web/
 ├── main.py              # FastAPI app, lifespan startup and routes
 ├── constants.py         # Shared constants: EAT, DRAW_PROPENSITY, LEAGUE_FILTERS, LEAGUE_MAP
 ├── routes/
-│   └── match.py         # /match, /live/{id}, /api/simulate/* (APIRouter)
-├── [data clients]       # bbs.py, footballdata.py, fotmob.py, fpl.py, thesportsdb.py
-├── model_updates.py     # Walk-forward football factors and NBA Elo evaluation
-├── [model modules]      # lineup_adjustment.py, simulate.py, feature_builder.py
+│   ├── match.py         # /match, /live/{id}, /api/simulate/* (APIRouter)
+│   └── nba.py           # /nba/* (APIRouter, prefix /nba)
+├── [data clients]       # bbs.py, footballdata.py, fpl.py, thesportsdb.py,
+│                        # espn_lineups.py, fotmob.py (fallback), nba_api_client.py
+├── model_contract.py    # Fail-closed football/NBA feature contracts
+├── model_updates.py     # Walk-forward football factors and NBA pregame Elo evaluation
+├── nba_model.py         # NBA live network v4 + pregame Elo
+├── nba_feature_elo.py   # Training-rule Elo inputs for the NBA live network
+├── [model modules]      # lineup_adjustment.py, simulate.py, feature_builder (v4_backend)
 ├── [render modules]     # scoreline_matrix.py, timeline.py, utils.py
-├── [persistence]        # predictions.py, prediction_job.py
+├── [persistence]        # predictions.py, nba_predictions.py, feature_provenance.py, db_paths.py
+├── [jobs]               # prediction_job.py, fixture_times.py, live_capture.py
+├── scripts/             # Audits, evaluations, rebuilds, monitoring, backups (not imported by the app)
 └── templates/           # Jinja2 HTML
 ```
+
+`app.py` and `common.py` in the repository root are the legacy Streamlit World
+Cup app from before V4. `v4_web` does not import them. No `railway.toml` or
+other hosting manifest is maintained while hosting is shelved.
 
 ### 5.2 Startup sequence (`lifespan` in `main.py`)
 
@@ -1120,7 +1179,10 @@ v4_web/
 9. Call `match_setup(...)` — passes model globals into `routes/match.py`
 10. Warm FPL cache (bootstrap + fixtures)
 11. Schedule the prediction job (startup and every 30 minutes)
-12. Yield (server is live)
+12. Start the live capture loops (football 150 s, NBA 180 s) unless
+    `LIVE_CAPTURE_ENABLED=0`; the NBA loop also syncs results and refreshes
+    the feature Elo at most hourly
+13. Yield (server is live); shutdown cancels the capture tasks
 
 ### 5.3 Match route globals
 
@@ -1151,8 +1213,13 @@ def setup(p_db, model, ...):
 **Each cycle:**
 1. Fetch upcoming PL fixtures (FPL), La Liga (BBS), and Serie A/Bundesliga/
    Ligue 1 (football-data.org) → log new DC predictions to SQLite.
-2. Where available, fetch confirmed lineups and save a separate heuristic
-   lineup-adjusted snapshot. Serie A lineup adjustments are disabled.
+   (1z) Correct logged kickoffs from ESPN's schedule (`fixture_times.py`) for
+   unsettled fixtures in the next 10 days. Started or settled matches are
+   never changed, and the first logged kickoff is kept.
+2. For fixtures inside the 90-minute pregame window, fetch confirmed lineups
+   (ESPN first, FotMob fallback) and save a separate heuristic lineup-adjusted
+   snapshot. Snapshots at or after kickoff are refused. Serie A lineup
+   adjustments are disabled.
 3. Check unresolved past predictions (kickoff > 2 hours ago) → fill in final
    scores from football-data.org or BBS, depending on competition.
 4. Save match snapshots (score, status, colours) for the match/history pages.
@@ -1160,7 +1227,7 @@ def setup(p_db, model, ...):
 **Result resolution flow:**
 ```
 Prediction DB (unresolved, kickoff > 2hr ago)
-  PL / Serie A / Bundesliga → find_finished_match_by_teams() → fd.org competition cache
+  PL / Serie A / Bundesliga / Ligue 1 → find_finished_match_by_teams() → fd.org competition cache
   La Liga                   → bbs.get_match_detail(uuid) → BBS API
   → log_result(match_id, result, home_goals, away_goals)
 ```
@@ -1171,29 +1238,63 @@ Prediction DB (unresolved, kickoff > 2hr ago)
 
 ### 6.1 Route map
 
+Generated from the route decorators in `main.py`, `routes/match.py` and `routes/nba.py` (2026-12-02). `/admin/*` needs `ADMIN_API_TOKEN`.
+
 | Method | Path | Handler | File |
 |--------|------|---------|------|
-| GET | `/` | `home_page` | main.py |
-| GET | `/match` | `match` | routes/match.py |
-| GET | `/live/{match_id}` | `live_poll` | routes/match.py |
+| GET | `/health` | `health` | main.py |
+| GET | `/health/live` | `health_live` | main.py |
+| GET | `/health/ready` | `health_ready` | main.py |
+| GET | `/privacy` | `privacy_page` | main.py |
+| GET | `/about` | `about_page` | main.py |
+| GET | `/contact` | `contact_page` | main.py |
+| GET | `/disclaimer` | `disclaimer_page` | main.py |
+| GET | `/terms` | `terms_page` | main.py |
+| GET | `/data-sources` | `data_sources_page` | main.py |
+| GET | `/accessibility` | `accessibility_page` | main.py |
+| GET | `/robots.txt` | `robots_txt` | main.py |
+| GET | `/sitemap.xml` | `sitemap_xml` | main.py |
+| GET | `/api/fan-vote/{match_id}` | `fan_vote_summary` | main.py |
+| POST | `/api/fan-vote/{match_id}` | `submit_fan_vote` | main.py |
 | GET | `/crest/{team_name}` | `crest_proxy` | main.py |
-| GET | `/teams` | `teams_page` | main.py |
+| GET | `/teams` | `teams_hub` | main.py |
 | GET | `/teams/laliga` | `teams_laliga` | main.py |
+| GET | `/teams/seriea` | `teams_seriea` | main.py |
+| GET | `/league-team` | `league_team_page` | main.py |
 | GET | `/team/{team_id}` | `team_profile` | main.py |
+| GET | `/admin/run-predictions` | `admin_run_predictions` | main.py |
+| GET | `/admin/predictions-status` | `admin_predictions_status` | main.py |
+| GET | `/admin/cache-status` | `admin_cache_status` | main.py |
+| GET | `/admin/metrics` | `admin_metrics` | main.py |
 | GET | `/player` | `player_page` | main.py |
-| GET | `/history` | `history_page` | main.py |
 | GET | `/tournament` | `tournament_page` | main.py |
-| GET | `/league/{league_key}` | redirect | main.py |
+| GET | `/history` | `history_page` | main.py |
+| GET | `/` | `hub` | main.py |
+| GET | `/league/{league_key}` | `league_page` | main.py |
+| GET | `/live/{match_id}` | `live_poll` | routes/match.py |
 | POST | `/api/simulate/cl` | `api_simulate_cl` | routes/match.py |
 | POST | `/api/simulate/pl` | `api_simulate_pl` | routes/match.py |
-| GET | `/admin/run-predictions` | `admin_run` | main.py |
-| GET | `/admin/cache-status` | `admin_cache` | main.py |
+| GET | `/match` | `match` | routes/match.py |
+| GET | `/nba` | `nba_hub` | routes/nba.py |
+| GET | `/nba/match` | `nba_match` | routes/nba.py |
+| GET | `/nba/lineup/{game_id}` | `nba_lineup` | routes/nba.py |
+| GET | `/nba/flow/{game_id}` | `nba_game_flow` | routes/nba.py |
+| GET | `/nba/api/fan-vote/{game_id}` | `nba_fan_vote_summary` | routes/nba.py |
+| POST | `/nba/api/fan-vote/{game_id}` | `nba_submit_fan_vote` | routes/nba.py |
+| GET | `/nba/history` | `nba_history` | routes/nba.py |
+| GET | `/nba/teams` | `nba_teams` | routes/nba.py |
+| GET | `/nba/team/{team_id}` | `nba_team_profile` | routes/nba.py |
+| GET | `/nba/player/{player_id}` | `nba_player_profile` | routes/nba.py |
+| GET | `/nba/live/{game_id}` | `nba_live_poll` | routes/nba.py |
+| GET | `/nba/curve/{game_id}` | `nba_curve` | routes/nba.py |
+| GET | `/nba/debug` | `nba_debug` | routes/nba.py |
 
 ### 6.2 League routing
 
 ```
 /league/pl        → RedirectResponse("/match")
 /league/laliga    → RedirectResponse("/match?league=laliga")
+/league/{bundesliga|seriea|ligue1} → RedirectResponse("/match?league=...")
 /match?league=pl  → PL match page (FPL + fd.org)
 /match?league=laliga → La Liga match page (BBS)
 /match?match_id=bbs_{UUID}&league=laliga → specific La Liga match
@@ -1216,20 +1317,42 @@ GET /match?league=laliga&match_id=bbs_abc123
    - match_id is numeric → fd.org finished cache
    - No match_id → most recent BBS match (today's if available)
 4. Compute DC odds: dc_pregame(home, away, league)
-5. Fetch lineup (FotMob if credits available)
+5. Fetch lineup (ESPN; FotMob fallback)
 6. If lineup available: compute adj_dc odds via compute_lineup_adjusted_odds()
 7. Generate pitch SVG with jersey shapes + player names
 8. Generate scoreline matrix SVG
 9. Render match.html with all context
 ```
 
+### 6.4 Sports loading experience
+
+The shared page shell provides a sports-focused loading overlay for key page
+transitions and long-running simulations. Football pages show an animated ball
+crossing a pitch, while NBA pages show a basketball crossing a half-court.
+Navigation loading is delayed briefly to prevent flicker on fast responses.
+The loader exposes live status text, sets `aria-busy` while active, and disables
+motion through a static presentation when `prefers-reduced-motion` is enabled.
+
+### 6.5 Public information pages
+
+The shared footer links to the public About, Contact, Privacy, Terms of Use,
+Disclaimer, Data Sources, and Accessibility pages. These pages identify Melios
+Dira as the operator, explain the information-only purpose of the service,
+describe optional fan-voting data, provide attribution and data limitations,
+and publish the privacy/contact route. The model methodology remains a
+secondary technical reference rather than a front-facing navigation item.
+
 ---
 
 ## 7. Database schema
 
-**File:** `v4_web/data/predictions.db` (SQLite)
+Two SQLite databases, each overridable by environment variable (`db_paths.py`):
+- football: `v4_web/data/predictions.db` (`FOOTBALL_PREDICTIONS_DB_PATH`);
+- NBA: `v4_web/predictions.db` (`NBA_PREDICTIONS_DB_PATH`).
 
-**Table: `predictions`**
+Both are backed up daily by the "MeliosDira DB backup" task.
+
+**Football table: `predictions`**
 
 | Column | Type | Description |
 |--------|------|-------------|
@@ -1255,6 +1378,12 @@ GET /match?league=laliga&match_id=bbs_abc123
 | `actual_hg` | INT | Final home goals |
 | `actual_ag` | INT | Final away goals |
 | `pre_logged_at` | TEXT | Timestamp when prediction was logged |
+| `pre_input_metadata` | TEXT | JSON: DC inputs, aliases, prior fallbacks, priors hash |
+| `adj_logged_at` | TEXT | When the lineup-adjusted snapshot was saved (always before kickoff) |
+| `adj_status` / `adj_reason` | TEXT | Adjustment outcome (`complete`, `unavailable`, `rejected`) and reason |
+| `adj_source` / `adj_source_at` | TEXT | Lineup provider (`espn`, `fotmob`) and time |
+| `kickoff_logged_utc` | TEXT | First kickoff logged, kept when a kickoff is corrected |
+| `kickoff_source` / `kickoff_updated_at` | TEXT | Source and time of the last kickoff correction |
 | `result_logged_at` | TEXT | Timestamp when result was filled in |
 
 The same database contains `football_rating_state` (accepted factor snapshots
@@ -1262,6 +1391,20 @@ keyed by league, season and priors hash) and `model_update_evaluations`
 (sample size, baseline/candidate Brier and log-loss, candidate accuracy,
 acceptance flag and parameter values). See [`FOOTBALL_MODEL.md`](FOOTBALL_MODEL.md)
 for the formulas and the dated local evaluation.
+
+**Other tables**
+
+| Table | Database | Purpose |
+|-------|----------|---------|
+| `feature_provenance` | both | One row per model input vector: kind, model version, schema hash, values, source metadata, captured/generated/cutoff times, missing/fallback flags; deduplicated by `dedup_key` (game × time bucket) |
+| `capture_runs` | both | Uptime log of each live-capture run (candidates, live games, vectors written, errors) |
+| `adjustment_attempts` | football | Every lineup attempt with status, reason, source, provider id, latency, cache age |
+| `provider_api_cache` | football | Persisted provider responses (FotMob, ESPN scoreboards and summaries) |
+| `match_snapshots` | football | Rendered match-page state for finished games |
+| `football_fan_votes` / `nba_fan_votes` | each | Hashed fan votes (retention-limited) |
+| `nba_game_results` | NBA | Official final results synced from the NBA scoreboard (feature Elo source) |
+| `nba_elo_state` | NBA | Pregame Elo replay state and acceptance |
+| NBA `predictions` | NBA | Pregame probabilities, results, Brier, and game-time/pregame provenance fields |
 
 ---
 
@@ -1305,6 +1448,22 @@ LEAGUE_CONTEXTS   # dict — per-league theme (colours, name, gamma)
 
 ## 9. Model performance and current status
 
+**Current (2026-12-02):**
+- **Football live network v5.** Brier 0.447 on 2025/26 and 0.415 on 2026/27
+  so far, against 0.516 and 0.483 for the previous network. ECE is 0.01–0.02.
+- **NBA live network v4.** Brier 0.148 on unseen 2025-26, against 0.166 for
+  v3 as served. ECE is 0.007.
+- **Pregame models.** Both pregame models remain the incumbents.
+  - The football Dixon–Coles candidate (P6.2) and the NBA Elo candidate (P6.1)
+    are better, but both fail the 2026/27 calibration gate.
+  - The football draw boost (+0.10) over-predicts draws: 33.5 % predicted
+    against 25.5 % actual in 2025/26.
+- **Monitoring.** The promoted live models are checked daily against their
+  rollback criteria by `scripts/monitor_promotions.py`. See
+  `docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md`.
+
+**Historical (before 2026-12-02):**
+
 The stored 2526 holdout report found 49.8% accuracy and 19.3% draw recall for
 pre-match Dixon–Coles, compared with 49.3% accuracy and 7.0% draw recall for
 the neural network evaluated at minute 0. The neural network's 71.3% accuracy
@@ -1333,13 +1492,12 @@ source cannot be independently verified here.
 
 ## 10. Known issues and limitations
 
-### 10.1 FotMob parse.bot credits exhausted
+### 10.1 FotMob blocked for parse.bot (resolved by ESPN)
 
-**Impact:** Lineup pitch shows placeholder jersey shapes instead of confirmed player names. Live xG is unavailable. Adjusted odds not shown.
+**Impact (2026-11-30 to 2026-12-02):** no fixture could be mapped to FotMob, so
+no lineup-adjusted predictions were made.
 
-**Workaround:** Top up parse.bot credits, or integrate an alternative lineup source (API-Football at 100 req/day free, or BBS PL endpoints if available).
-
-**What still works:** All DC pre-game odds, scoreline matrix, match timeline (for finished matches), fixture strip, history page.
+**Resolution:** ESPN is the primary lineup source; FotMob is a fallback only.
 
 ### 10.2 fd.org free tier score delays
 
@@ -1347,21 +1505,30 @@ source cannot be independently verified here.
 
 **Workaround:** Results are checked every 30 minutes automatically. All results are eventually populated.
 
-### 10.3 get_matches_by_date burning parse.bot credits
+### 10.3 Placeholder and stale kickoffs (resolved)
 
-**Root cause:** FotMob's date cache (`get_matches_by_date`) costs 3 credits per call and is fetched on every hot reload during development. With frequent restarts (due to debugging), this depleted credits rapidly.
+**Root cause:** some providers log "time to be confirmed" fixtures at midnight
+(BBS for La Liga, football-data.org for the Bundesliga), and fixtures were
+never re-logged after a reschedule.
 
-**Mitigation implemented:** The date cache uses an in-memory TTL. However the cache is lost on server restart.
+**Resolution:** `fixture_times.py` corrects upcoming kickoffs from ESPN's
+confirmed schedule each job cycle.
 
-**Permanent fix needed:** Persist the date cache to disk (e.g. a JSON file) so restarts don't trigger a fresh API call.
+### 10.4 La Liga feed has no competition field
 
-### 10.4 fd.org team name mismatch
+**Impact:** a Copa del Rey tie (CD Artistico Navalcarnero v Real Betis,
+2026-11-12) was logged as La Liga.
+
+**Status:** open. ESPN's La Liga scoreboard does not list it; the kickoff
+check reports such fixtures as `not_found`.
+
+### 10.5 fd.org team name mismatch
 
 **Root cause:** fd.org returns `"Arsenal FC"`, `"Chelsea FC"` etc. with an `FC` suffix. Our predictions DB stores `"Arsenal"`, `"Chelsea"`. The `norm()` function in `find_finished_match_by_teams` was not stripping the `FC` suffix.
 
 **Fix applied:** Added regex strip `\s+(fc|afc|...)$` to `norm()` in `footballdata.py`.
 
-### 10.5 FPL bootstrap 403
+### 10.6 FPL bootstrap 403
 
 **Impact:** Fixture strip occasionally shows stale or empty data.
 
@@ -1374,12 +1541,14 @@ source cannot be independently verified here.
 | Decision | Chosen approach | Alternatives considered | Reason |
 |----------|----------------|------------------------|--------|
 | Pre-game model | Dixon-Coles bivariate Poisson | Logistic regression, ELO | Principled, interpretable, well-validated in literature |
-| Live model | PyTorch neural net (score+time only) | DC with live xG update, Markov chain | Season-agnostic features eliminated structural overfitting |
+| Live model | PyTorch neural net (score, minute, team strength); v5 trained on real goal minutes | DC with live xG update, Markov chain | Season-agnostic features; v5 (2026-12-02) dropped lead changes because serving sees only the score |
 | Web framework | FastAPI + Jinja2 | Streamlit, Dash, React | Full control over HTML/SVG; server-side rendering; no JS build step |
 | Jersey rendering | SVG path in Python | Emoji, CSS shapes | Kit colours, stripes, initials all in one SVG; no images needed |
-| La Liga data | BBS API | FotMob, football-data.org | BBS has La Liga live scores; fd.org free tier is PL-only |
+| La Liga data | BBS API | FotMob, football-data.org | BBS gives La Liga live scores and match detail (fd.org's free tier also lists La Liga, but the La Liga integration predates it) |
 | Match route extraction | FastAPI APIRouter | Stay in main.py, separate process | main.py was 2,218 lines; router halved it to 930 with no URL changes |
 | Globals in routes/match.py | Module-level refs via setup() | request.app.state, state.py | dc_pregame/nn_live don't receive Request; module refs are simplest |
 | Constants deduplication | constants.py | Leave inline | LEAGUE_FILTERS was defined 4× across 2 files; single source eliminates drift |
-| Prediction storage | SQLite | JSON files, PostgreSQL | Lightweight, zero-config, queryable, sufficient for one-user use |
+| Prediction storage | SQLite on the owner's laptop | JSON files, PostgreSQL, hosted DB | Decision D1 (2026-12-01): the laptop is the evidence environment and hosting is shelved until it runs well locally; daily integrity-checked backups with 30-day retention |
+| Lineup source | ESPN public API (FotMob fallback) | API-Football (100 req/day), wait for parse.bot | Owner choice 2026-12-02: keyless, same source as the P6.3 goal timelines |
+| NBA live Elo inputs | Separate feature Elo on the training rule | Reuse the displayed pregame Elo | The network needs the inputs it was trained on; the pregame display stays unchanged (P6.1 decision) |
 | Player profiles | TheSportsDB (free, key 3) | FotMob, Transfermarkt scraping | Free with no rate limit; has photos, career history, covers all 5 leagues |

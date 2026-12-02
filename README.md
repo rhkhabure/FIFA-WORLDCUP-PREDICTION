@@ -9,15 +9,17 @@
 The football system predicts match outcomes using two different models:
 
 - **Pre-game:** Dixon–Coles scoreline probabilities from fitted xG-based team priors. A separate bounded attack/concession factor can adapt to settled results, but only when per-league walk-forward checks improve both Brier score and log-loss.
-- **Live (in-game):** An 11→40→20→3 PyTorch classifier using score, minute, and normalized team-strength features. It does **not** consume xG; its role is live state prediction, not pre-match forecasting.
+- **Live (in-game):** An 8→40→20→3 PyTorch classifier (live network v5, in use since 2026-12-02) using score, minute and normalized team-strength features. It was trained on real goal minutes. It does **not** consume xG; its role is live state prediction, not pre-match forecasting.
 
 See [`FOOTBALL_MODEL.md`](FOOTBALL_MODEL.md) for the equations, exact inputs,
 training and validation procedure, current adaptive-rating status and known
 limitations. The application-level reference is
 [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
-The NBA dashboard uses Elo for pregame probabilities and a 16-feature neural
-network for live probabilities. See [`NBA_MODEL.md`](NBA_MODEL.md) for the
+The NBA dashboard uses Elo for pregame probabilities and a 14-feature neural
+network (live network v4, in use since 2026-12-02) for live probabilities. The
+live network's Elo inputs come from a separate feature Elo kept on its training
+rule. See [`NBA_MODEL.md`](NBA_MODEL.md) for the
 features, probability calculations, training artifacts and temporal test
 folds, result-driven Elo adjustment, current evaluation, and provenance
 limitations. Historical NBA statistics are queried from local SQLite files;
@@ -80,64 +82,44 @@ while football calibration regressed; neither was promoted.
 
 ### Phase 5 - Repair data quality and provenance - conditionally complete
 
-Completed remediation includes:
+Remediation is in place:
+- fail-closed model contracts;
+- immutable provider-attempt telemetry;
+- feature provenance with deduplication and canonical UTC timestamps;
+- server-side live capture (football and NBA), with an uptime log;
+- versioned drift baselines;
+- daily integrity-checked database backups.
 
-- Fail-closed 11-feature football and 16-feature NBA contract checks.
-- Classification of all 173 football prior fallbacks as canonical missing-prior
-  cases rather than alias errors.
-- Classification of all 465 missing adjusted football probability sets:
-  271 not-started fixtures and 194 legacy rows without persisted attempt
-  reasons. No probabilities were imputed.
-- Immutable provider-attempt telemetry with status, reason, provider ID,
-  source/observed times, latency and cache age.
-- NBA official-evidence collection, dry-run repair, hashing and quarantine.
-  The audit found 102 missing game times and 141 missing application prediction
-  timestamps; unsupported values remain quarantined.
-- Feature provenance with ordered vectors, model version, schema hash, source
-  metadata, cutoff/generated times and missing/fallback flags.
-- New football live neural-vector capture and NBA single/batch neural-vector
-  capture.
-- Versioned baseline generation and drift reports for missingness, quantiles,
-  ranges, PSI and KS.
+The NBA training rows were rebuilt from Kaggle v57 and verified against the
+recorded scaler fingerprint. The remaining closure check (WS7) is drift on at
+least 30 distinct games of runtime vectors per model, which is accumulating
+now.
 
-The remediation controls pass, but the operational drift gate is deferred:
-the football database currently has zero complete runtime vectors, NBA has one,
-and the verified NBA 16-feature training dataset is not present locally.
-Scaler statistics and current inference rows are not accepted as substitutes.
+### Phase 6 - Candidate retraining and evaluation - first runs complete
 
-### Phase 6 - Candidate retraining and evaluation - preparation only
+| Item | Result | Decision |
+|---|---|---|
+| P6.1 NBA pregame Elo | Candidate clearly better, fails the 2026-27 calibration gate | Keep the incumbent and the pregame caveat; re-run every two weeks |
+| P6.2 Football Dixon–Coles priors | Gain is from dropping the +0.10 draw boost; fails the 2026/27 calibration gate | Keep the incumbent; six team-name aliases fixed |
+| P6.3 Football live network | Old network gave 100 % after any 1–0 lead; candidate passes all offline gates | **Promoted as v5** |
+| P6.4 Lineups | FotMob blocks parse.bot | ESPN is now the primary lineup source; logged kickoffs are corrected from ESPN's schedule |
+| P6.5 NBA live network | Candidate beats the incumbent as served on unseen 2025-26 | **Promoted as v4** |
 
-Phase 6 may prepare larger chronological training/holdout sets, exclude
-quarantined rows, train candidates offline, and compare them with accuracy,
-Brier score, log loss, calibration and league/season slices. It may not replace
-production weights or promote artifacts.
+### Phase 7 - Safe promotion and monitoring - in progress
 
-### Phase 7 - Safe promotion and monitoring - not started
+Football live v5 and NBA live v4 were promoted on 2026-12-02. In both cases
+the owner chose to switch first and finish the drift check and monitoring
+window afterwards. Each has a rollback snapshot and rollback criteria written
+before its promotion commit.
 
-Promotion requires verified holdout improvement, complete provenance and drift
-reports, passing contracts, a rollback snapshot and a defined monitoring
-window. Any failed gate leaves the candidate offline.
+`v4_web/scripts/monitor_promotions.py` checks those criteria daily, as the
+scheduled task "MeliosDira promotion monitor". The windows end on
+2026-12-30 (football) and 2026-12-23 (NBA).
 
-### Current stopping point
-
-The project is at **conditional Phase 5 closure / Phase 6 preparation**.
-Remaining evidence requirements are:
-
-1. at least 30 complete runtime observations for every monitored football
-   feature;
-2. at least 30 complete runtime observations for every monitored NBA feature;
-3. a verified or reproducibly rebuilt NBA training-feature dataset; and
-4. complete football and NBA drift reports passed into the final validator.
-
-Phase 6 offline preparation may continue. Phase 7 promotion and production
-replacement remain blocked until those requirements pass.
-
-The Phase 5 closure record (frozen quarantine, baseline status, known
-training/serving skews) is in [`DOCUMENTATION.md`](DOCUMENTATION.md), and the
-plan for closing the remaining blockers is in
+The full record is in
 [`docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md`](docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md).
-The application currently runs on the owner's machine; hosted deployment is
-shelved.
+The application runs on the owner's laptop, which is the evidence environment;
+hosted deployment is shelved.
 
 ---
 
@@ -256,6 +238,11 @@ figures, and polling that pauses while a browser tab is hidden. To rebuild the
 Tailwind asset locally, download the v3.4.17 standalone executable as
 `v4_web/tailwindcss.exe` and run:
 
+```bash
+cd v4_web
+./tailwindcss.exe -c tailwind.config.js -i tailwind.input.css -o static/tailwind.css --minify
+```
+
 Navigation is presented as a responsive top bar across the application. On
 narrow screens, the navigation row scrolls horizontally so all league and team
 links remain available without reducing the main content to a narrow sidebar.
@@ -284,11 +271,6 @@ and the centre uses a dedicated local playoff trophy illustration.
 The trophy illustration is the Larry O'Brien Championship Trophy icon by
 Xander89, used under CC BY-SA 3.0 from Wikimedia Commons.
 
-```bash
-cd v4_web
-./tailwindcss.exe -c tailwind.config.js -i tailwind.input.css -o static/tailwind.css --minify
-```
-
 ## About, contact, and disclaimer
 
 The site includes `/about`, `/contact`, and `/disclaimer` pages. It provides
@@ -299,6 +281,12 @@ and recent results; football league cards show countdowns to each league's
 final matchday.
 
 ## Deployment and rollback
+
+Hosted deployment is shelved: the app and its evidence databases run on the
+owner's laptop (decision D1, 2026-12-01). The steps below apply when hosting is
+resumed. Model rollback procedures are separate, in
+[`docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md`](docs/PHASE5_CLOSURE_AND_PHASE6_PLAN.md)
+under P6.3 and P6.5.
 
 Before deploying, run the full checks above, create an off-host database
 backup, verify all provider/admin secrets, and confirm `ALLOWED_HOSTS` and
@@ -351,7 +339,9 @@ FIFA-WORLDCUP-PREDICTION/
 │   │   └── nba.py                   # NBA hub, match, history, team and player routes
 │   ├── bbs.py                       # Big Balls Sports API client (La Liga)
 │   ├── footballdata.py              # football-data.org client (FD competition fixtures/results)
-│   ├── fotmob.py                    # FotMob via parse.bot (lineups, live xG)
+│   ├── espn_lineups.py              # ESPN pregame lineups (primary lineup source)
+│   ├── fixture_times.py             # Corrects logged kickoffs from ESPN's schedule
+│   ├── fotmob.py                    # FotMob via parse.bot (lineup fallback, live xG)
 │   ├── fpl.py                       # FPL API client (PL fixtures, team map)
 │   ├── thesportsdb.py               # TheSportsDB client (player photos, career)
 │   ├── predictions.py               # SQLite predictions DB (log + retrieve)
@@ -359,6 +349,11 @@ FIFA-WORLDCUP-PREDICTION/
 │   ├── prediction_job.py            # Background job — logs predictions + results
 │   ├── nba_api_client.py            # NBA schedules, live scores, rosters and player data
 │   ├── nba_model.py                 # NBA win-probability model and Elo ratings
+│   ├── nba_feature_elo.py           # Training-rule Elo inputs for the NBA live network
+│   ├── live_capture.py              # Server-side live feature capture (football + NBA)
+│   ├── feature_provenance.py        # Feature provenance records and capture-run log
+│   ├── model_contract.py            # Fail-closed feature contracts
+│   ├── db_paths.py                  # Prediction database locations (env overridable)
 │   ├── nba_predictions.py            # NBA prediction and result history
 │   ├── historical_nba.py             # Read-only queries for local NBA history
 │   ├── simulate.py                  # Monte Carlo engines (CL knockout + PL season)
@@ -382,11 +377,15 @@ FIFA-WORLDCUP-PREDICTION/
 │   │   ├── team.html                # Team profile page
 │   │   ├── teams.html               # PL team map
 │   │   └── teams_laliga.html        # La Liga team map
-│   └── scripts/                     # Utility scripts (not part of app)
+│   └── scripts/                     # Audits, evaluations, rebuilds and utilities (not part of the app)
+│       ├── monitor_promotions.py    # Daily rollback-criteria check for promoted models
+│       ├── backup_databases.py      # Daily database backup (scheduled task)
 │       ├── weekend_odds.py          # Weekend fixture/odds utility
 │       └── backfill_history.py      # One-time predictions DB backfill
 │
-├── v4_historical_data.sqlite        # 4 seasons xG data — training set
+├── v4_historical_data.sqlite        # Understat xG match data — training set
+├── app.py, common.py                # Legacy Streamlit World Cup app (pre-V4); not used by v4_web
+├── docs/                            # Phase 5–7 plan and decision record
 ├── .env                             # API keys (not committed)
 ├── README.md                        # This file
 ├── USER_MANUAL.md                   # Step-by-step setup and usage guide
@@ -403,7 +402,7 @@ FIFA-WORLDCUP-PREDICTION/
 |-----|-------------|
 | `/` | Hub — today's fixtures with DC odds across both leagues |
 | `/match` | PL match prediction — DC pre-game, pitch, scoreline matrix, fixture strip |
-| `/match?league=laliga` | La Liga match prediction — same layout, BBS data source |
+| `/match?league=laliga` | La Liga match prediction — same layout, BBS data source (`bundesliga`, `seriea` and `ligue1` work the same way with football-data.org) |
 | `/teams` | PL team map — DC strength heatmap |
 | `/teams/laliga` | La Liga team map |
 | `/team/{id}` | Team profile — form, DC rating, head-to-head |
@@ -413,6 +412,8 @@ FIFA-WORLDCUP-PREDICTION/
 | `/league/laliga` | La Liga recent results, current fixtures and predictions |
 | `/league/seriea` | Serie A fixtures and Dixon-Coles pre-match predictions |
 | `/teams/seriea` | Serie A club map and directory |
+| `/league/bundesliga` | Bundesliga fixtures and Dixon-Coles pre-match predictions (opens `/match?league=bundesliga`) |
+| `/league/ligue1` | Ligue 1 fixtures and Dixon-Coles pre-match predictions (opens `/match?league=ligue1`) |
 | `/nba` | NBA hub — EAT-day live games, today's schedule, tomorrow's fixtures and predictions |
 | `/nba/match?game_id=X` | NBA Game Centre — scoreboard, live probability, court lineup, box-score leaders, quarter flow, and post-game review |
 | `/nba/history` | NBA prediction history, results, accuracy and Brier score |
@@ -479,10 +480,11 @@ NBA support was built as a separate basketball experience rather than adapting f
 | football-data.org | PL, Serie A, Bundesliga and Ligue 1 fixtures/results | `FOOTBALLDATA_ORG_KEY` in `.env` |
 | FPL API | PL upcoming fixtures, team names | None (free) |
 | Big Balls Sports | La Liga live scores, fixtures | `BBS_API_KEY` in `.env` |
-| FotMob via parse.bot | Lineups, live xG | `PARSE_BOT_KEY` in `.env` |
+| ESPN public soccer endpoints | Pregame lineups (primary since 2026-12-02), kickoff-time corrections, historical goal timelines for live-model training | No key |
+| FotMob via parse.bot | Lineup fallback only; FotMob has rejected parse.bot's scraper since about 2026-11-30 | `PARSE_BOT_KEY` in `.env` |
 | TheSportsDB | Player photos, career history | None (key `3`, free) |
 | Understat via SoccerData | Historical player-season aggregates for the football profile | Local import; see [`v4_web/football/sql/README.md`](v4_web/football/sql/README.md) |
-| NBA stats/live feeds (`nba_api`) | Current NBA scoreboard, live game state, rosters and player profiles | No application key; provider availability/rate limits apply |
+| NBA stats/live feeds (`nba_api`) | Current NBA scoreboard, live game state, rosters and player profiles; hourly results sync for the live network's feature Elo | No application key; provider availability/rate limits apply |
 | ESPN public NBA endpoints | Confirmed starter fallback when NBA live lineup data is unavailable | No application key; only returns lineups after publication |
 | Local NBA SQLite datasets | Historical regular-season box scores, game history and play-by-play shot analysis | Local files; see [`v4_web/nba/sql/README.md`](v4_web/nba/sql/README.md) |
 
@@ -496,6 +498,18 @@ result-driven rating layer is selectively promoted only after a minimum-sample
 and proper-scoring-rule gate. Detailed validation numbers and the dated local
 status are maintained in [`FOOTBALL_MODEL.md`](FOOTBALL_MODEL.md); those
 short-window figures are not a guarantee of future performance.
+
+The live network v5 was evaluated on real goal timelines. Its Brier scores
+were:
+
+| Test set | v5 | Previous network |
+|---|---|---|
+| Matches held out from training | 0.423 | 0.497 |
+| 2025/26 | 0.447 | 0.516 |
+| 2026/27 so far | 0.415 | 0.483 |
+
+Its calibration error (ECE) is 0.01–0.02. How it performs as served is
+tracked by `monitor_promotions.py`.
 
 ## Model diagnostic baseline
 
@@ -524,18 +538,6 @@ metrics, post-kickoff predictions, stale games, duplicate fixtures, and
 unverified pregame timestamps. It includes bounded examples for investigating
 the affected records.
 
-Phase 4 begins with a read-only settlement inventory:
-
-```powershell
-python v4_web/scripts/classify_prediction_settlement.py `
-  --json-out C:\path\outside\repo\phase4-settlement-inventory.json
-```
-
-This classifies valid settled records, unresolved games, missing scores,
-missing timestamps, post-kickoff predictions, missing adjusted probabilities,
-duplicate identifiers, and other provenance issues. It does not repair or
-rewrite any database row. Repairs require a later evidence-backed manifest.
-
 Phase 3 measures settled prediction quality without changing production data:
 
 ```powershell
@@ -548,6 +550,31 @@ Brier score, log loss, confidence calibration, league breakdowns, and rolling
 7/14/30/90-day windows. NBA metrics use only verified pregame rows and report
 the excluded completed rows separately. Invalid and unsettled records are
 excluded explicitly; no model artifacts or database rows are modified.
+
+Phase 4 begins with a read-only settlement inventory:
+
+```powershell
+python v4_web/scripts/classify_prediction_settlement.py `
+  --json-out C:\path\outside\repo\phase4-settlement-inventory.json
+```
+
+This classifies valid settled records, unresolved games, missing scores,
+missing timestamps, post-kickoff predictions, missing adjusted probabilities,
+duplicate identifiers, and other provenance issues. It does not repair or
+rewrite any database row. Repairs require a later evidence-backed manifest.
+
+The main diagnostic Phase 4 audits the result-driven learning loop:
+
+```powershell
+python v4_web/scripts/audit_learning_feedback.py `
+  --json-out C:\path\outside\repo\phase4-learning-feedback-audit.json
+```
+
+Football rating updates now exclude settled rows whose predictions were logged
+after kickoff. NBA Elo still replays finalized regular-season results, but
+its acceptance metrics use only verified pregame predictions. Neural-network
+weights remain offline artifacts and are not retrained automatically from
+settled results.
 
 Phase 4 settlement and provenance tools are also read-only by default:
 
@@ -590,8 +617,9 @@ python v4_web/scripts/audit_data_feature_quality.py `
 The audit checks provider-cache failures and staleness, football team-prior
 fallbacks, NBA team IDs and season prefixes, kickoff/prediction timestamps,
 probability completeness, feature-count contracts, and whether feature or
-provider provenance is observable. Current artifacts match their declared
-11-feature football and 16-feature NBA contracts, but feature-distribution
+provider provenance is observable. At the time of that audit the artifacts
+matched their declared 11-feature football and 16-feature NBA contracts (the
+live contracts are 8 and 14 features since 2026-12-02), but feature-distribution
 drift and post-match leakage cannot be proven from the data currently stored.
 New football prediction rows now record canonical-name and prior-fallback
 metadata, while lineup attempts record an explicit adjusted-input status and
@@ -652,19 +680,6 @@ python v4_web/scripts/collect_nba_official_evidence.py `
 
 It targets only missing game times, rate-limits requests, stores raw-response
 hashes, and does not modify the prediction database.
-The main diagnostic Phase 4 audits the result-driven learning loop:
-
-```powershell
-python v4_web/scripts/audit_learning_feedback.py `
-  --json-out C:\path\outside\repo\phase4-learning-feedback-audit.json
-```
-
-Football rating updates now exclude settled rows whose predictions were logged
-after kickoff. NBA Elo still replays finalized regular-season results, but
-its acceptance metrics use only verified pregame predictions. Neural-network
-weights remain offline artifacts and are not retrained automatically from
-settled results.
-
 ---
 
 ## Environment variables (`.env`)
@@ -681,6 +696,10 @@ PARSE_BOT_KEY=your_parsebot_key_here   # optional
 SOFASCORE_RAPIDAPI_KEY=your_rapidapi_key_here   # legacy v3 sync only
 NBA_HISTORY_DB_PATH=v4_web/nba/sql/nba_stats.sqlite       # optional override
 NBA_PBP_DB_PATH=v4_web/nba/sql/nba_stats_pbp.sqlite      # optional override
+FOOTBALL_PREDICTIONS_DB_PATH=v4_web/data/predictions.db   # optional override
+NBA_PREDICTIONS_DB_PATH=v4_web/predictions.db             # optional override
+LIVE_CAPTURE_ENABLED=1        # 0 disables the server-side live capture loops
+ADMIN_API_TOKEN=...           # required for /admin/* endpoints
 ```
 
 Never commit `.env` or real credentials. Any credential that was previously

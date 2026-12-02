@@ -558,6 +558,19 @@ result-history-based DC rating evaluation at startup.
 
 ## 7. Current boundaries and follow-up validation
 
+- **Train/serve conflict (resolved 2026-12-02).** The v4 live network was
+  trained with a lead-change count from an approximate 44/75 goal timeline.
+  Serving approximated it as "1 if both teams have scored". The two
+  definitions disagreed, and the 44/75 timeline taught v4 that leads never
+  change. v5 drops `lead_changes_norm` and is trained on real goal minutes.
+  `feature_builder.lead_changes_from_goals` remains the single definition
+  should the feature return.
+- **Lineup source.** Pregame lineups come from ESPN since 2026-12-02; FotMob
+  is a fallback.
+- **Kickoff times.** Logged kickoffs are corrected from ESPN's confirmed
+  schedule; providers' midnight placeholders previously misplaced the lineup
+  window.
+
 - The adaptive rating layer is per league and currently only promotes if the
   candidate improves both Brier score and log-loss. Fewer than 30 settled
   predictions means no new promotion.

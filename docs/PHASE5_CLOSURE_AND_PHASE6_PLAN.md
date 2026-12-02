@@ -645,6 +645,7 @@ A candidate is promoted only when **all** hold on the verified holdout:
 
 ## WS8 — Documentation cleanup
 
+- **Done 2026-12-02** (see the WS8 note below).
 - README: fix the split Tailwind instructions; reorder diagnostic commands into
   phase order; add Bundesliga/Ligue 1 pages; fix the baseline filename mismatch.
 - DOCUMENTATION.md: renumber sections (1.8–1.12 are duplicated); move loader and
@@ -656,6 +657,28 @@ A candidate is promoted only when **all** hold on the verified holdout:
   and the calibration finding.
 - FOOTBALL_MODEL.md: state that the live lead-change shortcut conflicts with training.
 - Mention `railway.toml` or remove it; explain the legacy `app.py`/`common.py`.
+- **WS8 note (2026-12-02).** All items above were done, and the docs were
+  brought up to date with P6.1–P6.5 and the two promotions.
+  - **README:** the Tailwind command now sits with its instructions. The
+    diagnostic commands run in phase order. The Bundesliga and Ligue 1 pages
+    were added. The phase status, data sources (ESPN, FotMob as fallback),
+    project tree and environment variables were updated. No baseline
+    filename mismatch remains in the README, because the drift commands live
+    in DOCUMENTATION and use the v5/v4 baselines.
+  - **DOCUMENTATION:** duplicate 1.8–1.12 renumbered to 1.14–1.18. The loader
+    and info pages moved to 6.4/6.5. The route map is generated from the code
+    (48 routes) and the schema covers both databases and all tables. The
+    football-data.org facts were corrected, Ligue 1 added to the result flow,
+    FotMob's status updated, and ESPN and the NBA results sync added (4.6/4.7).
+    Performance, known issues and the decision log were refreshed, and the
+    "one-user SQLite" row was replaced with decision D1.
+  - **NBA_MODEL:** the current P6.1 evaluation (incumbent 2026-27 ECE 0.158)
+    and the v4 live results were added; the limitations were updated.
+  - **FOOTBALL_MODEL:** the train/serve conflict is recorded and marked
+    resolved by v5.
+  - **`railway.toml`:** not in the repository; DOCUMENTATION 5.1 says no
+    hosting manifest is kept while hosting is shelved, and explains
+    `app.py`/`common.py` as the legacy Streamlit app.
 
 ---
 
