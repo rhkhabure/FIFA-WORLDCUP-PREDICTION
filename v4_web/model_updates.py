@@ -365,6 +365,14 @@ def _football_games(path: Path) -> dict[str, list[sqlite3.Row]]:
     return result
 
 
+def football_priors_key(league: str) -> str | None:
+    """Priors name for an app league key (e.g. "ligue1" -> "FRA-Ligue 1")."""
+    from constants import MATCH_LEAGUES
+
+    cfg = MATCH_LEAGUES.get(league)
+    return cfg["priors"] if cfg else None
+
+
 def refresh_football_ratings(
     db_path: str | Path,
     priors_db: dict,
@@ -383,19 +391,12 @@ def refresh_football_ratings(
         evaluations = []
         for league, games in games_by_league.items():
             # Only league competitions have priors; rows reclassified to a cup
-            # (e.g. "copadelrey") must never be fitted.
-            if league not in ("pl", "laliga", "bundesliga", "seriea", "ligue1"):
+            # (e.g. "copadelrey") must never be fitted. The league -> priors
+            # mapping comes from constants.MATCH_LEAGUES (Ligue 1 was missing
+            # from a local copy here, so its candidate used rho = 0).
+            priors_key = football_priors_key(league)
+            if priors_key is None:
                 continue
-            league_cfg = {
-                "ENG-Premier League": "pl",
-                "ESP-La Liga": "laliga",
-                "GER-Bundesliga": "bundesliga",
-                "ITA-Serie A": "seriea",
-            }
-            priors_key = next(
-                (key for key, value in league_cfg.items() if value == league),
-                league,
-            )
             league_priors = priors_db.get(priors_key, {})
             meta = league_priors.get("meta", {})
             rho = float(meta.get("rho_draw_correction", 0.0))

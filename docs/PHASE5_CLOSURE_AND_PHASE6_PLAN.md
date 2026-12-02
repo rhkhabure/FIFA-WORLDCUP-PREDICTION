@@ -620,6 +620,19 @@ Order of priority:
 - Both databases were backed up just before (`*-20261202T080606Z.db`).
 - `model_updates` now skips non-league rows when fitting rating factors.
 
+### Ligue 1 rating-update mapping (2026-12-02)
+- `model_updates.refresh_football_ratings` kept its own league-to-priors map,
+  and that map left out Ligue 1. Ligue 1's candidate factors were therefore
+  scored with `rho = 0` instead of the fitted −0.061, and its rating state was
+  keyed to an empty priors hash.
+- **Impact so far: none.** Ligue 1 has 9 eligible settled games, under the
+  30-game minimum, so nothing was accepted. The comparison would have been
+  unfair once it reached 30 games.
+- **Fix:** the mapping now comes from `constants.MATCH_LEAGUES`
+  (`football_priors_key`). A test checks that every league maps to a priors
+  entry in the deployed file, and rows outside a league competition map to
+  nothing.
+
 ### Post-promotion monitoring (added 2026-12-02)
 - `v4_web/scripts/monitor_promotions.py` checks the written rollback criteria
   for football live v5 (to 2026-12-30) and NBA live v4 (to 2026-12-23). The
