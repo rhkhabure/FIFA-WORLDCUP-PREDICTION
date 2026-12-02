@@ -65,6 +65,12 @@ TEAM_NAME_ALIASES = {
     "AS Saint-Étienne": "Saint-Etienne",
     "RC Strasbourg Alsace": "Strasbourg",
     "Toulouse FC": "Toulouse",
+    # 2026/27 provider names that missed their priors (found in P6.2)
+    "Racing Club de Lens": "Lens",
+    "Lille OSC": "Lille",
+    "Stade Rennais FC 1901": "Rennes",
+    "ES Troyes AC": "Troyes",
+    "Paris": "Paris FC",   # provider short name for Paris FC (not PSG)
     "Club Atlético de Madrid": "Atletico Madrid",
     "Real Sociedad de Fútbol": "Real Sociedad",
     "Villarreal CF": "Villarreal",
@@ -141,6 +147,7 @@ TEAM_NAME_ALIASES = {
     "SC Freiburg"                 : "Freiburg",
     "FC St. Pauli 1910"           : "St. Pauli",
     "FC St. Pauli"                : "St. Pauli",
+    "FC Schalke 04"               : "Schalke 04",
 }
 
 

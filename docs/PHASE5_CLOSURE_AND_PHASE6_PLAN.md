@@ -323,6 +323,35 @@ Order of priority:
   average of last season's relegated sides), and re-evaluate the draw
   adjustment (`DRAW_PROPENSITY`).
 - Compare against incumbent, uniform (⅓ each) and league base-rate baselines.
+- **First run 2026-12-02** (`v4_web/scripts/evaluate_football_dc_priors.py`;
+  report and candidate priors in `MeliosDira-backups/phase6/p6_2_football_dc/`).
+  - Data: `matches_xg` stores every 2025/26 match twice (1,752 duplicates);
+    de-duplicated. The refit on 2021/22–2024/25 reproduces the deployed
+    priors (max diff 1.2e-5); recomputed incumbent matches the app's logged
+    probabilities (max diff 0.0005).
+  - Selected on 2024/25: decay 0.0018, promoted rule `relegated_mean`, draw
+    propensity 0.0. Nearly all of the gain is from dropping the +0.10 draw
+    boost: it raises the average predicted draw to 33.5 % against an actual
+    25.5 % (2025/26).
+  - 2025/26: Brier 0.598 vs 0.605 (CI −0.014 to −0.001), all offline gates pass.
+  - 2026/27 (305 settled): 0.572 vs 0.584 (CI −0.029 to +0.004); ECE 0.058
+    fails the 0.04 gate (incumbent 0.083). Verified logged rows (202): 0.565
+    vs 0.590 (CI excludes 0), ECE 0.063.
+  - Fallback causes in 2026/27: refit-needed (Sunderland, Hamburger SV),
+    genuinely promoted sides, and **name mismatches** that give established
+    clubs promoted-team defaults: "Racing Club de Lens", "Lille OSC",
+    "Stade Rennais FC 1901", "Paris" (Paris FC), "ES Troyes AC",
+    "FC Schalke 04". One Copa del Rey tie (CD Artistico Navalcarnero v Betis)
+    was logged as La Liga because the BBS feed has no competition field.
+  - Verdict: not promotable under the gates as written (2026/27 calibration).
+    Re-run with P6.1 every two weeks.
+  - **Name fixes applied 2026-12-02 (owner: bug fix, not a model change).**
+    The six names were added to `TEAM_NAME_ALIASES` in
+    `v4_backend/feature_builder.py`. Lens, Lille, Rennes, Troyes and Schalke
+    now get their trained ratings. Paris FC still falls back, because the
+    deployed priors have no Paris FC entry until a refit. Fixtures already
+    logged keep their logged numbers, since logs are never overwritten. The
+    Copa del Rey filter is still open.
 
 ### P6.3 Football live neural net
 - Rebuild the dataset with **one lead-change definition shared by training and
