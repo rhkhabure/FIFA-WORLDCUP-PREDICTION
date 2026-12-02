@@ -674,18 +674,26 @@ def lineup_adjustment_view(match_id, stored_predictions, home_name, away_name,
     else:
         return empty
     try:
-        prior, lam, mu = compute_lineup_adjusted_odds(
-            home_name=home_name, away_name=away_name,
-            home_lineup=home_players, away_lineup=away_players,
-            base_lam=base_lam, base_mu=base_mu,
-        )
+        from lineup_adjustment import compute_lineup_adjusted_odds_k1
+
+        prior, lam, mu, details = compute_lineup_adjusted_odds_k1(
+            home_name, away_name, home_players, away_players, base_lam, base_mu,
+            league=_league_key_for_priors(league_key))
     except Exception as exc:
         log.warning("lineup adjustment failed for %s v %s: %s", home_name, away_name, exc)
         return empty
     return {"prior": prior, "lam": lam, "mu": mu,
-            "absent_home": get_absent_key_players(home_name, home_players),
-            "absent_away": get_absent_key_players(away_name, away_players),
+            "absent_home": details["home"]["absent"], "absent_away": details["away"]["absent"],
             "origin": "live", "logged_at": None, "source": None}
+
+
+PRIORS_TO_LEAGUE = {"ENG-Premier League": "pl", "ESP-La Liga": "laliga", "GER-Bundesliga": "bundesliga",
+                    "ITA-Serie A": "seriea", "FRA-Ligue 1": "ligue1"}
+
+
+def _league_key_for_priors(priors_key: str) -> str:
+    """lineup_adjustment_view receives the priors key; K1 needs the app key."""
+    return PRIORS_TO_LEAGUE.get(priors_key, priors_key)
 
 
 def _clock_minute(clock: str | None) -> int:

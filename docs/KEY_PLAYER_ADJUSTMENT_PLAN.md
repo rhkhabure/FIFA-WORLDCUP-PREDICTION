@@ -170,3 +170,17 @@ Only 1 of the 10 has finished, so this checks the mechanics only. The
 
 **Waiting for the owner:** approve switching the prediction job to K1 now,
 as a bug fix with model version `lineup-adjusted-v1-k1`, or wait for K2.
+
+**K1 switched on, 2026-12-02 (owner approved).**
+- **Prediction job:** `prediction_job.py` now logs lineup adjustments from
+  `compute_lineup_adjusted_odds_k1`, with model version
+  `lineup-adjusted-v1-k1` in feature provenance.
+- **Audit trail:** the logged snapshot also records, per side, the names
+  removed as departed, the names left unchecked because the squad was
+  unavailable, and which table entry was used.
+- **Match page:** its estimate, shown when nothing is logged yet, uses K1
+  too.
+- **Old rows:** rows logged before the switch keep `lineup-adjusted-v1`.
+- **Rollback:** revert the switch commit. The v1 functions are unchanged in
+  `lineup_adjustment.py`.
+- **Takes effect** when the app restarts.

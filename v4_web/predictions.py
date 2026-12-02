@@ -506,6 +506,7 @@ def log_post_lineup(
     cache_age_seconds: float | None = None,
     feature_snapshot: dict | None = None,
     now: datetime | None = None,
+    model_version: str = "lineup-adjusted-v1",
 ) -> bool:
     """
     Insert snapshot 2 (post-lineup adjusted odds).
@@ -568,7 +569,7 @@ def log_post_lineup(
             league=league,
             prediction_id=match_id,
             snapshot_kind="football_post_lineup",
-            model_version="lineup-adjusted-v1",
+            model_version=model_version,
             feature_values=feature_snapshot or {
                 "adj_home": adj_home,
                 "adj_draw": adj_draw,

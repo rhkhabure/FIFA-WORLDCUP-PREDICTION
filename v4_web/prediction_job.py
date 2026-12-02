@@ -511,16 +511,29 @@ async def run_prediction_job(priors_db: dict, league_key: str):
                 )
                 continue
 
-            # Has a confirmed lineup — compute adjusted odds
-            adj, adj_lam, adj_mu = compute_lineup_adjusted_odds(
-                home_name=home, away_name=away,
-                home_lineup=lineup["home_players"],
-                away_lineup=lineup["away_players"],
-                base_lam=p["pre_dc_lam"],
-                base_mu=p["pre_dc_mu"],
+            # Has a confirmed lineup — compute adjusted odds. Key-player plan
+            # K1 (approved 2026-12-02): a listed player counts as absent only
+            # when he is in the club's current ESPN squad; accent-safe names;
+            # app club names mapped to the table. v1 stays in the module for
+            # rollback (git revert of the switch commit).
+            from lineup_adjustment import K1_MODEL_VERSION, compute_lineup_adjusted_odds_k1
+            adj, adj_lam, adj_mu, k1_details = compute_lineup_adjusted_odds_k1(
+                home, away, lineup["home_players"], lineup["away_players"],
+                p["pre_dc_lam"], p["pre_dc_mu"], league=p.get("league", "pl"),
             )
-            absent_h = get_absent_key_players(home, lineup["home_players"])
-            absent_a = get_absent_key_players(away, lineup["away_players"])
+            absent_h = k1_details["home"]["absent"]
+            absent_a = k1_details["away"]["absent"]
+            k1_snapshot = {
+                "adj_home": adj[0], "adj_draw": adj[1], "adj_away": adj[2],
+                "adj_lam": adj_lam, "adj_mu": adj_mu,
+                "absent_home": absent_h, "absent_away": absent_a,
+                "departed_home": k1_details["home"]["departed"],
+                "departed_away": k1_details["away"]["departed"],
+                "unchecked_home": k1_details["home"]["unchecked"],
+                "unchecked_away": k1_details["away"]["unchecked"],
+                "key_table_home": k1_details["home"]["table_name"],
+                "key_table_away": k1_details["away"]["table_name"],
+            }
 
             written = log_post_lineup(
                 match_id=mid,
@@ -531,6 +544,8 @@ async def run_prediction_job(priors_db: dict, league_key: str):
                 provider_match_id=provider_id,
                 latency_ms=latency_ms,
                 cache_age_seconds=cache_age_seconds,
+                feature_snapshot=k1_snapshot,
+                model_version=K1_MODEL_VERSION,
             )
             if written:
                 print(f"[prediction_job] lineup logged ({source}): {home} v {away}")
