@@ -375,3 +375,116 @@ def get_absent_key_players(
         if not found:
             absent.append(player)
     return absent
+
+
+# ── K1 candidate (docs/KEY_PLAYER_ADJUSTMENT_PLAN.md) ──────────────────────
+# Not used by the prediction job until the owner approves the switch. It
+# fixes three faults found on 2026-12-02:
+#   * "Ø" never matched "O" (Ødegaard counted absent while starting);
+#   * app club names missed table names ("Coventry City" vs "Coventry");
+#   * players who have left the club counted as absent every week.
+# A listed player now counts as absent only when he is in the club's current
+# ESPN squad and not in the starting XI.
+
+K1_MODEL_VERSION = "lineup-adjusted-v1-k1"
+
+
+KEY_TABLE_LEAGUE = "pl"          # the hand-written table only has Premier League clubs
+KEY_TABLE_MIN_SCORE = 0.9        # "Man City" ~ "Manchester City"; not "Barcelona" ~ "Arsenal"
+
+
+def _key_table_for(team_name: str, league: str = KEY_TABLE_LEAGUE) -> tuple[str | None, dict]:
+    """The KEY_PLAYERS entry for an app club name: exact, alias, or a very
+    close name within the Premier League (the only league in the table)."""
+    from espn_lineups import team_score
+
+    if team_name in KEY_PLAYERS:
+        return team_name, KEY_PLAYERS[team_name]
+    try:
+        from v4_backend.feature_builder import TEAM_NAME_ALIASES
+        alias = TEAM_NAME_ALIASES.get(team_name)
+    except ModuleNotFoundError:
+        alias = None
+    if alias in KEY_PLAYERS:
+        return alias, KEY_PLAYERS[alias]
+    if league != KEY_TABLE_LEAGUE:
+        return None, {}
+    score, best = max(((team_score(team_name, key), key) for key in KEY_PLAYERS), default=(0.0, None))
+    return (best, KEY_PLAYERS[best]) if best and score >= KEY_TABLE_MIN_SCORE else (None, {})
+
+
+def _name_in(key_name: str, names: list[str]) -> bool:
+    """Accent-safe: a table name ("Odegaard", "Mac Allister") matches a full
+    name ("Martin Ødegaard") by full name, containment or surname."""
+    from espn_players import name_key
+
+    wanted = name_key(key_name)
+    if not wanted:
+        return False
+    for name in names:
+        key = name_key(name)
+        if not key:
+            continue
+        if key == wanted or f" {wanted}" in f" {key}" or key.split()[-1] == wanted.split()[-1]:
+            return True
+    return False
+
+
+def k1_absences(team_name: str, league: str, lineup: list[str], squad: list[str] | None) -> dict:
+    """Listed key players missing from the XI, split by reason.
+
+    ``squad`` is the club's current ESPN squad (names), or None when it could
+    not be loaded; then no player is counted absent (unknown, not guessed)."""
+    table_name, keys = _key_table_for(team_name, league)
+    result = {"table_name": table_name, "absent": [], "departed": [], "unchecked": [],
+              "squad_checked": squad is not None}
+    for player in keys:
+        if _name_in(player, lineup):
+            continue
+        if squad is None:
+            result["unchecked"].append(player)
+        elif _name_in(player, squad):
+            result["absent"].append(player)
+        else:
+            result["departed"].append(player)
+    return result
+
+
+def current_squad_names(team_name: str, league: str, fetch=None) -> list[str] | None:
+    """Names in the club's current ESPN squad (cached 6 h), or None."""
+    try:
+        import espn_players
+
+        team = espn_players.find_team(team_name, league, fetch)
+        roster = espn_players.team_roster(team["id"], league, fetch) if team else None
+    except Exception as exc:
+        print(f"[lineup k1] squad lookup failed for {team_name}: {exc!r}")
+        return None
+    return [p["name"] for p in roster["players"]] if roster else None
+
+
+def compute_lineup_adjusted_odds_k1(home_name, away_name, home_lineup, away_lineup,
+                                    base_lam, base_mu, league: str, rho: float = 0.0,
+                                    home_squad=None, away_squad=None, fetch=None):
+    """K1 candidate: same weights and maths as v1, corrected absences.
+
+    Returns (probs, adj_lam, adj_mu, details)."""
+    if home_squad is None:
+        home_squad = current_squad_names(home_name, league, fetch)
+    if away_squad is None:
+        away_squad = current_squad_names(away_name, league, fetch)
+    home = k1_absences(home_name, league, home_lineup, home_squad)
+    away = k1_absences(away_name, league, away_lineup, away_squad)
+    home_table = KEY_PLAYERS.get(home["table_name"], {})
+    away_table = KEY_PLAYERS.get(away["table_name"], {})
+    home_attack = min(sum(home_table[p][0] for p in home["absent"]), 0.45)
+    home_defence = min(sum(home_table[p][1] for p in home["absent"]), 0.30)
+    away_attack = min(sum(away_table[p][0] for p in away["absent"]), 0.45)
+    away_defence = min(sum(away_table[p][1] for p in away["absent"]), 0.30)
+    lam = float(np.clip(base_lam * (1 - home_attack) * (1 + away_defence), 0.05, 12.0))
+    mu = float(np.clip(base_mu * (1 - away_attack) * (1 + home_defence), 0.05, 12.0))
+    # Re-use v1's scoring by passing lineups that hide nothing: the v1 maths
+    # with lam/mu already adjusted and no further absences.
+    probs, adj_lam, adj_mu = compute_lineup_adjusted_odds(
+        "__none__", "__none__", [], [], lam, mu, rho=rho)
+    return probs, adj_lam, adj_mu, {"home": home, "away": away}

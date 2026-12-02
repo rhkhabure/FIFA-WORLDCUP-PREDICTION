@@ -139,3 +139,34 @@ Fail-closed, as with the other model changes:
   about lineups, but the evaluation uses only the held-out season.
 - **ESPN gaps:** older seasons can miss some per-player stats. Matches without
   both XIs are skipped and counted in the report.
+
+## 7. Progress
+
+**K1 candidate built, 2026-12-02. Not live.**
+- **Code:** `compute_lineup_adjusted_odds_k1` in `lineup_adjustment.py` and
+  `scripts/compare_lineup_k1.py`, with 8 tests in `tests/test_lineup_k1.py`.
+  The prediction job still uses v1.
+- **Extra finding:** the hand-written table only has **Premier League clubs**.
+  La Liga, Bundesliga, Serie A and Ligue 1 forecasts are never adjusted at
+  all: 85 of 98 recent club names have no entry. Within the Premier League,
+  "Man City", "Man Utd", "Newcastle", "Coventry City" and "Ipswich Town" did
+  not match the table's names, so those clubs were never adjusted either.
+
+**Side-by-side on the 10 adjustments logged from ESPN on 2 December.**
+- v1 recomputes exactly to the logged numbers.
+
+| Match | v1 (logged) | K1 | Why |
+|---|---|---|---|
+| Chelsea v Crystal Palace | 54.4 / 32.0 / 13.6 | 46.7 / 32.4 / 20.9 | Jackson, Sánchez, Eze, Olise and Guéhi have all left; nobody is really absent |
+| Liverpool v Sunderland | 70.6 / 26.5 / 3.0 | 73.9 / 23.0 / 3.2 | Only Mac Allister is really absent; Salah, Núñez and five Sunderland names have left |
+| Brentford v Arsenal | 21.9 / 39.7 / 38.4 | 32.2 / 36.6 / 31.2 | Ødegaard is no longer "absent". Saka and Havertz (in the squad, not starting) and Collins count. Mbeumo, Wissa, Nørgaard and Flekken have left |
+| Man City v Leeds | 83.0 / 17.0 / 0.0 | 69.9 / 24.9 / 5.3 | Man City is now matched to its table (Dias absent); Leeds' five listed players have all left |
+| Newcastle v Man Utd | 53.7 / 29.9 / 16.4 | 56.5 / 28.8 / 14.7 | Both clubs are now matched (Pope, Schär, Rashford and Maguire absent) |
+| Hull v Forest, Villa v Everton, Bournemouth v Brighton | see the report | | Departed players removed |
+| Real Sociedad v Real Madrid, Barcelona v Atlético | unchanged | unchanged | Not in the table (not Premier League) |
+
+Only 1 of the 10 has finished, so this checks the mechanics only. The
+**benefit** question is answered by K2's backtest.
+
+**Waiting for the owner:** approve switching the prediction job to K1 now,
+as a bug fix with model version `lineup-adjusted-v1-k1`, or wait for K2.
