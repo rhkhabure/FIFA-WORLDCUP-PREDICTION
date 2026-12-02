@@ -395,7 +395,10 @@ async def lifespan(app):
             import traceback
             traceback.print_exc()
 
-        if priors_db:
+        if get_env("PREDICTION_JOB_ENABLED", "1") == "0":
+            # A second local copy (testing, audits) must not log predictions.
+            print("[startup] Prediction job disabled (PREDICTION_JOB_ENABLED=0)")
+        elif priors_db:
             print("[startup] Prediction logging job scheduled (every 30 min)")
             await schedule_prediction_job(
                 priors_db, LEAGUE_KEY, interval_minutes=30
@@ -830,7 +833,7 @@ def _team_navigation(
             ("Crystal Palace", 354),
             ("Everton", 62),
             ("Fulham", 63),
-            ("Ipswich", 610),
+            ("Ipswich", 349),
             ("Leeds", 341),
             ("Newcastle United", 67),
             ("Nottingham Forest", 351),
@@ -1691,6 +1694,21 @@ def player_page(request: Request):
     if league not in LEAGUE_CONTEXTS or league not in MATCH_LEAGUES:
         league = "pl"
 
+    # Player page plan F2: name links go to the ESPN-backed page when the
+    # player is found in the club's current ESPN squad; otherwise this older
+    # TheSportsDB page is still shown.
+    if name and team:
+        import espn_players
+        try:
+            found = espn_players.resolve_player(name, team, league)
+        except Exception as exc:
+            print(f"[player] ESPN lookup failed: {exc!r}")
+            found = None
+        if found:
+            return RedirectResponse(
+                f"/football/player/{found['athlete_id']}?league={league}&team={found['team_id']}",
+                status_code=302)
+
     # Resolve team_id for crest proxy
     team_id = request.query_params.get("team_id", "")
     if not team_id and team:
@@ -1814,6 +1832,142 @@ def player_page(request: Request):
             **league_ctx(league),
         }
     )
+
+
+# ── Football player page (player page plan F2) ──────────────────────────────
+
+def _football_team_link(team_name: str | None, league: str) -> str | None:
+    """Our own team page for a club named by ESPN."""
+    from espn_lineups import MIN_NAME_SCORE, team_score
+
+    if not team_name:
+        return None
+    if league == "pl":
+        score, team_id = max(((team_score(team_name, name), team_id)
+                              for name, team_id in _CREST_IDS.items()), default=(0.0, None))
+        return f"/team/{team_id}" if team_id and score >= MIN_NAME_SCORE else None
+    teams = priors_db.get(MATCH_LEAGUES[league]["priors"], {}).get("teams", {})
+    score, key = max(((team_score(team_name, name), name) for name in teams), default=(0.0, None))
+    if key and score >= MIN_NAME_SCORE:
+        return f"/league-team?league={league}&team={quote(key)}"
+    return None
+
+
+def _thesportsdb_backup(bio: dict | None) -> tuple[dict | None, list[dict]]:
+    """TheSportsDB player and moves, only when it is the same person."""
+    import football_player_view as view
+
+    if not bio or not bio.get("name"):
+        return None, []
+    try:
+        tsdb = search_player(bio["name"])
+        if not view.same_person(bio, tsdb):
+            return None, []
+        return tsdb, get_career_history(tsdb["id"]) if tsdb.get("id") else []
+    except Exception as exc:
+        print(f"[football player] TheSportsDB backup failed: {exc!r}")
+        return None, []
+
+
+def _football_player_context(athlete_id: str, league: str, team_id: str | None) -> dict | None:
+    import espn_players
+    import football_player_view as view
+    from espn_lineups import league_teams
+
+    bio = espn_players.athlete_profile(athlete_id, league)
+    team_id = team_id or ((bio or {}).get("team") or {}).get("id")
+    if not bio and not team_id:
+        return None  # unknown id (or ESPN down with nothing cached): nothing to show
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        bundle_job = pool.submit(espn_players.player_bundle, athlete_id, league, team_id,
+                                 None, False)
+        tsdb_job = pool.submit(_thesportsdb_backup, bio)
+        clubs_job = pool.submit(league_teams, league)
+        bundle = bundle_job.result()
+        tsdb, tsdb_career = tsdb_job.result()
+        current_clubs = clubs_job.result()
+    bio = bundle["bio"] or bio
+    entry = bundle["roster_entry"]
+    if not bio and not entry:
+        return None
+    team = bundle["team"] or {}
+    goalkeeper = ((entry or {}).get("position_code") or (bio or {}).get("position_code")) == "G"
+    predictions = get_all_predictions()
+    form = view.form_rows(bundle["gamelog"], team.get("name", ""), league, predictions, goalkeeper)
+    league_name = MATCH_LEAGUES[league]["name"]
+    return {
+        "athlete_id": athlete_id,
+        "league": league,
+        "league_display": league_name,
+        "bio": bio or {},
+        "entry": entry,
+        "team": team,
+        "team_link": _football_team_link(team.get("name"), league),
+        "photo": view.photo_url(bio, tsdb),
+        "summary": bundle["summary"],
+        "season_label": ((bundle["gamelog"] or {}).get("season") or current_season_label()),
+        "form": form,
+        "form_chart": view.form_chart(form),
+        "next_match": view.next_match_view(bundle["next_match"], predictions, league),
+        "discipline": view.discipline_rows(entry),
+        "career": view.career_tables(bundle["career"]),
+        "career_pending": bundle["career_pending"],
+        "clubs": view.annotate_moves(bundle["clubs"], tsdb_career),
+        "model": view.model_card(team.get("name"),
+                                 priors_db.get(MATCH_LEAGUES[league]["priors"], {}),
+                                 TEAM_NAME_ALIASES, current_clubs, league_name),
+        "used_thesportsdb": bool(tsdb),
+        "updated": datetime.now(EAT).strftime("%d %b %Y, %H:%M EAT"),
+    }
+
+
+def _football_player_league(league: str) -> str:
+    from espn_lineups import ESPN_SLUGS
+
+    league = (league or "pl").lower()
+    if league not in MATCH_LEAGUES or league not in ESPN_SLUGS:
+        raise HTTPException(status_code=404, detail="Unknown league")
+    return league
+
+
+@app.get("/football/player/{athlete_id}", response_class=HTMLResponse)
+def football_player_page(request: Request, athlete_id: int, league: str = "pl",
+                         team: str | None = None):
+    """Football player profile from ESPN, by ESPN athlete id."""
+    league = _football_player_league(league)
+    if athlete_id <= 0:
+        raise HTTPException(status_code=404, detail="Player not found")
+    team_id = team if team and team.isdigit() else None
+    context = _football_player_context(str(athlete_id), league, team_id)
+    if context is None:
+        return templates.TemplateResponse(
+            request=request, name="football_player.html", status_code=404,
+            context={"request": request, "not_found": True, "league": league,
+                     "title": "Player not found", **league_ctx(league)})
+    name = context["bio"].get("name") or (context["entry"] or {}).get("name") or "Player"
+    return templates.TemplateResponse(
+        request=request, name="football_player.html",
+        context={"request": request, "not_found": False, "title": f"{name} · Football",
+                 "topbar_title": name, **context, **league_ctx(league)})
+
+
+@app.get("/football/player/{athlete_id}/career", response_class=HTMLResponse)
+def football_player_career(request: Request, athlete_id: int, league: str = "pl"):
+    """Career section on its own, loaded by the page when it was not cached."""
+    import espn_players
+    import football_player_view as view
+
+    league = _football_player_league(league)
+    if athlete_id <= 0:
+        raise HTTPException(status_code=404, detail="Player not found")
+    career = espn_players.athlete_career(str(athlete_id))
+    tsdb, tsdb_career = _thesportsdb_backup(espn_players.athlete_profile(str(athlete_id), league))
+    return templates.TemplateResponse(
+        request=request, name="partials/football_player_career.html",
+        context={"request": request, "career": view.career_tables(career),
+                 "career_pending": False,
+                 "clubs": view.annotate_moves(espn_players.career_clubs(career), tsdb_career)},
+        headers={"Cache-Control": "private, max-age=300"})
 
 
 @app.get("/tournament", response_class=HTMLResponse)

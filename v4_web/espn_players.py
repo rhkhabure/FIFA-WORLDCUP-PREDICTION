@@ -84,10 +84,12 @@ def _cooling_down(key: str) -> bool:
     return failed_at is not None and time.time() - failed_at < FAILURE_COOLDOWN
 
 
-def _cached_parsed(key: str, ttl: float, produce, fetch=None) -> dict | None:
+def _cached_parsed(key: str, ttl: float, produce, fetch=None, block: bool = True) -> dict | None:
     """Parsed payload for ``key``: fresh copy, stale copy while refreshing in
     the background, or a synchronous ``produce(fetch)``. Failures are not
-    cached; the stale copy (or None) is returned instead."""
+    cached; the stale copy (or None) is returned instead. With
+    ``block=False`` a missing (or far too old) copy is fetched in the
+    background and None is returned at once."""
     full_key = f"{CACHE_VERSION}:{key}"
     cached = _cache_get(full_key)
 
@@ -113,6 +115,9 @@ def _cached_parsed(key: str, ttl: float, produce, fetch=None) -> dict | None:
             return cached["payload"]
     elif _cooling_down(full_key):
         return None
+    if not block:
+        refresh_async(full_key, fetch_and_store)
+        return cached["payload"] if cached else None
     try:
         return fetch_and_store()
     except Exception:
@@ -525,10 +530,13 @@ def _try_parse(fetch, url):
         return None
 
 
-def athlete_career(athlete_id: str, fetch=None) -> dict | None:
+def athlete_career(athlete_id: str, fetch=None, block: bool = True) -> dict | None:
+    """Career rows. ``block=False`` returns None at once when nothing is
+    cached yet and loads it in the background (about 3 s for players with
+    many clubs), so a first page view is not held up."""
     athlete_id = str(int(athlete_id))
     return _cached_parsed(f"career:{athlete_id}", TTL["career"],
-                          lambda f: _produce_career(athlete_id, f), fetch)
+                          lambda f: _produce_career(athlete_id, f), fetch, block=block)
 
 
 def career_clubs(career: dict | None) -> list[dict]:
@@ -591,7 +599,8 @@ def team_next_match(team_id: str, league: str, fetch=None, now: datetime | None 
 
 # ── Everything a player page needs, fetched in parallel ─────────────────────
 
-def player_bundle(athlete_id: str, league: str, team_id: str | None = None, fetch=None) -> dict:
+def player_bundle(athlete_id: str, league: str, team_id: str | None = None, fetch=None,
+                  wait_for_career: bool = True) -> dict:
     """Bio, club roster entry, game log, career and next match for one player.
 
     With ``team_id`` all five lookups run at once; without it the bio is read
@@ -607,7 +616,7 @@ def player_bundle(athlete_id: str, league: str, team_id: str | None = None, fetc
         team_id = ((bio or {}).get("team") or {}).get("id") or None
     jobs = {
         "gamelog": lambda: athlete_gamelog(athlete_id, league, fetch),
-        "career": lambda: athlete_career(athlete_id, fetch),
+        "career": lambda: athlete_career(athlete_id, fetch, block=wait_for_career),
     }
     if bio is None:
         jobs["bio"] = lambda: athlete_profile(athlete_id, league, fetch)
@@ -632,6 +641,7 @@ def player_bundle(athlete_id: str, league: str, team_id: str | None = None, fetc
         "bio": bio, "roster_entry": player,
         "team": (roster or {}).get("team") or (bio or {}).get("team"),
         "gamelog": gamelog, "career": results.get("career"),
+        "career_pending": results.get("career") is None and not wait_for_career,
         "clubs": career_clubs(results.get("career")),
         "next_match": results.get("next_match"),
         "summary": season_summary(player, gamelog),
@@ -680,8 +690,8 @@ def season_summary(player: dict | None, gamelog: dict | None = None) -> dict:
             {"label": "Assists", "value": assists, "note": None},
             {"label": "Shots", "value": s.get("shots"),
              "note": f"{s['on_target']} on target" if s.get("on_target") is not None else None},
-            {"label": "Goal involvements per appearance", "value": _ratio(involvement, apps),
-             "note": "Goals + assists ÷ appearances (ESPN has no minutes)"},
+            {"label": "G + A per appearance", "value": _ratio(involvement, apps),
+             "note": "Goals plus assists ÷ appearances"},
         ]
     tiles.append({"label": "Cards", "value": (f"{s.get('yellow') or 0} Y · {s.get('red') or 0} R"
                                               if s.get("yellow") is not None or s.get("red") is not None

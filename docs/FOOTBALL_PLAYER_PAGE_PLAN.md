@@ -247,3 +247,66 @@ prediction-logging tables.
   - Warm takes about 1 ms.
   - F2 should therefore not block the first paint on career data that isn't
     cached yet.
+
+**Display fix (2026-12-02, before F2).**
+- The match page now shows the lineup adjustment the prediction job logged,
+  labelled "Logged 21:59 EAT · ESPN lineup".
+- It used to recompute the adjustment from the priors, which skipped any
+  match with a promoted club (Sunderland, Hull City, Coventry City).
+- Found while checking the evening's matches: the job had logged ESPN
+  adjustments for every 19:30 and 20:15 UTC match about 30 minutes before
+  kickoff.
+- **Follow-up (not done):** the hand-written key-player list in
+  `lineup_adjustment.py` is out of date. It marks departed players (Salah,
+  Eze, Olise, Amad, Delap, Meslier…) as absent, which biases the adjusted
+  forecasts. To be fixed as a measured, gated change.
+
+**F2 results (2026-12-02).**
+
+New page and code:
+- `/football/player/{espn_id}?league=…&team=…` (`templates/football_player.html`)
+  has these sections:
+  - header: photo, or the shirt number in club colours; position, club, status
+    or injury, nationality, age, date of birth, height;
+  - this season, by position;
+  - recent form: a chart plus rows linking to our match pages;
+  - next match, with our forecast;
+  - club in our model: plain-language ranks among the clubs we rate,
+    mentioning promoted clubs;
+  - discipline;
+  - career: a club strip and season tables, national team separate;
+  - sources.
+- The logic is in `football_player_view.py`; the styles are the shared
+  `.pp-*` block in `theme.css`.
+
+Speed:
+- Career no longer holds up the first view. When it isn't cached, the page
+  shows "Loading career history…" and `static/football_player.js` loads
+  `/football/player/{id}/career`, which the server has already started
+  fetching.
+- First visit to Mbappé (via an old link): page in 3.4 s, career filled in by
+  5.6 s. Warm page about 0.5 s.
+
+Old links:
+- `/player?name=…&team=…` redirects to the new page when the player is in the
+  club's current ESPN squad, and shows the old page otherwise. For example,
+  Lewandowski is no longer listed at Barcelona.
+
+TheSportsDB:
+- Its public key changed from `3` (now HTTP 403) to `123`. The key is now
+  configurable with `THESPORTSDB_KEY`, and names are searched with
+  underscores.
+- It is used only when the date of birth matches ESPN. It supplies
+  Ødegaard's photo and his Vitesse and Heerenveen loans.
+
+Other changes:
+- `PREDICTION_JOB_ENABLED=0` lets a second local copy run without logging
+  predictions, for audits.
+- The "All teams" menu linked Ipswich to the wrong id (610); it now uses 349.
+
+Checks:
+- The mobile audit shows 0 overflow and 0 clipped at 360, 390 and 430 px for
+  Ødegaard, Raya, Mbappé and Pedri.
+- 330 tests pass, 19 of them new.
+- The match page has 2 clipped pitch labels now that real lineup names are
+  shown. This is the pitch name-overlap issue and is listed for later.

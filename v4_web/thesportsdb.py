@@ -4,8 +4,10 @@ thesportsdb.py  —  V4.2
 TheSportsDB free API client for player profiles and career history.
 https://www.thesportsdb.com/api.php
 
-Free tier: test key "3", no sign-up required, ~30 req/min
-Base URL : https://www.thesportsdb.com/api/v1/json/3
+Free tier: public test key "123" (the older key "3" now answers HTTP 403,
+checked 2026-12-02), no sign-up required, ~30 req/min. A personal key can be
+set with THESPORTSDB_KEY.
+Base URL : https://www.thesportsdb.com/api/v1/json/{key}
 
 Endpoints used:
   GET /searchplayers.php?p={name}          — search by player name
@@ -20,9 +22,10 @@ import time
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
+from config import get_env
 from http_resilience import urlopen_with_retry
 
-BASE_URL = "https://www.thesportsdb.com/api/v1/json/3"
+BASE_URL = f"https://www.thesportsdb.com/api/v1/json/{get_env('THESPORTSDB_KEY', '123') or '123'}"
 
 # Certificates are verified (plan S2): the hosts present valid certificates,
 # and disabling verification exposed API keys to interception.
@@ -97,7 +100,9 @@ def search_player(name: str) -> dict | None:
         return None
 
     key  = f"search_{name.lower().strip()}"
-    data = _cached(key, f"searchplayers.php?p={urllib.parse.quote(name)}", _PLAYER_TTL)
+    # The API expects underscores for spaces in player names.
+    query = urllib.parse.quote(name.strip().replace(" ", "_"))
+    data = _cached(key, f"searchplayers.php?p={query}", _PLAYER_TTL)
     players = data.get("player", [])
     if not players:
         return None

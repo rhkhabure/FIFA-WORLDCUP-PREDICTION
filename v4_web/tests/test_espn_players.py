@@ -288,7 +288,7 @@ class SeasonSummaryTests(unittest.TestCase):
         tiles = self.tiles(summary)
         self.assertFalse(summary["goalkeeper"])
         self.assertEqual((tiles["Goals"], tiles["Assists"], tiles["Shots"]), (3, 1, 16))
-        self.assertEqual(tiles["Goal involvements per appearance"], 0.33)
+        self.assertEqual(tiles["G + A per appearance"], 0.33)
         self.assertNotIn("Saves", tiles)
 
     def test_goalkeeper_tiles(self):

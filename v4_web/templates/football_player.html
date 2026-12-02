@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="pp-page">
+{% if not_found %}
+  <section class="pp-card pp-empty-page">
+    <h1>Player not found</h1>
+    <p>ESPN has no football player with this id in the {{ league|upper }} data.
+       Try the squad lists on the <a href="/teams">team pages</a>.</p>
+  </section>
+{% else %}
+  {% set club_colour = '#' ~ team.color if team and team.color else 'var(--league-primary)' %}
+  {% set gk = summary.goalkeeper %}
+
+  <!-- 1. Header -->
+  <section class="pp-card pp-hero" style="--club:{{ club_colour }}">
+    <div class="pp-identity">
+      {% if photo %}
+      <img class="pp-photo" src="{{ photo }}" alt="{{ bio.name }}" loading="eager"
+           onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+      <div class="pp-number" hidden aria-hidden="true">{{ bio.jersey or (entry.jersey if entry else '') or '–' }}</div>
+      {% else %}
+      <div class="pp-number" aria-hidden="true">{{ bio.jersey or (entry.jersey if entry else '') or '–' }}</div>
+      {% endif %}
+      <div class="pp-identity-text">
+        <div class="pp-kicker">
+          <i class="ti ti-ball-football" aria-hidden="true"></i>{{ league_display }} · {{ season_label }}
+        </div>
+        <h1 class="pp-name">{{ bio.name or entry.name }}</h1>
+        <div class="pp-meta">
+          {% if bio.jersey %}#{{ bio.jersey }} · {% endif %}{{ bio.position or (entry.position if entry else '') or 'Position unknown' }}
+          {% if team.name %} ·
+            {% if team.logo %}<img class="pp-inline-crest" src="{{ team.logo }}" alt="" aria-hidden="true">{% endif %}
+            {% if team_link %}<a href="{{ team_link }}">{{ team.name }}</a>{% else %}{{ team.name }}{% endif %}
+          {% endif %}
+        </div>
+        <div class="pp-chips">
+          {% if entry and entry.injury %}
+          <span class="pp-chip pp-chip-bad"><i class="ti ti-alert-triangle" aria-hidden="true"></i>{{ entry.injury.status }}{% if entry.injury.detail %} · {{ entry.injury.detail }}{% endif %}</span>
+          {% elif (entry.status if entry else bio.status) %}
+          <span class="pp-chip pp-chip-good"><i class="ti ti-circle-check" aria-hidden="true"></i>{{ entry.status if entry else bio.status }}</span>
+          {% endif %}
+          {% if bio.nationality %}
+          <span class="pp-chip">{% if bio.flag %}<img src="{{ bio.flag }}" alt="" aria-hidden="true">{% endif %}{{ bio.nationality }}</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <dl class="pp-facts">
+      <div><dt>Age</dt><dd>{{ bio.age if bio.age is not none else (entry.age if entry and entry.age is not none else '—') }}</dd></div>
+      <div><dt>Born</dt><dd>{% if bio.dob %}{{ bio.dob[8:10] }}/{{ bio.dob[5:7] }}/{{ bio.dob[:4] }}{% else %}—{% endif %}</dd></div>
+      <div><dt>Height</dt><dd>{% if entry and entry.height_cm %}{{ entry.height_cm }} cm{% else %}{{ bio.height or '—' }}{% endif %}</dd></div>
+      <div><dt>Shirt</dt><dd>{{ bio.jersey or (entry.jersey if entry else none) or '—' }}</dd></div>
+    </dl>
+  </section>
+
+  <!-- 2. This season -->
+  <section class="pp-card" aria-labelledby="pp-season">
+    <h2 id="pp-season" class="pp-section-title"><i class="ti ti-chart-line" aria-hidden="true"></i>This season</h2>
+    {% if summary.available %}
+    <div class="pp-tiles">
+      {% for tile in summary.tiles %}
+      <div class="pp-tile">
+        <div class="pp-tile-label">{{ tile.label }}</div>
+        <div class="pp-tile-value{% if tile.value is string %} pp-tile-text{% endif %}">{{ tile.value if tile.value is not none else '—' }}</div>
+        {% if tile.note %}<div class="pp-tile-note">{{ tile.note }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <p class="pp-note">{{ league_display }} matches only. ESPN does not publish minutes played, so rates are per appearance.</p>
+    {% else %}
+    <p class="pp-empty">No {{ league_display }} appearances recorded for this player this season yet.</p>
+    {% endif %}
+  </section>
+
+  <div class="pp-two">
+    <!-- 3. Form -->
+    <section class="pp-card" aria-labelledby="pp-form">
+      <h2 id="pp-form" class="pp-section-title"><i class="ti ti-flame" aria-hidden="true"></i>Recent form</h2>
+      {% if form %}
+      <figure class="pp-form-chart" aria-label="{{ form_chart.label|capitalize }} in each of the last {{ form|length }} matches, oldest first">
+        <div class="pp-bars">
+          {% for bar in form_chart.bars %}
+          <div class="pp-bar-slot" title="{{ bar.label }}: {{ bar.value if bar.value is not none else '—' }} {{ form_chart.label }}">
+            <span class="pp-bar-value">{{ bar.value if bar.value is not none else '' }}</span>
+            <span class="pp-bar pp-res-{{ (bar.result or 'x')|lower }}" style="height:{{ [bar.height, 4]|max }}%"></span>
+          </div>
+          {% endfor %}
+        </div>
+        <figcaption>{{ form_chart.label|capitalize }} per match, oldest on the left. Bar colour shows the result.</figcaption>
+      </figure>
+      <ol class="pp-form-list">
+        {% for row in form %}
+        <li class="pp-form-row">
+          <span class="pp-form-date">{{ row.date }}</span>
+          <span class="pp-form-opp">
+            {% if row.opponent.logo %}<img src="{{ row.opponent.logo }}" alt="" aria-hidden="true">{% endif %}
+            <span>{{ 'v' if row.venue == 'H' else '@' }} {{ row.opponent.name }}</span>
+          </span>
+          <span class="pp-result pp-res-{{ (row.result or 'x')|lower }}" title="{{ {'W':'Win','D':'Draw','L':'Loss'}.get(row.result, 'Result unknown') }}">{{ row.result or '?' }} {{ row.score }}</span>
+          <span class="pp-form-stats">
+            {% if gk %}
+              {{ row.stats.saves if row.stats.saves is not none else '—' }} saves{% if row.stats.clean_sheet %} · clean sheet{% endif %}
+            {% else %}
+              {% if row.stats.goals %}<b>{{ row.stats.goals }} G</b>{% endif %}
+              {% if row.stats.assists %}<b>{{ row.stats.assists }} A</b>{% endif %}
+              {{ row.stats.shots if row.stats.shots is not none else 0 }} shots
+            {% endif %}
+            {% if row.stats.yellow %}<span class="pp-card-y" title="Yellow card"></span>{% endif %}
+            {% if row.stats.red %}<span class="pp-card-r" title="Red card"></span>{% endif %}
+          </span>
+          {% if row.link %}<a class="pp-form-link" href="{{ row.link }}" aria-label="Our prediction for this match"><i class="ti ti-chevron-right" aria-hidden="true"></i></a>{% else %}<span></span>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="pp-empty">No matches this season yet.</p>
+      {% endif %}
+    </section>
+
+    <div class="pp-stack">
+      <!-- 4. Next match -->
+      <section class="pp-card" aria-labelledby="pp-next">
+        <h2 id="pp-next" class="pp-section-title"><i class="ti ti-calendar-event" aria-hidden="true"></i>Next match</h2>
+        {% if next_match %}
+        <div class="pp-next-teams">
+          <span>{% if next_match.home.logo %}<img src="{{ next_match.home.logo }}" alt="" aria-hidden="true">{% endif %}{{ next_match.home.name }}</span>
+          <span class="pp-vs">v</span>
+          <span>{% if next_match.away.logo %}<img src="{{ next_match.away.logo }}" alt="" aria-hidden="true">{% endif %}{{ next_match.away.name }}</span>
+        </div>
+        <p class="pp-next-when">{{ next_match.when }}{% if next_match.venue %} · {{ next_match.venue }}{% endif %}</p>
+        {% if next_match.probs %}
+        {% set p = next_match.probs %}
+        <div class="pp-probbar" role="img" aria-label="Our forecast: home {{ p.home }}%, draw {{ p.draw }}%, away {{ p.away }}%">
+          <span class="pp-prob-home" style="width:{{ p.home }}%"></span><span class="pp-prob-draw" style="width:{{ p.draw }}%"></span><span class="pp-prob-away" style="width:{{ p.away }}%"></span>
+        </div>
+        <div class="pp-prob-labels"><span>Home {{ p.home|round(1) }}%</span><span>Draw {{ p.draw|round(1) }}%</span><span>Away {{ p.away|round(1) }}%</span></div>
+        {% endif %}
+        {% if next_match.link %}<a class="pp-link" href="{{ next_match.link }}">Full prediction <i class="ti ti-chevron-right" aria-hidden="true"></i></a>
+        {% else %}<p class="pp-note">Our prediction appears once the fixture is logged.</p>{% endif %}
+        {% else %}
+        <p class="pp-empty">No upcoming {{ league_display }} match listed.</p>
+        {% endif %}
+      </section>
+
+      <!-- 7. Club in our model -->
+      <section class="pp-card" aria-labelledby="pp-model">
+        <h2 id="pp-model" class="pp-section-title"><i class="ti ti-shield-check" aria-hidden="true"></i>Club in our model</h2>
+        {% if model.text %}
+        <p class="pp-model-text">{{ model.text }}</p>
+        {% if model.rated %}
+        <div class="pp-ranks">
+          <div><span class="pp-rank">{{ model.attack_rank }}<small>/{{ model.count }}</small></span>Attack</div>
+          <div><span class="pp-rank">{{ model.defence_rank }}<small>/{{ model.count }}</small></span>Defence</div>
+        </div>
+        {% endif %}
+        {% if team_link %}<a class="pp-link" href="{{ team_link }}">{{ team.name }} team page <i class="ti ti-chevron-right" aria-hidden="true"></i></a>{% endif %}
+        {% else %}
+        <p class="pp-empty">No club rating available.</p>
+        {% endif %}
+      </section>
+
+      <!-- 6. Discipline -->
+      <section class="pp-card" aria-labelledby="pp-discipline">
+        <h2 id="pp-discipline" class="pp-section-title"><i class="ti ti-clipboard-list" aria-hidden="true"></i>Discipline and fouls</h2>
+        {% if discipline %}
+        <ul class="pp-bars-h">
+          {% for row in discipline %}
+          <li>
+            <span class="pp-bars-h-label">{{ row.label }}</span>
+            <span class="pp-bars-h-track"><span style="width:{{ [row.width, 2]|max }}%"></span></span>
+            <span class="pp-bars-h-value">{{ row.value }}{% if row.per_app is not none %} <small>({{ row.per_app }}/app)</small>{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="pp-empty">No discipline figures this season.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+
+  <!-- 5. Career -->
+  <section class="pp-card" aria-labelledby="pp-career-title">
+    <h2 id="pp-career-title" class="pp-section-title"><i class="ti ti-sitemap" aria-hidden="true"></i>Career</h2>
+    <div id="pp-career" aria-live="polite"
+         {% if career_pending %}data-src="/football/player/{{ athlete_id }}/career?league={{ league }}"{% endif %}>
+      {% include "partials/football_player_career.html" %}
+    </div>
+  </section>
+
+  <!-- 9. Sources -->
+  <p class="pp-sources">
+    Player, club and match data: ESPN.
+    {% if used_thesportsdb %}Photo and transfer types: TheSportsDB.{% endif %}
+    Forecasts and club ranks: Melios Dira models. Page built {{ updated }}.
+    <a href="/data-sources">About our data</a>
+  </p>
+{% endif %}
+</main>
+<script src="{{ url_for('static', path='football_player.js') }}?v=20261202-1" defer></script>
+{% endblock %}
