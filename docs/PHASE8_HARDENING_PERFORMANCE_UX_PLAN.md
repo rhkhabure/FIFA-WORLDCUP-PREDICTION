@@ -465,6 +465,37 @@ measured.
      support request. Because the keys are rotated, this is clean-up rather
      than active risk.
 
+**S0 done (2026-12-02).**
+- **`run_app.ps1`:** runs the app without auto-reload; `-Dev` turns reload
+  on. `/nba/debug` already required the admin token.
+- **History purge.**
+  - **Scope:** only `arena/019fa8e2-fifa-worldcup-prediction` contained
+    `.env` and the old keys. `main` and `master` were clean and untouched.
+  - **Second copy:** the old football-data key was also in older versions of
+    `v4_backend/notebooks/scrape_2526.ipynb`.
+  - **Rewrite:** `git filter-repo --refs <arena> --invert-paths --path .env
+    --replace-text`, with the four values replaced by `***REMOVED***`. After
+    it, no `.env` and no old key value remain in the branch, and the working
+    tree is identical.
+  - **Push:** force-pushed with lease, so GitHub moved from `20eff48` to
+    `a58714b`.
+- **Two failed attempts first.** A stale filter-repo marker made the tool
+  wait for console input. Then a run over all refs, including the local-only
+  backup refs that hold 1–3 GB CSV and SQLite files, crashed `fast-import`.
+  That left a corrupt pack, which was moved out of the repository. The branch
+  was reset to its original tip and rewritten cleanly, and `git fsck --full`
+  is clean.
+- **Backups and mapping:** `MeliosDira-backups/git-mirror-20261202` (full
+  pre-purge mirror) and `git-commit-map-purge-20261202.txt` (old → new commit
+  IDs). The rollback notes were updated: football v5 is now `74c0703`, NBA v4
+  is `5ee4d21`.
+- **Still open:** GitHub still serves old commit `279ebfb` by its ID from its
+  cache. Removing cached views needs a GitHub Support request ("remove
+  sensitive data"). Low priority, because the keys are rotated.
+- **Local backup refs:** `refs/backup/pre-publish-cleanup-20261103` and
+  `refs/original/...` still contain the old `.env`. They are local-only and
+  never pushed, and are left as the owner's backups.
+
 **X3 without a domain (D6).** Cloudflare's named tunnels, WAF rules, bot
 controls and rate-limit rules all need a domain on Cloudflare. Without one:
 - **Now:** use a quick tunnel (`cloudflared tunnel --url
