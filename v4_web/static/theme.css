@@ -1336,3 +1336,31 @@ body.app-shell {
         padding-inline: 8px !important;
     }
 }
+
+/* ── Phase 8 M: phone layout patterns ──────────────────────────────────────
+   Found by scripts/mobile_audit.py at 360-430 px: desktop grids kept their
+   columns on phones (content cut off), shared links were under the 44 px tap
+   target, and many labels were 7-11 px. Apply .mobile-stack / .mobile-two to
+   any multi-column grid that must collapse. */
+@media (max-width: 640px) {
+    .mobile-stack { grid-template-columns: 1fr !important; }
+    .mobile-two { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
+    /* Tap targets: 44 px for navigation and footer links; the split sport
+       ball's halves reach the WCAG AA 24 px minimum. */
+    .nav-item, .nav-dropdown-trigger,
+    .vote-onboarding-primary, .vote-onboarding-secondary { min-height: 44px; }
+    .site-footer-links { gap: 0 4px; }
+    .site-footer-links a { align-items: center; display: inline-flex; min-height: 44px; padding: 0 6px; }
+    .broadcast-header .sport-ball { height: 48px; width: 48px; }
+
+    /* Readable minimums: tiny utility sizes and labels grow on phones.
+       SVG charts are excluded; they scale with their container. */
+    .text-\[7px\], .text-\[8px\], .text-\[9px\] { font-size: 11px !important; }
+    .text-\[10px\], .text-\[11px\] { font-size: 12px !important; }
+    .page-identity-kicker { font-size: 11px; }
+    .site-footer-meta, .site-footer-copyright { font-size: 12px; }
+    /* NBA pages: schedule, standings and section labels */
+    .sched-row .time, td.standings-number, .standings-team { font-size: 12px; }
+    .nba-hub .ui-section-heading .ui-data-meta, .picture-band-label { font-size: 11px; }
+}

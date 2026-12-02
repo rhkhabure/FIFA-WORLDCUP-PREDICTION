@@ -189,7 +189,7 @@
 {% else %}
 
 <!-- Stats row -->
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
+<div class="mobile-two" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
     <div class="stat-card">
         <div class="stat-lbl">DC Accuracy</div>
         <div class="stat-val" style="color:{% if stats.pre_accuracy >= 55 %}#10b981{% elif stats.pre_accuracy >= 40 %}#f59e0b{% else %}#ef4444{% endif %}">
@@ -226,7 +226,7 @@
     <div style="font-size:10px;font-weight:800;color:var(--text-muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:16px">
         Accuracy by Confidence Band
     </div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
+    <div class="mobile-stack" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
         {% for label, bs in band_stats.items() %}
         <div style="text-align:center">
             <div style="font-size:10px;color:var(--text-muted);margin-bottom:8px;font-weight:600">{{ label }}</div>

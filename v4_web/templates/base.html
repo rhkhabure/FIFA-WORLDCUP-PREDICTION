@@ -39,7 +39,7 @@
     <link rel="preload" href="{{ url_for('static', path='vendor/fonts/Inter-400-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ url_for('static', path='vendor/fonts/fonts.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='tailwind.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', path='theme.css') }}?v=20261130-1">
+    <link rel="stylesheet" href="{{ url_for('static', path='theme.css') }}?v=20261202-2">
     <link rel="stylesheet" href="{{ url_for('static', path='vendor/tabler/tabler-icons-subset.css') }}">
     <style>
         /* ── NBA theme (official red / blue / white) ──────────── */
@@ -277,7 +277,7 @@
         </div>
         <div class="broadcast-context">
             <img class="page-identity-logo"
-                 src="{{ 'https://cdn.nba.com/logos/leagues/logo-nba.svg' if is_nba else url_for('static', path='logos/' ~ football_logo ~ '.svg') }}"
+                 src="{{ url_for('static', path='logos/nba/league.svg') if is_nba else url_for('static', path='logos/' ~ football_logo ~ '.svg') }}"
                  alt="{{ 'NBA' if is_nba else (league_name|default('Football')) }} {{ 'logo' if is_nba else 'crest' }}">
             <div class="page-identity-copy">
                 {% if is_nba %}<span class="page-identity-kicker">NBA</span>{% endif %}
@@ -400,7 +400,7 @@
                     <a href="/accessibility">Accessibility</a>
                 </nav>
                 <p class="site-footer-copyright">© 2026 Melios Dira. All rights reserved.</p>
-                <span class="site-footer-meta">{{ 'Elo · Neural Net V3' if is_nba else 'Dixon-Coles · Neural Net' }}</span>
+                <span class="site-footer-meta">{{ 'Elo · Neural Net V4' if is_nba else 'Dixon-Coles · Neural Net V5' }}</span>
             </footer>
         </div>
     </div>

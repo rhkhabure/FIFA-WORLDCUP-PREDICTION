@@ -408,6 +408,47 @@ compressed there.
 3. Re-run the screenshot audit and Lighthouse (mobile); keep the screenshots
    as a regression check.
 
+**M results (2026-12-02).**
+- **Audit tool:** `scripts/mobile_audit.py` (Playwright and Chromium in
+  `.venv-train`) checks 20 pages at 360, 390 and 430 px and saves full-page
+  screenshots. Baseline and after reports are in
+  `MeliosDira-backups/phase8/mobile-{baseline,after}-20261202/`.
+- **Finding:** no page scrolled sideways. The "compressed" look came from
+  desktop grids that kept their columns on phones, with content cut off
+  inside containers that hide overflow. The audit now counts that clipping
+  separately; it was 44 elements on the match page alone.
+- **Fixes:**
+  - `theme.css` phone patterns: `.mobile-stack` (one column) and
+    `.mobile-two`, applied to the match, history, tournament, La Liga
+    dashboard and NBA match grids.
+  - Home grid tracks use `minmax(0,1fr)`.
+  - The `/teams` header row wraps.
+  - The tournament results stay hidden until a run (`display:none;display:grid`
+    bug).
+  - Tap targets reach 44 px for nav, footer and voting buttons; the sport
+    ball halves reach the WCAG AA 24 px minimum.
+  - Text minimums on phones: 7–9 px utilities become 11 px and 10–11 px
+    become 12 px. NBA schedule names and scores are 12 px and probability
+    labels 11 px. The NBA schedule row no longer forces a 560 px width, so
+    both teams fit from 360 px.
+  - The NBA league logo is self-hosted (`static/logos/nba/league.svg`).
+  - The footer model labels are updated (NBA V4, football V5).
+- **Totals across 20 pages × 3 widths:**
+
+  | Measure | Before | After |
+  |---|---|---|
+  | Clipped elements | match page alone 44 | 0 on every page |
+  | Tap targets under 24 px | 906 | about 370 |
+  | Tap targets under 44 px | 1,999 | about 990 |
+  | Text under 12 px | 5,549 | about 4,700 |
+
+  Most remaining small text is SVG chart and pitch labels (they scale with
+  the chart), team-initial badges behind logos, and table captions.
+- **Follow-ups found:**
+  - The match page's lineup panel still uses FotMob ("Live lineups require
+    paid API") although ESPN is now the lineup source.
+  - The `/teams` heading says "Premier League 2025/26".
+
 **Expected results (M).**
 - No horizontal page overflow at 360 px.
 - All tap targets at least 44 px.

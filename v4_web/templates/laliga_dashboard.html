@@ -88,6 +88,7 @@
 
 /* Stats row */
 .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+@media (max-width:640px){.stats-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .stat-card{background:var(--surface);border:1px solid var(--border);
   border-radius:12px;padding:14px 16px}
 .stat-val{font-size:22px;font-weight:900;color:var(--league-primary);

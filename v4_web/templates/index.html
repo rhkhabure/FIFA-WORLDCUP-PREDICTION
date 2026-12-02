@@ -464,12 +464,15 @@
         grid-template-rows: auto;
     }
     .hub-grid .lc-pl { grid-row: span 1; grid-column: span 2; }
-    .matches-section { grid-template-columns: 1fr; }
+    .matches-section { grid-template-columns: minmax(0,1fr); }
     .hub-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .hub-main-grid { grid-template-columns:1fr; }
+    /* minmax(0,1fr): a plain 1fr track never shrinks below its widest
+       child (the league buttons), which cut the column off on phones. */
+    .hub-main-grid { grid-template-columns:minmax(0,1fr); }
+    .hub-main-grid > *, .matches-section > * { min-width: 0; }
 }
 @media (max-width: 720px) {
-    .hub-grid { grid-template-columns: 1fr; }
+    .hub-grid { grid-template-columns: minmax(0,1fr); }
     .hub-grid .lc-pl { grid-column: span 1; }
     .hub-overview { grid-template-columns:1fr 1fr; }
 }
