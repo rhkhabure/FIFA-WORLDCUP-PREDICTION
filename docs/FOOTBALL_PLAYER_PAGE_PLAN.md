@@ -396,3 +396,32 @@ Checks:
   about, privacy and two player pages: 0 clipped and 0 overflow at 360, 390
   and 430 px.
 - 353 tests pass.
+
+**F4 model built, 2026-12-03. One gate failed, so nothing is written or shown.**
+- **Data:** 144,781 shots from 5,852 matches. Trained on 84,272 non-penalty
+  shots (2023/24, 2024/25) and tested on 42,044 (2025/26). Penalty rate
+  0.795.
+- **Gates on 2025/26:**
+  - beats a flat conversion rate: **pass** (log loss 0.276 vs 0.329);
+  - calibrated deciles within ±0.05: **pass**;
+  - match-level agreement with Understat: **pass** (r = 0.88 on 3,676 team
+    matches);
+  - league xG within 5% of non-penalty goals: **fail**. The Premier League
+    is +13% (1,046 vs 926), Serie A +11%, La Liga +6%; Ligue 1 is +3% and
+    the Bundesliga −0.4%.
+- **Why the totals gate fails:**
+  - The goal labels are correct: shot goals plus own goals equal the final
+    scores.
+  - **Understat's own xG overshoots 2025/26 by the same pattern**: Premier
+    League +11%, Serie A +11%, La Liga +15%. 2025/26 was a poor finishing
+    season.
+  - Conversion has also fallen each year, for example Premier League 11.2%,
+    10.8%, 10.2%, then 9.2% so far this season.
+  - Read literally, the 5% gate would also fail the professional benchmark.
+- **Waiting for the owner:**
+  - keep the gate and leave section 8 hidden;
+  - or restate the gate as "league totals no further from goals than
+    Understat's on the same season" (ours: +13/+6/+11/+3/−0.4%; Understat:
+    +11/+15/+11/+7/+5%).
+  - This would be a change made after seeing the result, so it is the
+    owner's call.

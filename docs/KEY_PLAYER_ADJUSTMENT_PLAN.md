@@ -184,3 +184,26 @@ as a bug fix with model version `lineup-adjusted-v1-k1`, or wait for K2.
 - **Rollback:** revert the switch commit. The v1 functions are unchanged in
   `lineup_adjustment.py`.
 - **Takes effect** when the app restarts.
+
+**K2 done, 2026-12-03.** 5,852 summaries collected, 0 failures. Full report:
+`docs/reports/K2_BACKTEST.md`.
+- **Fitted effects are small.** A regular with 30% of the attack missing
+  lowers expected goals by about 5%; a missing first-choice keeper raises
+  the opponent's by about 4%; losing every regular defender raises it by
+  about 10%. The hand-written table assumed up to 18% for one player.
+- **Held-out 2025/26 (1,708 matches), log loss:**
+  - A (no adjustment) 1.0333;
+  - B (table with K1 rules, live now) 1.0376;
+  - C (data-driven) 1.0322.
+- **B is measurably worse than no adjustment**: +0.0043 per match, 95%
+  interval +0.0006 to +0.0081. This is despite B's hindsight advantage.
+- **C is better than B** (−0.0053, interval −0.0095 to −0.0013). C − A is
+  −0.0011, interval −0.0031 to +0.0010: not shown worse, but the gain is
+  within noise.
+- **Current season (550 matches, also unseen):** the same order, with
+  wider intervals.
+- **K3 gate as written:** passes. C beats A and B on log loss and Brier,
+  and the C − A interval does not show C worse. Calibration is the same
+  as A's, since the adjustments are small.
+- **Waiting for the owner:** switch to C (`lineup-adjusted-v2`), or show
+  the lineup card as information only.
