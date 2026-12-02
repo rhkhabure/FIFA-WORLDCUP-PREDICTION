@@ -498,6 +498,28 @@ Order of priority:
       Premier League games moved from 7 to 8 November but kept the old time.
       The lineup window, and the "before kickoff" checks that depend on it,
       use the stale time.
+- **Kickoff corrections (2026-12-02, owner request).**
+  - **The placeholder problem is wider than La Liga.** 97 La Liga rows (BBS)
+    and 46 Bundesliga rows (football-data.org) were logged at midnight.
+    Providers use midnight for "time to be confirmed", and because
+    `log_pre_lineup` never overwrites a row, the real time never replaced it.
+  - **Fix:** `v4_web/fixture_times.py` runs as job step 1z, before the lineup
+    step. For unsettled fixtures from 1 day back to 10 days ahead, it finds
+    the ESPN event by both teams within ±3 days of the logged date. It
+    corrects the kickoff only when ESPN's time is confirmed (`timeValid`) and
+    the match is not postponed or cancelled.
+  - **Safeguards:** `predictions.update_kickoff` refuses settled or started
+    matches. It never moves a kickoff to or before an already logged pregame
+    or adjusted snapshot. It keeps the first logged kickoff
+    (`kickoff_logged_utc`) and records `kickoff_source` and
+    `kickoff_updated_at`. Past fixtures are not rewritten.
+  - **Dry run on a copy of the live DB:** 70 fixtures checked, 28 corrected,
+    42 already right, none unfound. The corrections were 19 Bundesliga and
+    9 La Liga, all from 4–13 December placeholders. La Liga's "6 December"
+    placeholder covered games from Friday 4th to Monday 7th.
+  - **Known limit:** pregame feature provenance keeps the `cutoff_at` recorded
+    at log time, which is the placeholder for these rows. A placeholder is
+    earlier than the real kickoff, so ordering checks stay conservative.
 
 ### P6.5 NBA live neural net
 - Only if WS5 shows the rebuilt dataset does not match, or drift on Elo spread

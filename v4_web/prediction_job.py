@@ -452,6 +452,18 @@ async def run_prediction_job(priors_db: dict, league_key: str):
     except Exception as e:
         print(f"[prediction_job] football-data.org fixtures error: {e}")
 
+    # ── Step 1z: Correct logged kickoffs from ESPN's schedule ──────────────
+    # Placeholder (midnight) and rescheduled kickoffs would put the lineup
+    # window in the wrong place; fix them before Step 2 reads them.
+    try:
+        from fixture_times import reconcile_kickoffs
+        from predictions import update_kickoff
+        counts = reconcile_kickoffs(get_all_predictions(season), update_kickoff, now_utc)
+        if counts.get("updated"):
+            print(f"[prediction_job] kickoff check: {counts}")
+    except Exception as e:
+        print(f"[prediction_job] kickoff check error: {e}")
+
     # ── Step 2: Check for confirmed lineups → snapshot 2 ───────────────────
     # ESPN is the primary lineup source (no key; plan P6.4 step 3). FotMob via
     # parse.bot is tried only when ESPN cannot identify the match, so a dead

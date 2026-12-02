@@ -145,6 +145,11 @@ def init_db():
             ("adj_reason", "TEXT"),
             ("adj_source", "TEXT"),
             ("adj_source_at", "TEXT"),
+            # Kickoff corrections (fixture_times.py): the kickoff first logged,
+            # where the current kickoff came from, and when it last changed.
+            ("kickoff_logged_utc", "TEXT"),
+            ("kickoff_source", "TEXT"),
+            ("kickoff_updated_at", "TEXT"),
         ):
             try:
                 conn.execute(f"ALTER TABLE predictions ADD COLUMN {column} {definition}")
@@ -446,6 +451,48 @@ def adjusted_logged_before_kickoff(prediction: dict) -> bool:
     logged = _parse_utc(prediction.get("adj_logged_at"))
     kickoff = _parse_utc(prediction.get("kickoff_utc"))
     return bool(logged and kickoff and logged < kickoff)
+
+
+def update_kickoff(match_id: str, kickoff_utc: str, source: str,
+                   now: datetime | None = None) -> str:
+    """Correct a logged kickoff from a schedule source.
+
+    Returns "updated", "unchanged", "missing" or "refused:<reason>". Settled
+    and started matches are never changed, and the new kickoff must fall after
+    every snapshot already logged for the match, so a correction can never make
+    an earlier snapshot look as if it came after kickoff. The first logged
+    kickoff is kept in kickoff_logged_utc.
+    """
+    now_dt = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    new_dt = _parse_utc(kickoff_utc)
+    if new_dt is None:
+        return "refused:unparseable"
+    new_iso = new_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT kickoff_utc, actual_result, pre_logged_at, adj_logged_at "
+            "FROM predictions WHERE match_id=?", (match_id,)).fetchone()
+        if not row:
+            return "missing"
+        old_dt = _parse_utc(row["kickoff_utc"])
+        if old_dt is not None and abs((old_dt - new_dt).total_seconds()) < 60:
+            return "unchanged"
+        if row["actual_result"]:
+            return "refused:settled"
+        if now_dt >= new_dt:
+            return "refused:started"
+        for column in ("pre_logged_at", "adj_logged_at"):
+            logged = _parse_utc(row[column])
+            if logged is not None and logged >= new_dt:
+                return f"refused:{column}_after_new_kickoff"
+        conn.execute(
+            """UPDATE predictions
+               SET kickoff_logged_utc=COALESCE(kickoff_logged_utc, kickoff_utc),
+                   kickoff_utc=?, kickoff_source=?, kickoff_updated_at=?
+               WHERE match_id=?""",
+            (new_iso, source, now_dt.isoformat(), match_id))
+        conn.commit()
+        return "updated"
 
 
 def log_post_lineup(
