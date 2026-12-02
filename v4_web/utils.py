@@ -534,6 +534,70 @@ def generate_pitch_svg_vertical(formation="4-3-3", team_color="#14b8a6",
     return svg
 
 
+_NAME_PARTICLES = {"van", "von", "de", "den", "der", "da", "das", "dos", "di", "del", "della",
+                   "le", "la", "du", "mac", "st", "st.", "ter", "ten", "el", "al", "bin", "ben"}
+PITCH_LABEL_MAX = 13
+PITCH_FONT = 6.0
+PITCH_CHAR_W = 0.6 * PITCH_FONT   # monospace advance width
+
+
+def pitch_label(name: str) -> str:
+    """Short pitch label: the surname with its particles ("van Dijk",
+    "Mac Allister", "De Bruyne"), at most PITCH_LABEL_MAX characters."""
+    parts = (name or "").split()
+    if len(parts) <= 1:
+        label = name or ""
+    else:
+        start = len(parts) - 1
+        while start > 1 and parts[start - 1].lower() in _NAME_PARTICLES:
+            start -= 1
+        label = " ".join(parts[start:])
+    if len(label) > PITCH_LABEL_MAX:
+        label = label[:PITCH_LABEL_MAX - 1].rstrip() + "…"
+    return label
+
+
+def _place_pitch_labels(people: list[tuple]) -> list[str]:
+    """Shirts with labels below them, moved above when a label would overlap
+    one already placed (e.g. the two strikers at the centre line, or an
+    attacking midfielder and the striker on the same row)."""
+    placed: list[tuple[float, float, float, float]] = []
+    out = []
+
+    def box(x, label_y, text):
+        half = len(text) * PITCH_CHAR_W / 2 + 1
+        return (x - half, label_y - PITCH_FONT, x + half, label_y + 1.5)
+
+    def clashes(b):
+        return any(b[0] < o[2] and o[0] < b[2] and b[1] < o[3] and o[1] < b[3] for o in placed)
+
+    for jersey, x, y, name, href in people:
+        text = pitch_label(name)
+        label_y = y + 11
+        for candidate in (y + 11, y - 8):
+            if not clashes(box(x, candidate, text)):
+                label_y = candidate
+                break
+        placed.append(box(x, label_y, text))
+        out.append(_pitch_player(jersey, x, y, name, href, label_y))
+    return out
+
+
+def _pitch_player(jersey_svg: str, x: float, y: float, name: str, href: str,
+                  label_y: float | None = None) -> str:
+    """One linked shirt with a short, escaped label and the full name as tooltip."""
+    return (
+        f'<a href="{escape(href)}" style="cursor:pointer;">'
+        f'<title>{escape(name)}</title>'
+        f'{jersey_svg}'
+        f'<text x="{x:.1f}" y="{(y + 11 if label_y is None else label_y):.1f}" fill="white"'
+        f' font-family="\'JetBrains Mono\',monospace"'
+        f' font-size="{PITCH_FONT:g}px" text-anchor="middle"'
+        f' style="text-shadow:0 0 3px rgba(0,0,0,0.8)">{escape(pitch_label(name))}</text>'
+        f'</a>'
+    )
+
+
 def generate_pitch_svg_horizontal(home_formation="4-3-3", away_formation="4-3-3",
                                   home_color="#14b8a6", away_color="#f43f5e",
                                   home_players=None, away_players=None,
@@ -543,9 +607,14 @@ def generate_pitch_svg_horizontal(home_formation="4-3-3", away_formation="4-3-3"
                                   h_score: int | None = None,
                                   a_score: int | None = None,
                                   status: str = "",
-                                  league: str = "pl"):
+                                  league: str = "pl",
+                                  player_hrefs: dict | None = None):
     """
     Full horizontal pitch for the Live Match page.
+
+    Labels show the surname only (pitch_label) with the full name as a
+    tooltip; ``player_hrefs`` maps a full name to its player page (ESPN ids
+    from the confirmed lineup), else the older /player?name= link is used.
 
     Changes from original:
     - Grass green pitch (#1a6b2e) instead of dark background
@@ -803,6 +872,7 @@ def generate_pitch_svg_horizontal(home_formation="4-3-3", away_formation="4-3-3"
 
     jersey_clip_defs: list[str] = []
     jersey_svgs: list[str] = []
+    pitch_people: list[tuple] = []
 
     h_kit = _get_kit(home_team, home_color)
     a_kit = _get_kit(away_team, away_color)
@@ -816,21 +886,13 @@ def generate_pitch_svg_horizontal(home_formation="4-3-3", away_formation="4-3-3"
             for row_idx in range(num_players):
                 y = 14 + (172 / (num_players + 1)) * (row_idx + 1)
                 name = home_players[p_idx] if p_idx < len(home_players) else f"H{p_idx+1}"
-                player_href = (
+                player_href = (player_hrefs or {}).get(name) or (
                     f"/player?name={quote(name, safe='')}"
-                    f"&amp;team={quote(home_team, safe='')}"
-                    f"&amp;league={quote(league, safe='')}"
+                    f"&team={quote(home_team, safe='')}"
+                    f"&league={quote(league, safe='')}"
                 )
                 j = _jersey_svg(x, y, h_kit, True, jersey_clip_defs)
-                jersey_svgs.append(
-                    f'<a href="{player_href}" style="cursor:pointer;">'
-                    f'{j}'
-                    f'<text x="{x:.1f}" y="{y+11:.1f}" fill="white"'
-                    f' font-family="\'JetBrains Mono\',monospace"'
-                    f' font-size="5.6px" text-anchor="middle"'
-                    f' style="text-shadow:0 0 3px rgba(0,0,0,0.8)">{name}</text>'
-                    f'</a>'
-                )
+                pitch_people.append((j, x, y, name, player_href))
                 p_idx += 1
 
     # Away team
@@ -842,26 +904,19 @@ def generate_pitch_svg_horizontal(home_formation="4-3-3", away_formation="4-3-3"
             for row_idx in range(num_players):
                 y = 14 + (172 / (num_players + 1)) * (row_idx + 1)
                 name = away_players[p_idx] if p_idx < len(away_players) else f"A{p_idx+1}"
-                player_href = (
+                player_href = (player_hrefs or {}).get(name) or (
                     f"/player?name={quote(name, safe='')}"
-                    f"&amp;team={quote(away_team, safe='')}"
-                    f"&amp;league={quote(league, safe='')}"
+                    f"&team={quote(away_team, safe='')}"
+                    f"&league={quote(league, safe='')}"
                 )
                 j = _jersey_svg(x, y, a_kit, False, jersey_clip_defs)
-                jersey_svgs.append(
-                    f'<a href="{player_href}" style="cursor:pointer;">'
-                    f'{j}'
-                    f'<text x="{x:.1f}" y="{y+11:.1f}" fill="white"'
-                    f' font-family="\'JetBrains Mono\',monospace"'
-                    f' font-size="5.6px" text-anchor="middle"'
-                    f' style="text-shadow:0 0 3px rgba(0,0,0,0.8)">{name}</text>'
-                    f'</a>'
-                )
+                pitch_people.append((j, x, y, name, player_href))
                 p_idx += 1
 
     # Inject jersey clip paths into <defs> then append player jerseys
     defs_inject = "".join(jersey_clip_defs)
     svg = svg.replace("</defs>", defs_inject + "</defs>", 1)
+    jersey_svgs.extend(_place_pitch_labels(pitch_people))
     svg += "".join(jersey_svgs)
     if h_score is not None and a_score is not None:
         svg += (

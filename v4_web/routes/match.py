@@ -679,6 +679,13 @@ def lineup_adjustment_view(match_id, stored_predictions, home_name, away_name,
             "origin": "live", "logged_at": None, "source": None}
 
 
+def pitch_hrefs(lineup_links: dict | None) -> dict:
+    """Full name -> player page, for the pitch graphic's shirts."""
+    return {player["name"]: player["href"]
+            for side in (lineup_links or {}).values()
+            for player in side.get("starters", []) if player.get("href") and player.get("name")}
+
+
 def lineup_link_lists(lineup: dict | None, league_key: str) -> dict | None:
     """Starters and bench for both sides, each player linking to their
     football player page (player page plan F3). None without ESPN ids."""
@@ -1013,6 +1020,7 @@ def match(request: Request):
                 home_color=home_colour, away_color=away_colour,
                 home_team=home_name, away_team=away_name,
                 league=active_ctx_key,
+                player_hrefs=pitch_hrefs(lineup_links),
                 home_players=home_players, away_players=away_players,
                 home_crest_url=get_crest_proxy_url(home_name),
                 away_crest_url=get_crest_proxy_url(away_name),
@@ -1168,6 +1176,7 @@ def match(request: Request):
             home_team=home_name,
             away_team=away_name,
             league=active_ctx_key,
+                player_hrefs=pitch_hrefs(lineup_links),
             home_players=home_players,
             away_players=away_players,
             home_crest_url=get_crest_proxy_url(home_name),
@@ -1533,6 +1542,7 @@ def match(request: Request):
                 home_team=home_name,
                 away_team=away_name,
                 league=active_ctx_key,
+                player_hrefs=pitch_hrefs(lineup_links),
                 home_players=home_players,
                 away_players=away_players,
                 home_crest_url=get_crest_proxy_url(home_name),
