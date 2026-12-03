@@ -3,6 +3,8 @@
 Models (plan P6.3 / P6.5, promoted 2026-12-02):
   football-neural-live-v5  window to 2026-12-30  (4 weeks)
   nba-neural-live-v2       window to 2026-12-23  (3 weeks)
+  lineup-adjusted-v2       window to 2027-01-02  (30 days; key-player plan K3,
+                           switched on 2026-12-03)
 
 For each model this reads the live vectors that were actually served
 (feature_provenance), recomputes the served probability from the stored
@@ -57,6 +59,8 @@ NBA = {"model_version": "nba-neural-live-v2", "snapshot_kind": "nba_live",
        "window_end": "2026-12-23", "ece_limit": 0.03,
        "drift_baseline": "nba-live-v4-training-feature-summary.json",
        "naive": "nba-v4-score-time-table.json", "elo_stale_days": 3}
+LINEUP_V2 = {"model_version": "lineup-adjusted-v2", "snapshot_kind": "football_post_lineup",
+             "window_end": "2027-01-02"}
 FOOTBALL_MINUTE_BUCKETS = ((0, 0), (1, 15), (16, 30), (31, 45), (46, 60), (61, 75), (76, 90))
 
 
@@ -321,6 +325,48 @@ def check_nba(db: Path, now: datetime) -> dict:
     return report
 
 
+def check_lineup_v2(db: Path) -> dict:
+    """Finished matches with a v2 lineup adjustment: its log loss and Brier
+    against the pre-match forecast of the same matches. Rollback criterion:
+    the 95 % match-bootstrap interval of (v2 - pre-match) Brier lies wholly
+    above zero, i.e. v2 is clearly worse than not adjusting."""
+    spec = LINEUP_V2
+    report = {"model_version": spec["model_version"], "window_end": spec["window_end"]}
+    with closing(sqlite3.connect(f"file:{db.resolve().as_posix()}?mode=ro", uri=True)) as c:
+        try:
+            rows = c.execute(
+                """SELECT p.match_id, p.pre_dc_home, p.pre_dc_draw, p.pre_dc_away,
+                          p.adj_home, p.adj_draw, p.adj_away, p.actual_result
+                   FROM predictions p
+                   JOIN feature_provenance f
+                     ON f.prediction_id = p.match_id AND f.snapshot_kind = ? AND f.model_version = ?
+                   WHERE p.actual_result IN ('H', 'D', 'A') AND p.adj_home IS NOT NULL
+                     AND p.pre_dc_home IS NOT NULL""",
+                (spec["snapshot_kind"], spec["model_version"])).fetchall()
+        except sqlite3.OperationalError:
+            rows = []
+    rows = list({r[0]: r for r in rows}.values())
+    report["settled_games"] = len(rows)
+    if len(rows) < MIN_GAMES:
+        report.update(verdict="insufficient_data", failed=[],
+                      note=f"{len(rows)} of {MIN_GAMES} settled games needed")
+        return report
+    pre = np.array([r[1:4] for r in rows], dtype=float)
+    adj = np.array([r[4:7] for r in rows], dtype=float)
+    pre, adj = pre / pre.sum(1, keepdims=True), adj / adj.sum(1, keepdims=True)
+    y = np.eye(3)[["HDA".index(r[7]) for r in rows]]
+    brier_pre, brier_adj = ((pre - y) ** 2).sum(1), ((adj - y) ** 2).sum(1)
+    ll_pre = -np.log(np.clip((pre * y).sum(1), 1e-6, 1))
+    ll_adj = -np.log(np.clip((adj * y).sum(1), 1e-6, 1))
+    report["pre_match"] = {"brier": float(brier_pre.mean()), "log_loss": float(ll_pre.mean())}
+    report["lineup_v2"] = {"brier": float(brier_adj.mean()), "log_loss": float(ll_adj.mean())}
+    diff = game_bootstrap_brier(brier_adj, brier_pre, [r[0] for r in rows])
+    report["v2_minus_pre_brier"] = diff
+    failed = ["brier_clearly_worse_than_pre_match"] if diff["ci95"][0] > 0 else []
+    report.update(verdict="rollback_criteria_met" if failed else "ok", failed=failed)
+    return report
+
+
 def markdown(report: dict) -> str:
     lines = [f"# Promotion monitoring ({report['generated_at'][:16]} UTC)", ""]
     for key, title in (("football", "Football live v5"), ("nba", "NBA live v4")):
@@ -343,6 +389,18 @@ def markdown(report: dict) -> str:
             fe = r["feature_elo_results"]
             lines.append(f"- Feature Elo results: {fe['games']} games, latest {fe['latest']}")
         lines.append("")
+    if "lineup_v2" in report:
+        r = report["lineup_v2"]
+        lines += [f"## Lineup adjustment v2 — **{r['verdict']}**", "",
+                  f"- Window ends {r['window_end']}; settled games {r.get('settled_games', 0)} (need {MIN_GAMES})."]
+        if r.get("failed"):
+            lines.append(f"- Failed: {', '.join(r['failed'])}")
+        if "v2_minus_pre_brier" in r:
+            ci = r["v2_minus_pre_brier"]
+            lines.append(f"- Brier v2 {r['lineup_v2']['brier']:.4f} vs pre-match {r['pre_match']['brier']:.4f} "
+                         f"(diff {ci['mean']:+.4f}, 95 % CI {ci['ci95'][0]:+.4f} to {ci['ci95'][1]:+.4f}); "
+                         f"log loss {r['lineup_v2']['log_loss']:.4f} vs {r['pre_match']['log_loss']:.4f}")
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -358,7 +416,8 @@ def main() -> int:
     now = datetime.now(timezone.utc)
     report = {"generated_at": now.isoformat(),
               "football": check_football(Path(football_db_path())),
-              "nba": check_nba(Path(nba_db_path()), now)}
+              "nba": check_nba(Path(nba_db_path()), now),
+              "lineup_v2": check_lineup_v2(Path(football_db_path()))}
     args.out_dir.mkdir(parents=True, exist_ok=True)
     stem = f"promotion-monitor-{now:%Y%m%d-%H%M}"
     (args.out_dir / f"{stem}.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")

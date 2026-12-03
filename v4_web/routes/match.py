@@ -674,16 +674,19 @@ def lineup_adjustment_view(match_id, stored_predictions, home_name, away_name,
     else:
         return empty
     try:
-        from lineup_adjustment import compute_lineup_adjusted_odds_k1
+        # Same model the job logs (lineup-adjusted-v2), from the local
+        # archive only: a page render never fetches match summaries.
+        from lineup_v2 import compute_lineup_adjusted_odds_v2
 
-        prior, lam, mu, details = compute_lineup_adjusted_odds_k1(
+        prior, lam, mu, details = compute_lineup_adjusted_odds_v2(
             home_name, away_name, home_players, away_players, base_lam, base_mu,
-            league=_league_key_for_priors(league_key))
+            league=_league_key_for_priors(league_key),
+            kickoff_utc=(row or {}).get("kickoff_utc"), refresh=False)
     except Exception as exc:
         log.warning("lineup adjustment failed for %s v %s: %s", home_name, away_name, exc)
         return empty
     return {"prior": prior, "lam": lam, "mu": mu,
-            "absent_home": details["home"]["absent"], "absent_away": details["away"]["absent"],
+            "absent_home": details["home"]["missing"], "absent_away": details["away"]["missing"],
             "origin": "live", "logged_at": None, "source": None}
 
 

@@ -34,13 +34,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "v4_web"))
+
+from espn_summary_archive import trim  # noqa: E402  (shared with the app)
+
 SCOREBOARDS = REPO / "data" / "espn_scoreboards"
 OUT = REPO / "data" / "espn_summaries"
 LOG = OUT / "collect.log"
 SLUGS = ("eng.1", "esp.1", "ger.1", "ita.1", "fra.1")
 URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/summary?event={event}"
 USER_AGENT = "MeliosDira-research/1.0"
-SHOT_TYPES = ("shot", "goal", "penalty")
 
 
 def season_of(date_iso: str) -> int:
@@ -64,64 +67,6 @@ def completed_events(slug: str, from_season: int) -> list[dict]:
             if season_of(date) >= from_season:
                 events[str(event["id"])] = {"id": str(event["id"]), "date": date}
     return sorted(events.values(), key=lambda e: e["date"])
-
-
-def _stats(player: dict) -> dict:
-    return {s.get("abbreviation"): s.get("value") for s in player.get("stats") or [] if s.get("abbreviation")}
-
-
-def _flag(value) -> bool:
-    return bool(value.get("didSub")) if isinstance(value, dict) else bool(value)
-
-
-def trim(summary: dict, slug: str, event_id: str) -> dict:
-    competition = summary["header"]["competitions"][0]
-    teams = {}
-    for c in competition.get("competitors") or []:
-        team = c.get("team") or {}
-        teams[c.get("homeAway")] = {"id": str(team.get("id") or c.get("id")), "name": team.get("displayName"),
-                                     "score": c.get("score")}
-    rosters = {}
-    for roster in summary.get("rosters") or []:
-        side = roster.get("homeAway")
-        rosters[side] = {
-            "team_id": str((roster.get("team") or {}).get("id") or ""),
-            "formation": roster.get("formation"),
-            "players": [{
-                "id": str((p.get("athlete") or {}).get("id") or ""),
-                "name": (p.get("athlete") or {}).get("displayName"),
-                "position": (p.get("position") or {}).get("abbreviation"),
-                "starter": bool(p.get("starter")),
-                "subbed_in": _flag(p.get("subbedIn")), "subbed_out": _flag(p.get("subbedOut")),
-                "stats": _stats(p),
-            } for p in roster.get("roster") or []],
-        }
-    shots = []
-    for item in summary.get("commentary") or []:
-        play = item.get("play") or {}
-        kind = (play.get("type") or {}).get("type") or ""
-        if not any(word in kind for word in SHOT_TYPES):
-            continue
-        shots.append({
-            "type": kind, "text": play.get("text") or item.get("text"),
-            "period": (play.get("period") or {}).get("number"),
-            "clock": (play.get("clock") or {}).get("value"),
-            "minute": (play.get("clock") or {}).get("displayValue"),
-            "team": (play.get("team") or {}).get("displayName"),
-            "participants": [(x.get("athlete") or {}).get("displayName") for x in play.get("participants") or []],
-            "x": play.get("fieldPositionX"), "y": play.get("fieldPositionY"),
-            "x2": play.get("fieldPosition2X"), "y2": play.get("fieldPosition2Y"),
-            "goal_y": play.get("goalPositionY"), "goal_z": play.get("goalPositionZ"),
-        })
-    events = [{"type": (e.get("type") or {}).get("type"), "minute": (e.get("clock") or {}).get("displayValue"),
-               "team_id": str((e.get("team") or {}).get("id") or ""), "text": e.get("text")}
-              for e in summary.get("keyEvents") or []]
-    team_stats = {t.get("homeAway"): {s.get("name"): s.get("displayValue") for s in t.get("statistics") or []}
-                  for t in (summary.get("boxscore") or {}).get("teams") or []}
-    return {"event_id": event_id, "slug": slug, "date": competition.get("date"),
-            "status": ((competition.get("status") or {}).get("type") or {}).get("name"),
-            "teams": teams, "rosters": rosters, "shots": shots, "events": events, "team_stats": team_stats,
-            "collected_at": datetime.now(timezone.utc).isoformat()}
 
 
 def log(message: str) -> None:

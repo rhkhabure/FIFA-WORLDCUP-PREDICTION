@@ -207,3 +207,35 @@ as a bug fix with model version `lineup-adjusted-v1-k1`, or wait for K2.
   as A's, since the adjustments are small.
 - **Waiting for the owner:** switch to C (`lineup-adjusted-v2`), or show
   the lineup card as information only.
+
+**K3: switched to C, 2026-12-03 (owner approved: "a small improvement is fine, as long as it's in the right direction").**
+- **Code:** `lineup_v2.py`, model version `lineup-adjusted-v2`. Coefficients
+  are in `v4_web/football/lineup_v2.json`, written by
+  `scripts/k2_backtest.py --write-model`. The backtest and the app share the
+  same absence code; re-running the backtest after the refactor gave
+  identical numbers.
+- **Data:** `espn_summary_archive.py` keeps `data/espn_summaries/` current.
+  Before a lineup adjustment the job adds the club's newly finished league
+  matches from its ESPN results list (at most 12 per refresh).
+- **Page estimates** read the archive only and never fetch.
+- **Fail-closed per side.** These cases get no adjustment for that side,
+  with the reason in the snapshot:
+  - a club with fewer than 5 archived matches (`short_history`);
+  - a club not found (`team_not_found`);
+  - a league outside the five (`league_not_covered`).
+
+  A missing coefficients file raises an error, so nothing is logged as v2.
+- **Snapshot (feature provenance):** per side, the status, matches used,
+  regulars, missing share, keeper and defence terms, and the ESPN team id,
+  plus the coefficients.
+- **Match page:** "OUT" now reads "Not starting", because a regular left out
+  may be rested rather than injured. The About page describes the measured
+  adjustment.
+- **Monitor:** `monitor_promotions.py` has a "Lineup adjustment v2" section
+  until 2027-01-02. It compares v2 with the pre-match forecast on finished
+  matches. The rollback criterion is met when the 95% match-bootstrap
+  interval of the Brier difference lies wholly above zero (with at least 30
+  matches).
+- **Rollback:** revert the switch commit. K1 and v1 remain in
+  `lineup_adjustment.py`.
+- **Takes effect** when the app restarts.

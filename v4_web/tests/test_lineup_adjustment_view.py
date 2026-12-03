@@ -8,6 +8,7 @@ had already logged an ESPN-based adjustment.
 
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 WEB_ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +30,12 @@ def view(rows, home="Liverpool", away="Sunderland", lineup=LINEUP, match_id="m1"
 
 
 class LineupAdjustmentViewTests(unittest.TestCase):
+    def setUp(self):
+        # The estimate looks the clubs up in ESPN's team list; no network here.
+        patcher = mock.patch("espn_players.find_team", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_logged_adjustment_wins(self):
         row = {"match_id": "m1", "adj_status": "complete", "adj_home": 70.6, "adj_draw": 26.5,
                "adj_away": 3.0, "adj_lam": 2.25, "adj_mu": 0.58,

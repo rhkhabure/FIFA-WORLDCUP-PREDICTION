@@ -34,7 +34,7 @@ import gzip
 import json
 import math
 import sys
-from collections import Counter, defaultdict, deque
+from collections import defaultdict, deque
 from datetime import datetime
 from pathlib import Path
 
@@ -46,32 +46,19 @@ REPO = WEB.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(WEB))
 
-from lineup_adjustment import KEY_PLAYERS, _key_table_for, _name_in, compute_lineup_adjusted_odds  # noqa: E402
+from lineup_adjustment import _key_table_for, _name_in, compute_lineup_adjusted_odds  # noqa: E402
+from lineup_v2 import MODEL_PATH, TeamHistory, absences, adjust, side_record  # noqa: E402  (shared with the app)
 
 DATA = REPO / "data" / "espn_summaries"
 LEAGUES = {"eng.1": "pl", "esp.1": "laliga", "ger.1": "bundesliga", "ita.1": "seriea", "fra.1": "ligue1"}
-HISTORY = 20          # team matches used for strength and player shares
-REGULAR_WINDOW = 10   # a regular started >= REGULAR_MIN of the last 10
-REGULAR_MIN = 6
 MIN_PRIOR = 5         # matches a team needs before it is forecast
 SHRINK = 6.0          # pseudo-matches of league average in team strength
 NOTABLE = 0.25        # combined missing attacking share for the "notable absences" line
-DEFENDER_ROLES = ("CD", "LB", "RB", "LWB", "RWB", "SW", "D")
 
 
 def season_of(date_iso: str) -> int:
     when = datetime.fromisoformat(date_iso.replace("Z", "+00:00"))
     return when.year if when.month >= 7 else when.year - 1
-
-
-def role(position: str | None) -> str:
-    if not position or position == "SUB":
-        return "SUB"
-    if position.startswith("G"):
-        return "G"
-    if position.startswith(DEFENDER_ROLES):
-        return "D"
-    return "O"
 
 
 def load_matches() -> list[dict]:
@@ -91,68 +78,6 @@ def load_matches() -> list[dict]:
                             "home": home, "away": away, "hg": hg, "ag": ag, "rosters": rosters})
     matches.sort(key=lambda m: m["date"])
     return matches
-
-
-class TeamHistory:
-    def __init__(self):
-        self.games = deque(maxlen=HISTORY)  # (gf, ga, {player_id: info})
-
-    def strength(self, league_avg: float) -> tuple[float, float]:
-        n = len(self.games)
-        gf = sum(g[0] for g in self.games)
-        ga = sum(g[1] for g in self.games)
-        attack = (gf + SHRINK * league_avg) / (n + SHRINK) / league_avg
-        defence = (ga + SHRINK * league_avg) / (n + SHRINK) / league_avg
-        return attack, defence
-
-    def players(self) -> dict:
-        """Per player: starts in the last REGULAR_WINDOW, involvement share
-        over HISTORY, usual starting role, name."""
-        recent = list(self.games)[-REGULAR_WINDOW:]
-        starts = Counter(pid for g in recent for pid, info in g[2].items() if info["starter"])
-        involvement, roles, names, played_recently = Counter(), defaultdict(Counter), {}, set()
-        for g in self.games:
-            for pid, info in g[2].items():
-                involvement[pid] += info["inv"]
-                names[pid] = info["name"]
-                if info["starter"]:
-                    roles[pid][info["role"]] += 1
-        for g in recent:
-            played_recently.update(pid for pid, info in g[2].items() if info["played"])
-        total = sum(involvement.values()) or 1.0
-        return {pid: {"name": names[pid], "starts": starts[pid], "share": involvement[pid] / total,
-                      "role": roles[pid].most_common(1)[0][0] if roles[pid] else "O",
-                      "recent": pid in played_recently}
-                for pid in names}
-
-
-def involvement(stats: dict) -> float:
-    return (stats.get("G") or 0) + 0.7 * (stats.get("A") or 0) + 0.08 * (stats.get("SHOT") or 0)
-
-
-def side_record(players: list[dict]) -> dict:
-    out = {}
-    for p in players:
-        if not p.get("id"):
-            continue
-        stats = p.get("stats") or {}
-        out[p["id"]] = {"name": p.get("name"), "starter": p["starter"], "role": role(p.get("position")),
-                        "played": bool(p["starter"] or p.get("subbed_in")), "inv": involvement(stats)}
-    return out
-
-
-def absences(history: TeamHistory, starters: set[str]) -> dict:
-    players = history.players()
-    regulars = {pid: info for pid, info in players.items() if info["starts"] >= REGULAR_MIN}
-    missing = {pid: info for pid, info in regulars.items() if pid not in starters}
-    defenders = [pid for pid, info in regulars.items() if info["role"] == "D"]
-    return {
-        "attack": min(1.0, sum(info["share"] for info in missing.values())),
-        "keeper": float(any(info["role"] == "G" for info in missing.values())),
-        "defence": (sum(1 for pid in defenders if pid in missing) / len(defenders)) if defenders else 0.0,
-        "missing": [info["name"] for info in missing.values()],
-        "squad": [info["name"] for info in players.values() if info["recent"]],
-    }
 
 
 def table_adjustment(team: str, league: str, xi_names: list[str], squad: list[str]) -> tuple[float, float]:
@@ -181,8 +106,8 @@ def build_rows(matches: list[dict]) -> list[dict]:
             home_avg = sum(g[0] for g in goals) / len(goals)
             away_avg = sum(g[1] for g in goals) / len(goals)
             avg = (home_avg + away_avg) / 2
-            h_att, h_def = h_hist.strength(avg)
-            a_att, a_def = a_hist.strength(avg)
+            h_att, h_def = h_hist.strength(avg, SHRINK)
+            a_att, a_def = a_hist.strength(avg, SHRINK)
             h_xi = {p["id"] for p in home_players if p["starter"]}
             a_xi = {p["id"] for p in away_players if p["starter"]}
             h_abs, a_abs = absences(h_hist, h_xi), absences(a_hist, a_xi)
@@ -204,12 +129,8 @@ def build_rows(matches: list[dict]) -> list[dict]:
 
 # ── Adjusted expected goals ────────────────────────────────────────────────
 
-def adjusted_c(row: dict, coef: np.ndarray) -> tuple[float, float]:
-    b_att, b_keeper, b_def = coef
-    h, a = row["h_abs"], row["a_abs"]
-    lam = row["lam"] * math.exp(b_att * h["attack"] + b_keeper * a["keeper"] + b_def * a["defence"])
-    mu = row["mu"] * math.exp(b_att * a["attack"] + b_keeper * h["keeper"] + b_def * h["defence"])
-    return float(np.clip(lam, 0.05, 12)), float(np.clip(mu, 0.05, 12))
+def adjusted_c(row: dict, coef) -> tuple[float, float]:
+    return adjust(row["lam"], row["mu"], row["h_abs"], row["a_abs"], coef)
 
 
 def adjusted_b(row: dict) -> tuple[float, float]:
@@ -334,6 +255,8 @@ def main() -> int:
     parser.add_argument("--test-season", type=int, default=2025)
     parser.add_argument("--out", type=Path, default=REPO / "docs" / "reports" / "K2_BACKTEST.md")
     parser.add_argument("--min-train", type=int, default=200, help="smoke tests only: lower the floor")
+    parser.add_argument("--write-model", action="store_true",
+                        help=f"write the fitted coefficients to {MODEL_PATH.name} for the app (K3)")
     args = parser.parse_args()
     matches = load_matches()
     print(f"loaded {len(matches)} matches")
@@ -344,6 +267,22 @@ def main() -> int:
         return 1
     coef = fit(train)
     print(report(rows, coef, args.test_season, args.out))
+    if args.write_model:
+        test = [r for r in rows if r["season"] == args.test_season]
+        ev = evaluate(test, coef)
+        MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+        MODEL_PATH.write_text(json.dumps({
+            "version": "lineup-adjusted-v2",
+            "built_at": datetime.now().isoformat(timespec="seconds"),
+            "coef": {"attack": float(coef[0]), "keeper": float(coef[1]), "defence": float(coef[2])},
+            "train_seasons": sorted({r["season"] for r in rows if r["season"] < args.test_season}),
+            "train_matches": len(train), "test_season": args.test_season, "test_matches": len(test),
+            "test_log_loss": {k: float(ev["scores"][k][:, 0].mean()) for k in "ABC"},
+            "test_brier": {k: float(ev["scores"][k][:, 1].mean()) for k in "ABC"},
+            "c_minus_a_log_loss": list(ev["C_minus_A"]),
+            "report": "docs/reports/K2_BACKTEST.md",
+        }, indent=1), encoding="utf-8")
+        print(f"wrote {MODEL_PATH}")
     return 0
 
 

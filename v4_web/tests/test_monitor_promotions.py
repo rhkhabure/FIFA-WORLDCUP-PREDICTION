@@ -102,5 +102,42 @@ class NbaTests(unittest.TestCase):
         self.assertGreater(report["feature_elo_results"]["age_days"], 3)
 
 
+
+
+class LineupV2MonitorTests(unittest.TestCase):
+    def make_db(self, rows):
+        folder = Path(tempfile.mkdtemp())
+        db = folder / "f.sqlite"
+        with sqlite3.connect(db) as c:
+            c.execute("CREATE TABLE predictions (match_id TEXT, pre_dc_home REAL, pre_dc_draw REAL, "
+                      "pre_dc_away REAL, adj_home REAL, adj_draw REAL, adj_away REAL, actual_result TEXT)")
+            c.execute("CREATE TABLE feature_provenance (prediction_id TEXT, snapshot_kind TEXT, model_version TEXT)")
+            for i, (pre, adj, result, version) in enumerate(rows):
+                c.execute("INSERT INTO predictions VALUES (?,?,?,?,?,?,?,?)", (f"m{i}", *pre, *adj, result))
+                c.execute("INSERT INTO feature_provenance VALUES (?,?,?)", (f"m{i}", "football_post_lineup", version))
+        return db
+
+    def test_insufficient_and_other_versions_ignored(self):
+        rows = [((50, 30, 20), (50, 30, 20), "H", "lineup-adjusted-v2")] * 1 + \
+               [((50, 30, 20), (50, 30, 20), "H", "lineup-adjusted-v1-k1")] * 40
+        report = mp.check_lineup_v2(self.make_db(rows))
+        self.assertEqual((report["settled_games"], report["verdict"]), (1, "insufficient_data"))
+
+    def test_clearly_worse_v2_meets_rollback(self):
+        rows = [((60, 25, 15), (20, 25, 55), "H", "lineup-adjusted-v2")] * 40
+        report = mp.check_lineup_v2(self.make_db(rows))
+        self.assertEqual(report["settled_games"], 40)
+        self.assertEqual(report["verdict"], "rollback_criteria_met")
+
+    def test_same_as_pre_match_is_ok(self):
+        rows = [((60, 25, 15), (60, 25, 15), r, "lineup-adjusted-v2") for r in "HDA" * 12]
+        report = mp.check_lineup_v2(self.make_db(rows))
+        self.assertEqual(report["verdict"], "ok")
+        self.assertIn("Lineup adjustment v2 — **ok**",
+                      mp.markdown({"generated_at": "2026-12-03T00:00", "football": {"verdict": "ok", "window_end": "x",
+                                   "vectors_served": 0}, "nba": {"verdict": "ok", "window_end": "x",
+                                   "vectors_served": 0}, "lineup_v2": report}))
+
+
 if __name__ == "__main__":
     unittest.main()

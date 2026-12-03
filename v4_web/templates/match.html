@@ -231,7 +231,7 @@
                 </div>
             </div>
 
-            <!-- xG after adjustment + absent key players -->
+            <!-- xG after adjustment + regular starters missing from the XI -->
             <div class="w-full border-t" style="border-color:var(--border) pt-2 space-y-1.5">
                 {% if adj_lam is not none %}
                 <div class="flex justify-between text-[10px] font-mono">
@@ -245,13 +245,13 @@
                 {% endif %}
                 {% if absent_home %}
                 <div class="text-[9px] font-mono">
-                    <span style="color:color-mix(in srgb, {{ home_colour }} 55%, var(--text-primary))" class="font-bold">OUT:</span>
+                    <span style="color:color-mix(in srgb, {{ home_colour }} 55%, var(--text-primary))" class="font-bold" title="Regular starters (6 of the last 10 league matches) missing from the confirmed XI">Not starting:</span>
                     <span class="text-rose-400">{{ absent_home|join(", ") }}</span>
                 </div>
                 {% endif %}
                 {% if absent_away %}
                 <div class="text-[9px] font-mono">
-                    <span style="color:color-mix(in srgb, {{ away_colour }} 55%, var(--text-primary))" class="font-bold">OUT:</span>
+                    <span style="color:color-mix(in srgb, {{ away_colour }} 55%, var(--text-primary))" class="font-bold" title="Regular starters (6 of the last 10 league matches) missing from the confirmed XI">Not starting:</span>
                     <span class="text-rose-400">{{ absent_away|join(", ") }}</span>
                 </div>
                 {% endif %}
