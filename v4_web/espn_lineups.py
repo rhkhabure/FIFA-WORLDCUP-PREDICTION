@@ -23,6 +23,7 @@ an unexpected payload yields None (logged as an attempt), never an exception.
 from __future__ import annotations
 
 import json
+import functools
 import re
 import time
 import unicodedata
@@ -92,6 +93,7 @@ _SHORT = {"man": "manchester", "utd": "united", "nott": "nottingham", "nottm": "
           "m": "", "spurs": "tottenham", "wolves": "wolverhampton", "atl": "atletico"}
 
 
+@functools.lru_cache(maxsize=50_000)
 def team_score(a: str, b: str) -> float:
     """0..1 similarity of two club names (raw or aliased, noise removed)."""
     return max((_name_score(x, y) for x in _variants(a) for y in _variants(b)), default=0.0)

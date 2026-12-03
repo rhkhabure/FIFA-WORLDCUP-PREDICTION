@@ -1,0 +1,24 @@
+{% if live %}
+<span hidden data-poll-seconds="45"></span>
+<div class="hb-live-grid">
+  {% for m in live %}
+  <a class="hb-live" href="{{ m.link or ('/match?league=' ~ m.league) }}">
+    <div class="hb-live-head"><span class="hb-pulse" aria-hidden="true"></span>{{ league_names[m.league] }} · {{ m.clock or m.detail }}</div>
+    <div class="hb-live-score">
+      <span>{% if m.home.logo %}<img src="{{ m.home.logo }}" alt="" aria-hidden="true">{% endif %}{{ m.home.short }}</span>
+      <strong>{{ m.home.score }}–{{ m.away.score }}</strong>
+      <span>{{ m.away.short }}{% if m.away.logo %}<img src="{{ m.away.logo }}" alt="" aria-hidden="true">{% endif %}</span>
+    </div>
+    {% if m.live_probs %}{% set p = m.live_probs %}
+    <div class="pp-probbar" role="img" aria-label="Live forecast: home {{ p.home }}%, draw {{ p.draw }}%, away {{ p.away }}%">
+      <span class="pp-prob-home" style="width:{{ p.home }}%"></span><span class="pp-prob-draw" style="width:{{ p.draw }}%"></span><span class="pp-prob-away" style="width:{{ p.away }}%"></span>
+    </div>
+    <div class="hb-live-probs"><span>{{ p.home|round|int }}%</span><span>Draw {{ p.draw|round|int }}%</span><span>{{ p.away|round|int }}%</span></div>
+    {% else %}<div class="hb-live-probs"><span>Live forecast on the match page</span></div>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<span hidden data-poll-seconds="300"></span>
+<p class="hb-quiet">No matches live right now.</p>
+{% endif %}

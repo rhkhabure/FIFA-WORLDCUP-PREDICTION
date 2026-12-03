@@ -2505,8 +2505,180 @@ def _stored_fixture_fallback(
     return sorted(fallback, key=lambda fixture: fixture["kickoff_utc"])
 
 
+HUB_LEAGUES = {  # hub plan: the loud league cards keep their colours
+    "pl": {"bg": "#3D185A", "accent": "#F9D000", "logo": "/static/logos/pl.svg", "country": "England",
+           "href": "/match?league=pl", "colour_logo": False},
+    "laliga": {"bg": "linear-gradient(135deg,#8B0000 0%,#C0392B 70%,#FF8C00 100%)", "accent": "#FFD700",
+               "logo": "/static/logos/laliga.svg", "country": "Spain", "href": "/match?league=laliga",
+               "colour_logo": False},
+    "bundesliga": {"bg": "#1A1A1A", "accent": "#E74C3C", "logo": "/static/logos/bundesliga.svg",
+                   "country": "Germany", "href": "/match?league=bundesliga", "colour_logo": True},
+    "seriea": {"bg": "linear-gradient(135deg,#1A3A6B 0%,#2563EB 100%)", "accent": "#60A5FA",
+               "logo": "/static/logos/seriea.svg", "country": "Italy", "href": "/match?league=seriea",
+               "colour_logo": True},
+    "ligue1": {"bg": "#003087", "accent": "#00A3E0", "logo": "/static/logos/ligue1.svg", "country": "France",
+               "href": "/league/ligue1", "colour_logo": False},
+}
+
+
+def _hub_live_probs(row: dict) -> dict | None:
+    """Our live model's probabilities for an in-play ESPN event."""
+    from routes.match import _clock_minute, nn_live
+
+    probs = nn_live(row["home"]["name"], row["away"]["name"], row["league"],
+                    max(1, _clock_minute(row.get("clock"))), int(row["home"]["score"] or 0),
+                    int(row["away"]["score"] or 0))
+    return dict(zip(("home", "draw", "away"), probs)) if probs else None
+
+
+_top_attack_cache: dict = {}
+
+
+def _hub_top_attack(league: str, table: list[dict]) -> str | None:
+    """The current club our Dixon-Coles model rates as the best attack
+    (cached per league until the table's clubs or the priors change)."""
+    from espn_lineups import MIN_NAME_SCORE, team_score
+
+    key = (league, tuple(r["team_name"] for r in table), id(priors_db))
+    if key in _top_attack_cache:
+        return _top_attack_cache[key]
+    teams = priors_db.get(MATCH_LEAGUES[league]["priors"], {}).get("teams", {}) if priors_db else {}
+    best = None
+    for row in table:
+        key = max(((team_score(row["team_name"], k), k) for k in teams), default=(0.0, None))
+        if key[1] and key[0] >= MIN_NAME_SCORE and (best is None or teams[key[1]]["alpha"] > best[0]):
+            best = (teams[key[1]]["alpha"], row["team_name"])
+    _top_attack_cache[(league, tuple(r["team_name"] for r in table), id(priors_db))] = best[1] if best else None
+    return best[1] if best else None
+
+
+def _hub_nba_tonight(now: datetime) -> dict | None:
+    """NBA games tipping off in the next 24 hours, with our pre-game pick."""
+    try:
+        from nba_api_client import get_today_scoreboard, get_tomorrow_scoreboard
+        from routes.nba import _enrich_game
+    except Exception:
+        return None
+    games = []
+    for game in (*get_today_scoreboard(), *get_tomorrow_scoreboard()):
+        try:
+            tip = datetime.fromisoformat(str(game.get("game_time_utc", "")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if not (now - timedelta(hours=3) <= tip <= now + timedelta(hours=24)):
+            continue
+        games.append(_enrich_game(game))
+    if not games:
+        return {"count": 0, "games": []}
+    games.sort(key=lambda g: g.get("game_time_utc", ""))
+    favourite = max(games, key=lambda g: abs(float(g.get("home_win_prob", 0.5)) - 0.5))
+    fav_home = float(favourite.get("home_win_prob", 0.5)) >= 0.5
+    return {"count": len(games), "games": games[:6],
+            "first": games[0].get("tip_off_eat"),
+            "favourite": {"name": favourite["home_full"] if fav_home else favourite["away_full"],
+                          "opponent": favourite["away_full"] if fav_home else favourite["home_full"],
+                          "prob": round(100 * (float(favourite["home_win_prob"]) if fav_home
+                                               else float(favourite["away_win_prob"])))}}
+
+
+def _hub_context() -> dict | None:
+    """The redesigned hub (hub plan H2), or None to fall back to the old one
+    when ESPN gives nothing at all."""
+    import espn_scoreboard
+    import espn_teams
+    import hub_view
+    import team_season
+    from espn_lineups import ESPN_SLUGS
+    from espn_summary_archive import season_of
+
+    now = datetime.now(timezone.utc)
+    season = season_of(now.isoformat())
+    start, end = now - timedelta(days=10), now + timedelta(days=7)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+        boards = {lg: pool.submit(espn_scoreboard.window, lg, start, end) for lg in hub_view.LEAGUES}
+        tables = {lg: pool.submit(espn_teams.standings, lg) for lg in hub_view.LEAGUES}
+        seasons = {lg: pool.submit(team_season.league_season, ESPN_SLUGS[lg], season) for lg in hub_view.LEAGUES}
+        nba = pool.submit(_hub_nba_tonight, now)
+        boards = {lg: job.result() for lg, job in boards.items()}
+        tables = {lg: ((job.result() or {}).get("rows") or []) for lg, job in tables.items()}
+        seasons = {lg: job.result() for lg, job in seasons.items()}
+        try:
+            nba = nba.result()
+        except Exception as exc:
+            print(f"[hub] NBA tonight failed: {exc!r}")
+            nba = None
+    if all(board is None for board in boards.values()):
+        return None
+    predictions = get_all_predictions()
+    rows = hub_view.all_events({lg: b or [] for lg, b in boards.items()}, predictions)
+    since = f"{season}-07-01"
+    form = {}
+    for lg, data in seasons.items():
+        for team_id, team in ((data or {}).get("teams") or {}).items():
+            form[(lg, team_id)] = [m["result"] for m in team["matches"][-5:]]
+    table_rows = {lg: [{**row, "form": form.get((lg, row["team_id"]), []),
+                        "href": f"/league-team?league={lg}&team={quote(row['team_name'])}"} for row in rows_]
+                  for lg, rows_ in tables.items()}
+    europe = hub_view.across_europe(seasons)
+    cards = [{**hub_view.league_card(lg, table_rows[lg], rows, hub_view.season_accuracy(predictions, lg, since),
+                                     europe["league_scorers"].get(lg),
+                                     _hub_top_attack(lg, table_rows[lg]), now, top=8 if lg == "pl" else 3),
+              **HUB_LEAGUES[lg], "name": MATCH_LEAGUES[lg]["name"]} for lg in hub_view.LEAGUES]
+    live = hub_view.live_now(rows, _hub_live_probs)
+    todays = hub_view.today(rows, now)
+    week = hub_view.week_forecasts(rows, now)
+    return {
+        "now_eat": now.astimezone(EAT).strftime("%A %d %B"),
+        "season_label": f"{season}/{(season + 1) % 100:02d}",
+        "cards": cards, "live": live, "today_rows": todays,
+        "next_kickoff": next((r for r in rows if r["state"] == "pre" and r["date"] >= now.isoformat()[:16]), None),
+        "week": week, "highlights": hub_view.results_highlights(rows, now),
+        "featured": hub_view.match_of_the_day(rows, tables, now),
+        "accuracy": hub_view.season_accuracy(predictions, None, since),
+        "europe": europe,
+        "tables": table_rows, "nba": nba,
+        "football_countdowns": _football_final_matchdays(season),
+        "league_names": {lg: MATCH_LEAGUES[lg]["name"] for lg in hub_view.LEAGUES},
+        "league_solid": {"pl": "#3D185A", "laliga": "#C0392B", "bundesliga": "#D20515", "seriea": "#2563EB",
+                         "ligue1": "#003087"},
+        "updated": now.astimezone(EAT).strftime("%d %b %Y, %H:%M EAT"),
+    }
+
+
+@app.get("/hub/live", response_class=HTMLResponse)
+def hub_live_fragment(request: Request):
+    """The hub's live-now strip, polled every 45 s while matches are live."""
+    import espn_scoreboard
+    import hub_view
+
+    now = datetime.now(timezone.utc)
+    boards = {lg: espn_scoreboard.window(lg, now - timedelta(hours=4), now + timedelta(hours=1))
+              for lg in hub_view.LEAGUES}
+    rows = hub_view.all_events({lg: b or [] for lg, b in boards.items()}, get_all_predictions())
+    live = hub_view.live_now(rows, _hub_live_probs)
+    return templates.TemplateResponse(
+        request=request, name="partials/hub_live.html",
+        context={"request": request, "live": live, "league_names": {lg: MATCH_LEAGUES[lg]["name"]
+                                                                    for lg in hub_view.LEAGUES}},
+        headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/", response_class=HTMLResponse)
 def hub(request: Request):
+    try:
+        ctx = _hub_context()
+    except Exception:
+        import traceback
+        print("[hub] redesigned hub failed; using the older hub:")
+        traceback.print_exc()
+        ctx = None
+    if ctx is not None:
+        return templates.TemplateResponse(request=request, name="hub.html",
+                                          context={"request": request, **league_ctx("pl"), **ctx})
+    return _legacy_hub(request)
+
+
+def _legacy_hub(request: Request):
 
     today_date = datetime.now(EAT).date()
     today = today_date.isoformat()

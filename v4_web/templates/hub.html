@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="hb-page">
+
+  <header class="hb-header">
+    <div>
+      <h1 class="hb-title">Football hub</h1>
+      <p class="hb-sub">{{ now_eat }} · five leagues · season {{ season_label }}</p>
+    </div>
+    {% if next_kickoff %}
+    <a class="hb-next" href="{{ next_kickoff.link or ('/match?league=' ~ next_kickoff.league) }}">
+      <span class="hb-next-label">Next kickoff</span>
+      <strong>{{ next_kickoff.home.short }} v {{ next_kickoff.away.short }}</strong>
+      <span>{{ next_kickoff.when }}</span>
+    </a>
+    {% endif %}
+  </header>
+
+  <!-- Headline tiles: loud, and full of information -->
+  <section class="hb-tiles" aria-label="Today at a glance">
+    <div class="hb-tile hb-tile-live">
+      <div class="hb-tile-top"><i class="ti ti-broadcast" aria-hidden="true"></i>Live now</div>
+      <div class="hb-tile-num">{{ live|length }}</div>
+      {% if live %}
+      <ul class="hb-tile-list">{% for m in live[:3] %}<li>{{ m.home.short }} <b>{{ m.home.score }}–{{ m.away.score }}</b> {{ m.away.short }} <small>{{ m.clock }}</small></li>{% endfor %}</ul>
+      {% elif next_kickoff %}
+      <p class="hb-tile-text">Next: {{ next_kickoff.home.short }} v {{ next_kickoff.away.short }}</p>
+      <p class="hb-tile-count" data-countdown-target="{{ next_kickoff.date }}"><span data-countdown-value>—</span> to kickoff</p>
+      {% endif %}
+    </div>
+    <div class="hb-tile hb-tile-today">
+      <div class="hb-tile-top"><i class="ti ti-calendar-event" aria-hidden="true"></i>Today</div>
+      <div class="hb-tile-num">{{ today_rows|length }}</div>
+      {% set today_leagues = [] %}{% for r in today_rows if r.league not in today_leagues %}{% set _ = today_leagues.append(r.league) %}{% endfor %}
+      <p class="hb-tile-text">{% if today_rows %}{% for lg in today_leagues %}{{ league_names[lg] }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}No league matches today{% endif %}</p>
+      {% set today_fav = today_rows|selectattr('top')|sort(attribute='top', reverse=true)|first %}
+      {% if today_fav %}<p class="hb-tile-text">Strongest pick: <b>{{ today_fav.pick_label }}</b> {{ today_fav.top|round|int }}%</p>{% endif %}
+    </div>
+    <div class="hb-tile hb-tile-week">
+      <div class="hb-tile-top"><i class="ti ti-calendar-stats" aria-hidden="true"></i>Next 7 days</div>
+      <div class="hb-tile-num">{{ week.count }}</div>
+      <p class="hb-tile-text">{{ week.forecast }} forecast so far</p>
+      {% if week.closest %}{% set c = week.closest[0] %}<p class="hb-tile-text">Closest call: <b>{{ c.home.short }} v {{ c.away.short }}</b></p>{% endif %}
+    </div>
+    <div class="hb-tile hb-tile-season">
+      <div class="hb-tile-top"><i class="ti ti-target-arrow" aria-hidden="true"></i>Our season</div>
+      {% if accuracy.matches %}
+      <div class="hb-tile-num">{{ accuracy.pct|round|int }}%</div>
+      <p class="hb-tile-text">picks right in {{ accuracy.matches }} matches</p>
+      <p class="hb-tile-text">Always picking home: {{ accuracy.baseline|round|int }}% <b>({{ '%+d'|format(accuracy.edge|round|int) }} pts)</b></p>
+      {% else %}<div class="hb-tile-num">—</div><p class="hb-tile-text">No settled forecasts yet</p>{% endif %}
+    </div>
+    <a class="hb-tile hb-tile-nba" href="/nba">
+      <div class="hb-tile-top"><i class="ti ti-ball-basketball" aria-hidden="true"></i>NBA tonight</div>
+      {% if nba and nba.count %}
+      <div class="hb-tile-num">{{ nba.count }}</div>
+      <p class="hb-tile-text">games · first tip {{ nba.first }}</p>
+      <p class="hb-tile-text">Strongest pick: <b>{{ nba.favourite.name }}</b> {{ nba.favourite.prob }}% v {{ nba.favourite.opponent }}</p>
+      {% else %}<div class="hb-tile-num">0</div><p class="hb-tile-text">No games in the next 24 hours</p>{% endif %}
+      <span class="hb-tile-go">Basketball side <i class="ti ti-arrow-right" aria-hidden="true"></i></span>
+    </a>
+  </section>
+
+  <!-- Live now (refreshes every 45 s) -->
+  {% if live %}
+  <section class="hb-section" aria-labelledby="hb-live-title">
+    <h2 id="hb-live-title" class="hb-h2"><span class="hb-pulse" aria-hidden="true"></span>Live now</h2>
+    <div data-poll-src="/hub/live" data-poll-seconds="45" aria-live="polite">{% include "partials/hub_live.html" %}</div>
+  </section>
+  {% endif %}
+
+  <!-- League cards -->
+  <h2 class="hb-h2">Choose your league</h2>
+  <section class="hb-leagues">
+    {% for c in cards %}
+    <a href="{{ c.href }}" class="hb-league{% if c.league == 'pl' %} hb-league-big{% endif %}" style="background:{{ c.bg }};--accent:{{ c.accent }}">
+      <div class="hb-l-head">
+        <div class="lc-logo hb-l-logo"><img {% if c.colour_logo %}class="lc-color-logo"{% endif %} src="{{ c.logo }}" alt="{{ c.name }}"></div>
+        <div class="lc-status {% if c.live %}live{% elif c.today %}today{% endif %}">{% if c.live %}{{ c.live }} live{% elif c.today %}{{ c.today }} today{% else %}Upcoming{% endif %}</div>
+      </div>
+      <div class="hb-l-name">{{ c.name }}</div>
+      <div class="hb-l-country">{{ c.country }} · {{ season_label }}</div>
+
+      <div class="hb-l-stats">
+        <div><b>{% if c.accuracy.enough %}{{ c.accuracy.pct|round|int }}%{% elif c.accuracy.matches %}{{ c.accuracy.right }}/{{ c.accuracy.matches }}{% else %}—{% endif %}</b>
+          <span>{% if c.accuracy.enough %}picks right ({{ c.accuracy.matches }}){% elif c.accuracy.matches %}right · too few to judge{% else %}no settled picks{% endif %}</span></div>
+        {% if c.accuracy.enough %}<div><b>{{ '%+d'|format(c.accuracy.edge|round|int) }}</b><span>pts v always-home</span></div>{% endif %}
+        {% if c.leader %}<div><b>{{ c.leader.points }}</b><span>leader pts{% if c.gap is not none %} · +{{ c.gap }}{% endif %}</span></div>{% endif %}
+      </div>
+
+      {% if c.table %}
+      <ol class="hb-l-table">
+        {% for row in c.table %}
+        <li><span>{{ row.position }}</span>{% if row.crest %}<img src="{{ row.crest }}" alt="" aria-hidden="true">{% endif %}<em>{{ row.short or row.team_name }}</em><b>{{ row.points }}</b></li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+
+      <dl class="hb-l-facts">
+        {% if c.top_scorer %}<div><dt>Top scorer</dt><dd>{{ c.top_scorer.name }} · {{ c.top_scorer.value }}</dd></div>{% endif %}
+        {% if c.top_attack %}<div><dt>Best attack (our model)</dt><dd>{{ c.top_attack }}</dd></div>{% endif %}
+        {% if c.next_round %}<div><dt>Next matchday</dt><dd>{{ c.next_round.date }} · {{ c.next_round.matches|length }} matches</dd></div>{% endif %}
+        {% if c.last_called %}{% set lc = c.last_called %}<div><dt>Latest call</dt>
+          <dd>{{ '✓' if lc.right else '✗' }} {{ lc.home.short }} {{ lc.home.score }}–{{ lc.away.score }} {{ lc.away.short }}</dd></div>{% endif %}
+      </dl>
+
+      {% if c.league == 'pl' and c.next_round %}
+      <ul class="hb-l-round" aria-label="Next matchday with our forecasts">
+        {% for r in c.next_round.matches[:6] %}
+        <li><span>{{ r.home.short }} v {{ r.away.short }}</span>{% if r.probs %}<b>{{ r.pick_label }} {{ r.top|round|int }}%</b>{% else %}<b>—</b>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+
+      {% if c.league == 'pl' and c.recent %}
+      <p class="hb-l-sub">Latest results and our calls</p>
+      <ul class="hb-l-recent">
+        {% for r in c.recent %}<li><i class="{{ 'ok' if r.right else 'no' }}" title="{{ 'Our pick was right' if r.right else 'Our pick was wrong' }}">{{ '✓' if r.right else '✗' }}</i><span>{{ r.home.short }} {{ r.home.score }}–{{ r.away.score }} {{ r.away.short }}</span></li>{% endfor %}
+      </ul>
+      {% endif %}
+      <div class="hb-l-count" data-countdown-target="{{ football_countdowns[c.league] }}">Season ends in <span data-countdown-value>—</span></div>
+      <div class="lc-btn"><span>Open {{ c.name }} dashboard</span><span class="lc-arrow">→</span></div>
+    </a>
+    {% endfor %}
+  </section>
+
+  <div class="hb-layout">
+    <div class="hb-main">
+
+      <!-- Match of the day -->
+      {% if featured %}
+      <section class="hb-feature" aria-labelledby="hb-motd">
+        <div class="hb-feature-head">
+          <h2 id="hb-motd">Match of the day</h2>
+          {% if featured|length > 1 %}
+          <div class="hb-arrows">
+            <button type="button" aria-label="Previous fixture" onclick="hbStep(-1)"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+            <button type="button" aria-label="Next fixture" onclick="hbStep(1)"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+          </div>
+          {% endif %}
+        </div>
+        {% for f in featured %}
+        <a class="hb-motd" data-motd="{{ loop.index0 }}" {% if not loop.first %}hidden{% endif %} href="{{ f.link or ('/match?league=' ~ f.league) }}">
+          <div class="hb-motd-league">{{ league_names[f.league] }} · {{ f.when }}{% if f.venue %} · {{ f.venue }}{% endif %}</div>
+          <div class="hb-motd-teams">
+            {% for side, row in [("home", f.home_row), ("away", f.away_row)] %}
+            <div class="hb-motd-side hb-motd-{{ side }}">
+              {% if f[side].logo %}<img src="{{ f[side].logo }}" alt="" aria-hidden="true">{% endif %}
+              <strong>{{ f[side].name }}</strong>
+              <span>{% if row %}{{ row.position }}{{ 'st' if row.position == 1 else 'nd' if row.position == 2 else 'rd' if row.position == 3 else 'th' }} · {{ row.points }} pts{% else %}—{% endif %}</span>
+              {% if row and row.form %}<span class="hb-form">{% for r in row.form %}<i class="pp-result pp-res-{{ r|lower }}">{{ r }}</i>{% endfor %}</span>{% endif %}
+            </div>
+            {% if side == "home" %}<div class="hb-motd-vs">v</div>{% endif %}
+            {% endfor %}
+          </div>
+          {% if f.probs %}{% set p = f.probs %}
+          <div class="hb-bigbar" role="img" aria-label="Our forecast: home {{ p.home }}%, draw {{ p.draw }}%, away {{ p.away }}%">
+            <span class="hb-bb-h" style="width:{{ p.home }}%">{{ p.home|round|int }}%</span><span class="hb-bb-d" style="width:{{ p.draw }}%">{{ p.draw|round|int }}%</span><span class="hb-bb-a" style="width:{{ p.away }}%">{{ p.away|round|int }}%</span>
+          </div>
+          <p class="hb-motd-foot">Our pick: <b>{{ f.pick_label }}</b> · full prediction <i class="ti ti-arrow-right" aria-hidden="true"></i></p>
+          {% else %}<p class="hb-motd-foot">Our forecast appears once the fixture is logged.</p>{% endif %}
+        </a>
+        {% endfor %}
+      </section>
+      {% endif %}
+
+      <!-- This week's forecasts -->
+      <section class="pp-card" aria-labelledby="hb-week">
+        <h2 id="hb-week" class="pp-section-title"><i class="ti ti-calendar-stats" aria-hidden="true"></i>This week's forecasts
+          <span class="pp-log-count">{{ week.count }}</span></h2>
+        {% if week.count %}
+        <div class="hb-chips" role="group" aria-label="Filter by league">
+          <button type="button" aria-pressed="true" data-filter="all" onclick="hbFilter(this)">All</button>
+          {% for lg, name in league_names.items() %}<button type="button" aria-pressed="false" data-filter="{{ lg }}" onclick="hbFilter(this)">{{ name }}</button>{% endfor %}
+        </div>
+        {% if week.closest or week.favourites %}
+        <div class="hb-picks">
+          {% for title, items in [("Closest calls", week.closest), ("Strongest favourites", week.favourites)] if items %}
+          <div class="hb-pick-box">
+            <h3 class="pp-sub">{{ title }}</h3>
+            {% for r in items %}
+            <a href="{{ r.link or ('/match?league=' ~ r.league) }}"><span>{{ r.home.short }} v {{ r.away.short }}</span><b>{{ r.pick_label }} {{ r.top|round|int }}%</b></a>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% for day, items in week.days %}
+        <h3 class="hb-day">{{ day }}</h3>
+        <ul class="hb-fixtures">
+          {% for r in items %}
+          <li data-league="{{ r.league }}">
+            <a href="{{ r.link or ('/match?league=' ~ r.league) }}">
+              <span class="hb-fx-time">{{ r.time }}</span>
+              <span class="hb-fx-league" style="--lg:{{ league_solid[r.league] }}">{{ league_names[r.league] }}</span>
+              <span class="hb-fx-team">{% if r.home.logo %}<img src="{{ r.home.logo }}" alt="" aria-hidden="true">{% endif %}{{ r.home.short }}</span>
+              <span class="hb-fx-team hb-fx-away">{{ r.away.short }}{% if r.away.logo %}<img src="{{ r.away.logo }}" alt="" aria-hidden="true">{% endif %}</span>
+              {% if r.probs %}{% set p = r.probs %}
+              <span class="hb-fx-bar" role="img" aria-label="Home {{ p.home }}%, draw {{ p.draw }}%, away {{ p.away }}%">
+                <span class="pp-prob-home" style="width:{{ p.home }}%"></span><span class="pp-prob-draw" style="width:{{ p.draw }}%"></span><span class="pp-prob-away" style="width:{{ p.away }}%"></span>
+              </span>
+              <span class="hb-fx-pick">{{ p.home|round|int }} · {{ p.draw|round|int }} · {{ p.away|round|int }}</span>
+              {% else %}<span class="hb-fx-bar hb-fx-none">Not logged yet</span><span class="hb-fx-pick">—</span>{% endif %}
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endfor %}
+        {% else %}
+        <p class="pp-empty">No league matches in the next 7 days.</p>
+        {% endif %}
+      </section>
+
+      <!-- Results highlights -->
+      <section class="pp-card" aria-labelledby="hb-results">
+        <h2 id="hb-results" class="pp-section-title"><i class="ti ti-list-check" aria-hidden="true"></i>{{ highlights.label }}: results and our calls
+          {% if highlights.called %}<span class="hb-score-chip">{{ highlights.right }}/{{ highlights.called }} right</span>{% endif %}</h2>
+        {% if highlights.upset %}{% set u = highlights.upset %}
+        <a class="hb-upset" href="{{ u.link or ('/match?league=' ~ u.league) }}">
+          <span class="hb-upset-tag">Biggest upset</span>
+          <strong>{{ u.home.short }} {{ u.home.score }}–{{ u.away.score }} {{ u.away.short }}</strong>
+          <span>we gave that result {{ u.gave|round|int }}% · {{ league_names[u.league] }}</span>
+        </a>
+        {% endif %}
+        {% if highlights.groups %}
+        <div class="hb-results">
+          {% for lg, items in highlights.groups %}
+          <div class="hb-result-group">
+            <h3 class="pp-sub">{{ league_names[lg] }} <span>{{ items|selectattr('right')|list|length }}/{{ items|selectattr('right', 'ne', none)|list|length }}</span></h3>
+            <ul>
+              {% for r in items %}
+              <li><a href="{{ r.link or ('/match?league=' ~ r.league) }}">
+                <span class="hb-call hb-call-{{ 'right' if r.right else 'wrong' if r.right is not none else 'none' }}" title="{{ 'Our pick was right' if r.right else 'Our pick was wrong' if r.right is not none else 'No forecast logged' }}">{{ '✓' if r.right else '✗' if r.right is not none else '·' }}</span>
+                <span class="hb-res-teams">{{ r.home.short }} <b>{{ r.home.score }}–{{ r.away.score }}</b> {{ r.away.short }}</span>
+                <span class="hb-res-pick">{% if r.pick %}{{ r.pick_label }} {{ r.top|round|int }}%{% endif %}</span>
+              </a></li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endfor %}
+        </div>
+        <p class="pp-note">✓ our pre-match pick was right · ✗ it was wrong · the percentage is how likely we made our pick. <a href="/history">Full prediction history</a></p>
+        {% else %}
+        <p class="pp-empty">No league results in the last 10 days.</p>
+        {% endif %}
+      </section>
+
+      <!-- Across Europe -->
+      <section aria-labelledby="hb-europe">
+        <h2 id="hb-europe" class="hb-h2">Across Europe</h2>
+        <div class="hb-europe">
+          {% for title, rows, kind in [("Top scorers", europe.scorers, "player"), ("xG leaders (no penalties)", europe.xg, "player")] %}
+          <div class="pp-card hb-eu-card">
+            <h3 class="pp-sub">{{ title }}</h3>
+            <ol>{% for r in rows %}<li><a href="/football/player/{{ r.id }}?league={{ r.league }}&team={{ r.team_id }}"><strong>{{ r.name }}</strong><small>{{ r.club }} · {{ league_names[r.league] }}</small></a><b>{{ r.value }}</b></li>{% endfor %}</ol>
+          </div>
+          {% endfor %}
+          <div class="pp-card hb-eu-card">
+            <h3 class="pp-sub">Results v performance</h3>
+            <p class="hb-eu-note">Goal difference minus xG difference</p>
+            <ol>
+              {% for t in europe.over %}<li><a href="/league-team?league={{ t.league }}&team={{ t.name|urlencode }}"><strong>{{ t.name }}</strong><small>{{ league_names[t.league] }} · ahead of xG</small></a><b class="hb-up">{{ '%+.1f'|format(t.luck) }}</b></li>{% endfor %}
+              {% for t in europe.under %}<li><a href="/league-team?league={{ t.league }}&team={{ t.name|urlencode }}"><strong>{{ t.name }}</strong><small>{{ league_names[t.league] }} · behind xG</small></a><b class="hb-down">{{ '%+.1f'|format(t.luck)|replace('-', '−') }}</b></li>{% endfor %}
+            </ol>
+          </div>
+          <div class="pp-card hb-eu-card">
+            <h3 class="pp-sub">In form · last 5</h3>
+            <ol>{% for t in europe.form %}<li><a href="/league-team?league={{ t.league }}&team={{ t.name|urlencode }}"><strong>{{ t.name }}</strong><small>{% for r in t.form %}<i class="pp-result pp-res-{{ r|lower }} hb-mini">{{ r }}</i>{% endfor %}</small></a><b>{{ t.form_points }}</b></li>{% endfor %}</ol>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- League tables: side rail on wide screens -->
+    <aside class="hb-rail">
+      <section class="pp-card" aria-labelledby="hb-tables">
+        <h2 id="hb-tables" class="pp-section-title"><i class="ti ti-list-numbers" aria-hidden="true"></i>League tables</h2>
+        <div class="hb-chips" role="tablist" aria-label="League">
+          {% for lg, name in league_names.items() %}<button type="button" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}" aria-pressed="{{ 'true' if loop.first else 'false' }}" data-table="{{ lg }}" onclick="hbTable(this)">{{ name }}</button>{% endfor %}
+        </div>
+        {% for lg, rows in tables.items() %}
+        <div class="pp-table-wrap hb-table" data-table-panel="{{ lg }}" {% if not loop.first %}hidden{% endif %}>
+          {% if rows %}
+          <table class="pp-table tp-table">
+            <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col" title="Played">P</th><th scope="col" title="Goal difference">GD</th><th scope="col" title="Points">Pts</th><th scope="col">Form</th></tr></thead>
+            <tbody>
+              {% for row in rows %}
+              <tr {% if row.zone_colour %}style="--zone:#{{ row.zone_colour|replace('#','') }}"{% endif %}>
+                <td class="tp-pos{% if row.zone %} tp-zone{% endif %}" {% if row.zone %}title="{{ row.zone }}"{% endif %}>{{ row.position }}</td>
+                <td><a class="pp-table-team" href="{{ row.href }}">{% if row.crest %}<img src="{{ row.crest }}" alt="" aria-hidden="true">{% endif %}{{ row.team_name }}</a></td>
+                <td>{{ row.played }}</td><td>{{ '%+d'|format(row.goal_difference) }}</td><td><strong>{{ row.points }}</strong></td>
+                <td class="hb-form-cell">{% for r in row.form %}<i class="pp-result pp-res-{{ r|lower }} hb-mini" title="{{ r }}">{{ r }}</i>{% endfor %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}<p class="pp-empty">This table is unavailable right now.</p>{% endif %}
+        </div>
+        {% endfor %}
+      </section>
+    </aside>
+  </div>
+
+  <p class="pp-sources">Fixtures, scores and tables: ESPN. Forecasts, xG and ranks: Melios Dira models. Page built {{ updated }}. <a href="/data-sources">About our data</a></p>
+</main>
+<script>
+function hbStep(d) {
+  const all = [...document.querySelectorAll('[data-motd]')];
+  const at = all.findIndex(e => !e.hidden);
+  all[at].hidden = true; all[(at + d + all.length) % all.length].hidden = false;
+}
+function hbFilter(btn) {
+  for (const b of btn.parentNode.children) b.setAttribute('aria-pressed', b === btn);
+  const lg = btn.dataset.filter;
+  for (const li of document.querySelectorAll('.hb-fixtures li')) li.hidden = lg !== 'all' && li.dataset.league !== lg;
+  for (const h of document.querySelectorAll('.hb-day')) {
+    const list = h.nextElementSibling; h.hidden = list.querySelectorAll('li:not([hidden])').length === 0; list.hidden = h.hidden;
+  }
+}
+function hbTable(btn) {
+  for (const b of btn.parentNode.children) { b.setAttribute('aria-pressed', b === btn); b.setAttribute('aria-selected', b === btn); }
+  for (const p of document.querySelectorAll('[data-table-panel]')) p.hidden = p.dataset.tablePanel !== btn.dataset.table;
+}
+</script>
+<script src="{{ url_for('static', path='deferred.js') }}?v=20261202-2" defer></script>
+{% endblock %}

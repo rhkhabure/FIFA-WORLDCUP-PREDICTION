@@ -142,6 +142,7 @@ class AcrossEuropeTests(unittest.TestCase):
         self.assertEqual(europe["over"][0]["luck"], 12.5)
         self.assertEqual(europe["under"][0]["name"], "B")
         self.assertEqual(europe["form"][0]["form_points"], 15)
+        self.assertEqual(europe["league_scorers"]["pl"]["value"], 10)
 
 
 if __name__ == "__main__":

@@ -186,7 +186,8 @@ def league_card(league: str, table: list[dict], rows: list[dict], accuracy: dict
     last_called = max(called, key=lambda r: r["date"]) if called else None
     return {"league": league, "leader": leader, "gap": gap, "table": table[:top], "accuracy": accuracy,
             "next_round": next_round, "top_scorer": top_scorer, "top_attack": top_attack,
-            "last_called": last_called, "live": sum(1 for r in rows if r["league"] == league and r["state"] == "in"),
+            "last_called": last_called,
+            "recent": sorted(called, key=lambda r: r["date"], reverse=True)[:8], "live": sum(1 for r in rows if r["league"] == league and r["state"] == "in"),
             "today": len([r for r in today([r for r in rows if r["league"] == league], now)])}
 
 
@@ -197,7 +198,7 @@ def across_europe(seasons: dict, limit: int = 5) -> dict:
     ({league: team_season.league_season(...)})."""
     import team_season
 
-    scorers, xg, teams = [], [], []
+    scorers, xg, teams, league_scorers = [], [], [], {}
     for league, data in seasons.items():
         if not data:
             continue
@@ -205,6 +206,7 @@ def across_europe(seasons: dict, limit: int = 5) -> dict:
         for team_id, team in data["teams"].items():
             for m in team["matches"]:
                 names[m["opponent"]["id"]] = m["opponent"]["name"]
+        mine = []
         for team_id, team in data["teams"].items():
             matches = team["matches"]
             if not matches:
@@ -213,6 +215,7 @@ def across_europe(seasons: dict, limit: int = 5) -> dict:
             club = names.get(team_id, team_id)
             for row in lead["goals"]:
                 scorers.append({**row, "league": league, "club": club, "team_id": team_id})
+                mine.append(scorers[-1])
             for row in lead["xg"]:
                 xg.append({**row, "league": league, "club": club, "team_id": team_id})
             summary = team["summary"]
@@ -226,6 +229,8 @@ def across_europe(seasons: dict, limit: int = 5) -> dict:
                 "form_points": sum(3 if m["result"] == "W" else 1 if m["result"] == "D" else 0 for m in last5),
                 "record": summary.get("record"),
             })
+        if mine:
+            league_scorers[league] = min(mine, key=lambda r: (-r["value"], r["name"] or ""))
     for row in teams:
         row["luck"] = round(row["goal_diff"] - row["xg_diff"], 1) if row["xg_diff"] is not None else None
     rated = [t for t in teams if t["luck"] is not None and t["played"] >= 5]
@@ -235,14 +240,8 @@ def across_europe(seasons: dict, limit: int = 5) -> dict:
         "over": sorted(rated, key=lambda t: -t["luck"])[:3],
         "under": sorted(rated, key=lambda t: t["luck"])[:3],
         "form": sorted((t for t in teams if len(t["form"]) == 5), key=lambda t: (-t["form_points"], -t["goal_diff"]))[:limit],
+        "league_scorers": league_scorers,
     }
-
-
-def league_top_scorer(data: dict | None) -> dict | None:
-    if not data:
-        return None
-    found = across_europe({"x": data}, limit=1)["scorers"]
-    return found[0] if found else None
 
 
 def position_text(row: dict | None) -> str | None:

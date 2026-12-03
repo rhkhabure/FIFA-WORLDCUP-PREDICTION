@@ -133,3 +133,54 @@ Each step is committed separately. No prediction, logging or monitoring code cha
   league cards.
 - **D4: yes.** An "NBA tonight" tile: number of games, tip-off times and the
   strongest favourite, linking to the basketball side.
+
+## 9. Progress
+
+**H1 done** (`espn_scoreboard.py`, `hub_view.py`, 10 tests).
+- **ESPN change found:** scoreboards no longer accept date ranges (HTTP 400
+  since about 2026-12). They are now read by month (`dates=YYYYMM`) and
+  filtered to the window.
+- **Same cause, separate bug:** the 6-hourly xG/archive refresh used ranges
+  and had been failing silently. It is fixed, and the first run archived 10
+  missed matches.
+
+**H2 + H3 done** (`templates/hub.html`, `partials/hub_live.html`,
+`.hb-*` styles). The old hub stays as the fallback when ESPN returns
+nothing at all.
+- **Headline tiles:** five loud gradient tiles:
+  - Live now (live scores, or the next kickoff with a countdown);
+  - Today (leagues playing and the strongest pick);
+  - Next 7 days (count, how many we have forecast, the closest call);
+  - Our season (accuracy against the always-home baseline);
+  - NBA tonight (games, first tip-off, strongest pick, linking to /nba).
+- **League cards:** original colours and sizes, with more on each:
+  - accuracy with the number of matches, or "too few to judge" under 20;
+  - points against always-home, and the leader's points and gap;
+  - mini table, top scorer, best attack in our model, next matchday;
+  - latest call ✓/✗ and the season countdown.
+
+  The Premier League card adds the next round with our odds and its latest
+  results with our calls.
+- **Live now strip:** our live model's probabilities, polled every 45 s via
+  `/hub/live`.
+- **Match of the day:** each league's biggest fixture in the next 3 days by
+  league positions, with arrows to step through them.
+- **This week's forecasts:** grouped by day, with league filter chips,
+  closest calls and strongest favourites.
+- **Results highlights** (replacing "How we did", as the owner chose): the
+  latest round by league with ✓/✗, the score of right calls, and the
+  biggest upset.
+- **Across Europe:** top scorers, xG leaders, results v performance, in
+  form.
+- **League tables:** full names, signed goal difference, ESPN zones and
+  last-5 form. At 1600 px and up they become a side rail.
+
+**H4 checks, 2026-12-03:**
+- **Speed:**
+  - cold 2.9 s (was 28 s);
+  - warm 0.14–0.15 s. This was 0.34 s until three fixes: `team_score`
+    memoised, Across Europe computed once, best attack cached;
+  - `/hub/live` takes 24 ms.
+- **Phone audit** at 360/390/430: 0 overflow, 0 clipped, 0 CSP violations,
+  1–3 tap targets under 24 px (footer).
+- **Tests:** 434 pass, 1 skipped.
