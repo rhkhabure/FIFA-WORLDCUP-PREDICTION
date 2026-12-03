@@ -1,0 +1,85 @@
+# NBA hub: redesign plan
+
+Status: **draft for owner approval** (2026-12-03). No code has been changed.
+
+## 1. What the hub is today (`/nba`, `routes/nba.py`, `nba_hub.html`, 791 lines)
+
+| Problem | Detail |
+|---|---|
+| **Quiet, minimal look** | Plain white tiles ("11 games today", "0 live now", "Regular season"). This is the opposite of the loud, information-dense style the football side now has. |
+| **Narrow page** | About 720 px of content with wide empty margins on desktop. |
+| **Thin game rows** | Each game is one line: a probability bar and the text "Saved pregame" repeated 11 times. There are no team records, quarter scores, top performers or injuries. |
+| **Half-empty cards** | "Tonight's slate" is mostly whitespace. "Form & streaks" shows two teams and one line. "Featured matchup" has small logos and little else. |
+| **Repetition** | "Recent results" repeats today's finals in a sideways scroller. |
+| **The calibration warning** | A yellow banner ("pregame odds under review") is honest but loud, and it says nothing about how far off the forecasts are. |
+| **Unused data** | ESPN's free NBA feeds have game leaders, line scores, records, injuries, the season series and **every shot with court coordinates**. Our Elo ratings and prediction log are barely shown. |
+
+## 2. The new hub, section by section
+
+1. **Headline tiles:** five loud gradient tiles, as on the football hub.
+   - **Live now:** live scores with quarter and clock. With nothing live, the next tip-off and a countdown.
+   - **Tonight:** number of games, first and last tip-off (EAT), and our strongest pick.
+   - **Our record:** pre-game picks right this season against the "always home" baseline, with the number of games. A small "calibration under review" chip links to the explanation (replaces the banner).
+   - **Playoff race:** days to the play-in and playoffs, plus the closest race for the last guaranteed playoff spot in each conference.
+   - **Football today:** matches today and the strongest pick, linking to the football hub (the mirror of the football hub's "NBA tonight" tile).
+2. **Live now strip:**
+   - for each live game: score, quarter and clock, our live win probability bar (the live model), and the current top scorer;
+   - refreshes every 30 s.
+3. **Game of the night:** the biggest game by our Elo ratings (the closest game between the two best teams).
+   - Big team colours, records (overall, home, road), last-10 form, our pre-game probability and Elo gap.
+   - Season series so far and injuries for both sides.
+4. **Tonight's slate as cards,** not thin rows. One card per game, in team colours.
+   - **Before tip-off:** tip time (EAT), records, our pick and probability, injury count.
+   - **Live:** score, quarter, live probability.
+   - **Final:** score, a quarter-by-quarter line score, the top scorer with points, rebounds and assists, and our pick ✓/✗.
+   - Grouped Live, Upcoming, Final, with tomorrow's games as a second row.
+5. **Last night: results and our calls.**
+   - Every result with ✓/✗ and the night's score ("5 of 11 right").
+   - The biggest upset (the lowest-probability winner).
+   - The top performances (30-point games, triple-doubles).
+6. **Night in shots:** a court shot chart of last night's top scorer. Every made and missed shot is placed from ESPN's coordinates, with points, makes/attempts and a link to the player page. It is the first use of the shot data, and the same component later goes on player pages (the shot chart you asked for).
+7. **Power rankings:** all 30 teams ranked by **our Elo rating**, with record, last 10, streak, and a bar for Elo. This is a view no other site has, because it is our model's.
+8. **Standings:** East and West **side by side** on desktop, stacked on phones.
+   - Columns: W, L, PCT, GB, conference record, last 10, streak.
+   - Zones marked for top 6, play-in (7–10) and out.
+9. **Leaders strip (optional):** league leaders in points, rebounds, assists and threes from ESPN, linked to player pages.
+
+## 3. Layout and style
+- **Same structure as the football hub:** loud tiles, then the live strip, then game of the night beside tonight's slate, then last night and night in shots, then power rankings beside the standings.
+- **Width:** up to 1,560 px on desktop, and wider at 1600 px and up, as on the football hub, with no blank sides.
+- **Colours:** team colours from the existing NBA team table, used boldly on cards (with readable text on pale colours).
+
+## 4. Data and speed
+- **NBA.com stays the source for the schedule, standings and game ids,** because the prediction log, Elo updates and live model are keyed to NBA.com game ids.
+- **ESPN adds:**
+  - game leaders, line scores, records, injuries, the season series and shot coordinates;
+  - matched to NBA.com games by team and date;
+  - cached with the same stale-while-refresh cache as the football pages: scoreboard 30 s live and 5 min otherwise; summaries 1 day once final.
+- **Targets:** cold under 2.5 s, warm under 150 ms. Slow parts (night in shots, summaries) load after the page.
+
+## 5. Build steps
+
+| Step | Work |
+|---|---|
+| **N1** | **Data:** ESPN NBA scoreboard and summary client (leaders, line scores, records, injuries, season series, shots) with NBA.com game matching; season record vs baseline; Elo power rankings; playoff-race maths. Tests with captured fixtures. |
+| **N2** | **Page rebuild:** tiles, live strip, game of the night, slate cards, last night, standings side by side, power rankings. Banner folded into the "Our record" tile. |
+| **N3** | **Night in shots** court chart (a reusable component for player pages later), plus the leaders strip. |
+| **N4** | **Checks:** phone audit, CSP, timing, a game night and an off day, full tests. |
+
+Each step is committed separately. No prediction, logging or Elo code changes.
+
+## 6. Decisions needed
+
+| # | Question | Recommendation |
+|---|---|---|
+| D1 | Keep NBA.com for schedule, standings and ids, with ESPN for the extras? | **Yes.** The prediction log and models depend on NBA.com ids |
+| D2 | The five headline tiles, including a "Football today" tile linking back to the football hub? | **Yes** |
+| D3 | Power rankings by our Elo on the hub? | **Yes** |
+| D4 | "Night in shots" (last night's top scorer's shot chart) on the hub? | **Yes.** It builds the shot-chart component the player pages need |
+| D5 | Replace the yellow calibration banner with a chip on the "Our record" tile, linking to a short explanation? | **Yes.** Still honest, less shouty, and it shows the numbers |
+| D6 | Include the league leaders strip? | **Optional.** I'd include it if ESPN's leaders feed is reliable |
+
+## 7. Risks
+- **Matching NBA.com and ESPN games:** done by the two teams and the US date. Unmatched games simply lose the ESPN extras.
+- **NBA.com slowness:** the stats endpoints are slow when cold. The keep-warm loop already covers the hub, and ESPN data is cached separately.
+- **Off days:** with no games, "Tonight" shows tomorrow's slate (as now), and last night and night in shots use the most recent game day.
