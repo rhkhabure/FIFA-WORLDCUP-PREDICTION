@@ -1984,6 +1984,7 @@ body.app-shell {
 
 /* Layout below the cards */
 .hb-layout { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.hb-rail { display: grid; gap: 18px; min-width: 0; }
 .hb-main { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 
 /* Match of the day */
@@ -2077,10 +2078,21 @@ body.app-shell {
 .hb-form-cell .hb-mini { margin-left: 1px; }
 
 @media (min-width: 1600px) {
-    .hb-page { max-width: 1560px; }
-    .hb-layout { grid-template-columns: minmax(0, 1fr) 420px; }
-    .hb-rail { align-self: start; position: sticky; top: 110px; }
-    .hb-rail .pp-card { max-height: calc(100vh - 130px); overflow-y: auto; }
+    /* Wide screens: use the width instead of leaving blank sides. */
+    .hb-page { max-width: min(2240px, 96vw); }
+    .hb-layout { grid-template-columns: minmax(0, 1fr) 500px; }
+    .hb-rail { align-self: start; display: grid; gap: 18px; }
+    .hb-rail .hb-europe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hb-table .tp-table td { padding: 5px 8px; }
+}
+@media (min-width: 1600px) {
+    /* The site container stops at --content-max; the hub uses the screen. */
+    .page-container:has(.hb-page) { max-width: min(2240px, 96vw); }
+}
+@media (min-width: 1900px) {
+    .hb-layout { grid-template-columns: minmax(0, 1fr) 560px; }
+    .hb-tiles { gap: 16px; }
+    .hb-tile-num { font-size: 52px; }
 }
 @media (max-width: 1100px) {
     .hb-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }

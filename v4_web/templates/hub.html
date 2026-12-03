@@ -245,30 +245,6 @@
         {% endif %}
       </section>
 
-      <!-- Across Europe -->
-      <section aria-labelledby="hb-europe">
-        <h2 id="hb-europe" class="hb-h2">Across Europe</h2>
-        <div class="hb-europe">
-          {% for title, rows, kind in [("Top scorers", europe.scorers, "player"), ("xG leaders (no penalties)", europe.xg, "player")] %}
-          <div class="pp-card hb-eu-card">
-            <h3 class="pp-sub">{{ title }}</h3>
-            <ol>{% for r in rows %}<li><a href="/football/player/{{ r.id }}?league={{ r.league }}&team={{ r.team_id }}"><strong>{{ r.name }}</strong><small>{{ r.club }} · {{ league_names[r.league] }}</small></a><b>{{ r.value }}</b></li>{% endfor %}</ol>
-          </div>
-          {% endfor %}
-          <div class="pp-card hb-eu-card">
-            <h3 class="pp-sub">Results v performance</h3>
-            <p class="hb-eu-note">Goal difference minus xG difference</p>
-            <ol>
-              {% for t in europe.over %}<li><a href="/league-team?league={{ t.league }}&team={{ t.name|urlencode }}"><strong>{{ t.name }}</strong><small>{{ league_names[t.league] }} · ahead of xG</small></a><b class="hb-up">{{ '%+.1f'|format(t.luck) }}</b></li>{% endfor %}
-              {% for t in europe.under %}<li><a href="/league-team?league={{ t.league }}&team={{ t.name|urlencode }}"><strong>{{ t.name }}</strong><small>{{ league_names[t.league] }} · behind xG</small></a><b class="hb-down">{{ '%+.1f'|format(t.luck)|replace('-', '−') }}</b></li>{% endfor %}
-            </ol>
-          </div>
-          <div class="pp-card hb-eu-card">
-            <h3 class="pp-sub">In form · last 5</h3>
-            <ol>{% for t in europe.form %}<li><a href="/league-team?league={{ t.league }}&team={{ t.name|urlencode }}"><strong>{{ t.name }}</strong><small>{% for r in t.form %}<i class="pp-result pp-res-{{ r|lower }} hb-mini">{{ r }}</i>{% endfor %}</small></a><b>{{ t.form_points }}</b></li>{% endfor %}</ol>
-          </div>
-        </div>
-      </section>
     </div>
 
     <!-- League tables: side rail on wide screens -->
@@ -297,6 +273,31 @@
           {% else %}<p class="pp-empty">This table is unavailable right now.</p>{% endif %}
         </div>
         {% endfor %}
+      </section>
+
+      <!-- Across Europe (in the rail: fills the column beside the fixtures) -->
+      <section aria-labelledby="hb-europe">
+        <h2 id="hb-europe" class="hb-h2">Across Europe</h2>
+        <div class="hb-europe">
+          {% for title, rows, kind in [("Top scorers", europe.scorers, "player"), ("xG leaders (no penalties)", europe.xg, "player")] %}
+          <div class="pp-card hb-eu-card">
+            <h3 class="pp-sub">{{ title }}</h3>
+            <ol>{% for r in rows %}<li><a href="/football/player/{{ r.id }}?league={{ r.league }}&team={{ r.team_id }}"><strong>{{ r.name }}</strong><small>{{ r.club }} · {{ league_names[r.league] }}</small></a><b>{{ r.value }}</b></li>{% endfor %}</ol>
+          </div>
+          {% endfor %}
+          <div class="pp-card hb-eu-card">
+            <h3 class="pp-sub">Results v performance</h3>
+            <p class="hb-eu-note">Goal difference minus xG difference</p>
+            <ol>
+              {% for t in europe.over %}<li><a href="/league-team?league={{ t.league }}&team={{ t.name|urlencode }}"><strong>{{ t.name }}</strong><small>{{ league_names[t.league] }} · ahead of xG</small></a><b class="hb-up">{{ '%+.1f'|format(t.luck) }}</b></li>{% endfor %}
+              {% for t in europe.under %}<li><a href="/league-team?league={{ t.league }}&team={{ t.name|urlencode }}"><strong>{{ t.name }}</strong><small>{{ league_names[t.league] }} · behind xG</small></a><b class="hb-down">{{ '%+.1f'|format(t.luck)|replace('-', '−') }}</b></li>{% endfor %}
+            </ol>
+          </div>
+          <div class="pp-card hb-eu-card">
+            <h3 class="pp-sub">In form · last 5</h3>
+            <ol>{% for t in europe.form %}<li><a href="/league-team?league={{ t.league }}&team={{ t.name|urlencode }}"><strong>{{ t.name }}</strong><small>{% for r in t.form %}<i class="pp-result pp-res-{{ r|lower }} hb-mini">{{ r }}</i>{% endfor %}</small></a><b>{{ t.form_points }}</b></li>{% endfor %}</ol>
+          </div>
+        </div>
       </section>
     </aside>
   </div>
