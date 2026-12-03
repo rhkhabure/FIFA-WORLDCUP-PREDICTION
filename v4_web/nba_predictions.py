@@ -522,3 +522,35 @@ def get_stats(conference: str = "all") -> dict:
             "total": 0, "verified": 0, "unverified": 0, "played": 0,
             "correct": 0, "accuracy": 0.0, "avg_brier": None,
         }
+
+
+def season_summary(since_utc: str) -> dict:
+    """Verified pre-game picks settled since ``since_utc`` (NBA hub plan N1):
+    how many, how many right, the always-home baseline, and how often our
+    70%+ favourites actually won (the calibration chip on the hub)."""
+    empty = {"played": 0}
+    if _db is None:
+        return empty
+    try:
+        rows = _db.execute(
+            "SELECT home_win_prob, home_score, away_score, correct FROM predictions "
+            "WHERE league='nba' AND correct IS NOT NULL AND home_score IS NOT NULL AND away_score IS NOT NULL "
+            "AND pregame_logged_at IS NOT NULL AND game_time_utc >= ? "
+            "AND julianday(pregame_logged_at) < julianday(game_time_utc) "
+            "AND home_win_prob BETWEEN 0 AND 1", (since_utc,)).fetchall()
+    except Exception as exc:
+        log.warning("season_summary error: %s", exc)
+        return empty
+    if not rows:
+        return empty
+    played = len(rows)
+    right = sum(int(r[3]) for r in rows)
+    home_wins = sum(1 for r in rows if r[1] > r[2])
+    confident = [r for r in rows if max(float(r[0]), 1 - float(r[0])) >= 0.70]
+    confident_won = sum(1 for r in confident if (r[1] > r[2]) == (float(r[0]) >= 0.5))
+    avg_conf = (sum(max(float(r[0]), 1 - float(r[0])) for r in confident) / len(confident)) if confident else None
+    return {"played": played, "right": right, "pct": round(100 * right / played, 1),
+            "baseline": round(100 * home_wins / played, 1), "edge": round(100 * (right - home_wins) / played, 1),
+            "confident": len(confident), "confident_won": confident_won,
+            "confident_pct": round(100 * confident_won / len(confident), 1) if confident else None,
+            "confident_promised": round(100 * avg_conf, 1) if avg_conf else None}
