@@ -15,6 +15,7 @@ test tests/test_static_assets.py fails if a used icon is missing.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -74,7 +75,8 @@ def main() -> int:
         "/* Tabler Icons 2.47.0 (MIT), subset by scripts/subset_icons.py: "
         f"{len(keep)} icons */\n"
         '@font-face{font-family:"tabler-icons";font-style:normal;font-weight:400;'
-        'font-display:block;src:url("./fonts/tabler-icons-subset.woff2") format("woff2")}'
+        'font-display:block;src:url("./fonts/tabler-icons-subset.woff2?v='
+        + hashlib.sha1(out_font.read_bytes()).hexdigest()[:10] + '") format("woff2")}'
         f"{base}{rules}\n", encoding="utf-8")
     print(f"{len(keep)} icons -> {out_font.stat().st_size:,} bytes")
     return 0

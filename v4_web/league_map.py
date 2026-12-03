@@ -144,9 +144,18 @@ def relax(placed: list[dict], rounds: int = 80) -> None:
             c["cluster"] = "moved"
 
 
-def arc(x1: float, y1: float, x2: float, y2: float, bend: float = 0.22) -> str:
-    """Quadratic curve from (x1, y1) to (x2, y2), bowed to the left of travel."""
+def arc(x1: float, y1: float, x2: float, y2: float, bend: float = 0.22, trim: float = 0.0) -> str:
+    """Quadratic curve from (x1, y1) to (x2, y2), bowed to the left of travel.
+    ``trim`` pulls both ends in (towards the control point) so the line stops
+    at the edge of the crests and its arrowhead is not hidden under one."""
     mx, my = (x1 + x2) / 2, (y1 + y2) / 2
     dx, dy = x2 - x1, y2 - y1
     cx, cy = mx - dy * bend, my + dx * bend
+
+    def pull(x, y):
+        d = math.dist((x, y), (cx, cy))
+        if not trim or d <= trim * 1.5:
+            return x, y
+        return x + (cx - x) * trim / d, y + (cy - y) * trim / d
+    (x1, y1), (x2, y2) = pull(x1, y1), pull(x2, y2)
     return f"M{x1:.1f},{y1:.1f} Q{cx:.1f},{cy:.1f} {x2:.1f},{y2:.1f}"

@@ -19,6 +19,17 @@ LENSES = (("clubs", "Clubs"), ("table", "Table"), ("form", "Form"), ("model", "O
           ("luck", "Luck"), ("round", "This round"))
 
 
+def ink(colour: str | None) -> str:
+    """Readable text colour on a club colour: dark on pale clubs (Real
+    Madrid white), white otherwise."""
+    try:
+        r, g, b = (int((colour or "#64748b").lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except ValueError:
+        return "#fff"
+    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return "#0f172a" if lum > 0.62 else "#fff"
+
+
 def _heat(rank: int | None, count: int) -> str:
     """Green (top) to red (bottom) for a rank 1..count."""
     if not rank or count < 2:
@@ -82,6 +93,7 @@ def club_rows(league: str, teams: list[dict], table: list[dict], season: dict | 
                       "probs": nxt["probs"], "pick": nxt["pick"], "pick_label": nxt["pick_label"],
                       "top": nxt["top"], "link": nxt["link"]} if nxt else None),
             "heat": _heat(row.get("position"), count),
+            "ink": ink(f"#{team['color']}" if team.get("color") else None),
         })
     out.sort(key=lambda c: (c["position"] or 99, c["name"]))
     return out
@@ -107,7 +119,7 @@ def arcs(fixtures: list[dict], placed: dict) -> list[dict]:
         distance = league_map.km((away["lat"], away["lon"]), (home["lat"], home["lon"]))
         top = e.get("top")
         out.append({
-            "path": league_map.arc(away["cx"], away["cy"], home["cx"], home["cy"]),
+            "path": league_map.arc(away["cx"], away["cy"], home["cx"], home["cy"], trim=league_map.CREST / 2 + 6),
             "home": e["home"]["short"], "away": e["away"]["short"], "home_id": e["home"]["id"],
             "away_id": e["away"]["id"], "when": e["when"], "pick": e.get("pick"),
             "pick_label": e.get("pick_label"), "top": top, "probs": e.get("probs"), "link": e.get("link"),

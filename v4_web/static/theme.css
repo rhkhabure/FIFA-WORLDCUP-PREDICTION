@@ -2164,7 +2164,9 @@ body.app-shell {
 .tm-page[data-lens="luck"] .tm-ring { stroke: var(--c-luck); stroke-width: 7; }
 .tm-arcs { display: none; }
 .tm-page[data-lens="round"] .tm-arcs { display: inline; }
-.tm-arc { fill: none; opacity: .85; stroke-linecap: round; }
+.tm-arc { animation: tm-flow 1.1s linear infinite; fill: none; opacity: .9; stroke-dasharray: 14 9; stroke-linecap: round; }
+@keyframes tm-flow { to { stroke-dashoffset: -23; } }   /* dashes run away -> home */
+@media (prefers-reduced-motion: reduce) { .tm-arc { animation: none; stroke-dasharray: none; } }
 .tm-arc-home { stroke: #16a34a; } .tm-arc-draw { stroke: #64748b; } .tm-arc-away { stroke: #d97706; } .tm-arc-none { stroke: #94a3b8; stroke-dasharray: 6 4; }
 .tm-arrowhead { fill: #0f172a; }
 .tm-legend { color: var(--text-muted, #62625b); font-size: 13px; margin: 8px 4px 0; }
@@ -2197,10 +2199,13 @@ body.app-shell {
 .tm-pick { border-radius: 8px; color: #fff; font: 800 12px var(--font-mono, monospace); font-style: normal; padding: 3px 7px; white-space: nowrap; }
 .tm-pick-home { background: #16a34a; } .tm-pick-draw { background: #64748b; } .tm-pick-away { background: #d97706; }
 .tm-wall { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-top: 12px; }
-.tm-card { background: var(--c); border-radius: 18px; box-shadow: 0 8px 20px rgba(15,23,42,.12); color: #fff; display: grid; gap: 3px;
+.tm-card { background: var(--c); border-radius: 18px; box-shadow: 0 8px 20px rgba(15,23,42,.12); color: var(--ink, #fff); display: grid; gap: 3px;
            grid-template-columns: auto 1fr; min-height: 118px; overflow: hidden; padding: 12px 14px; position: relative; text-decoration: none; }
 .tm-card::after { background: linear-gradient(90deg, rgba(0,0,0,.35), rgba(0,0,0,.05)); content: ""; inset: 0; position: absolute; }
 .tm-card > * { position: relative; z-index: 1; }
+.tm-card-light { border: 1px solid rgba(15,23,42,.12); }
+.tm-card-light::after { background: linear-gradient(90deg, rgba(15,23,42,.10), rgba(15,23,42,0)); }
+.lg-luck b { color: var(--text-primary, #0f172a); }
 .tm-card img { background: #fff; border-radius: 50%; grid-row: span 2; height: 48px; object-fit: contain; padding: 4px; width: 48px; }
 .tm-card strong { align-self: end; font-size: 16px; font-weight: 900; line-height: 1.15; padding-left: 10px; }
 .tm-card-meta { font: 700 12px var(--font-mono, monospace); padding-left: 10px; }

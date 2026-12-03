@@ -18,6 +18,7 @@ Run:  uvicorn main:app --reload --port 8000
 
 # ── Standard library ──────────────────────────────────────────────────────────
 import concurrent.futures
+import functools
 import json
 import pickle
 import re
@@ -505,6 +506,20 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
 from club_locations import current_season_label
 templates.env.globals["current_season_label"] = current_season_label
+
+
+@functools.lru_cache(maxsize=32)
+def asset_version(path: str) -> str:
+    """Content hash for a static file, so browsers refetch it when it changes
+    (the icon subset was served stale after new icons were added)."""
+    import hashlib
+    try:
+        return hashlib.sha1((Path(__file__).parent / "static" / path).read_bytes()).hexdigest()[:10]
+    except OSError:
+        return "0"
+
+
+templates.env.globals["asset_version"] = asset_version
 templates.env.globals["public_base_url"] = get_env(
     "PUBLIC_BASE_URL", "https://melios-dira-odds.onrender.com"
 ).rstrip("/")
