@@ -83,3 +83,15 @@ Each step is committed separately. No prediction, logging or Elo code changes.
 - **Matching NBA.com and ESPN games:** done by the two teams and the US date. Unmatched games simply lose the ESPN extras.
 - **NBA.com slowness:** the stats endpoints are slow when cold. The keep-warm loop already covers the hub, and ESPN data is cached separately.
 - **Off days:** with no games, "Tonight" shows tomorrow's slate (as now), and last night and night in shots use the most recent game day.
+
+## 8. Owner decisions (2026-12-03)
+
+- **D1: yes.** NBA.com for the schedule, standings and ids; ESPN for the
+  extras.
+- **D2: yes.** The five headline tiles, including "Football today".
+- **D3: yes.** Power rankings by our Elo.
+- **D4: yes.** "Night in shots" on the hub.
+- **D5: yes.** The yellow banner is replaced by a chip on the "Our record"
+  tile.
+- **D6: only if ESPN's leaders feed proves reliable.** It is tested in N1,
+  and left out if it is not.
