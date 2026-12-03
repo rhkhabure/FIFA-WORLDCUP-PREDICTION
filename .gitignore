@@ -30,6 +30,8 @@ backups/
 v4_web/data/predictions.db
 # Our xG shot table (rebuilt from data/espn_summaries by football_xg.update)
 v4_web/data/football_xg.sqlite*
+# football-data.co.uk season CSVs downloaded for pre-2023 Premier League team pages
+v4_web/data/fdco/
 v4_web/*.db.bak*
 *.log
 
