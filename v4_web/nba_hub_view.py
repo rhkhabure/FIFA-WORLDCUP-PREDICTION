@@ -155,3 +155,43 @@ def nba_player_id(name: str | None) -> int | None:
 def player_href(name: str | None) -> str | None:
     pid = nba_player_id(name)
     return f"/nba/player/{pid}" if pid else None
+
+
+def night_players(cards: list[dict], minimum: int = 4, limit: int = 8) -> list[dict]:
+    """Players of the night for the Night in shots carousel: every 30-point
+    scorer, topped up with each game's leading scorer so there are at least
+    ``minimum`` (when the night had that many games)."""
+    scorers = []
+    for c in cards:
+        espn = c.get("espn") or {}
+        for side in ("home", "away"):
+            data = espn.get(side) or {}
+            pts = (data.get("leaders") or {}).get("points")
+            if pts and pts.get("id"):
+                scorers.append({**pts, "event": espn.get("id"), "team": c.get(f"{side}_tricode"),
+                                "opp": c.get(f"{'away' if side == 'home' else 'home'}_tricode"),
+                                "colour": data.get("colour") or c.get(f"{side}_colour")})
+    scorers.sort(key=lambda s: -float(s["value"] or 0))
+    chosen = [s for s in scorers if float(s["value"] or 0) >= 30]
+    for s in scorers:
+        if len(chosen) >= minimum:
+            break
+        if s not in chosen:
+            chosen.append(s)
+    return chosen[:limit]
+
+
+def shot_zones(points: list[dict]) -> list[dict]:
+    """Made/attempted by zone from court points (court feet, rim at 25, 5.25):
+    paint (inside the key), mid-range (other twos), threes."""
+    zones = {"Paint": [0, 0], "Mid-range": [0, 0], "Three": [0, 0]}
+    for p in points:
+        if p["three"]:
+            key = "Three"
+        elif 17 <= p["x"] <= 33 and p["y"] <= 19:
+            key = "Paint"
+        else:
+            key = "Mid-range"
+        zones[key][1] += 1
+        zones[key][0] += int(p["made"])
+    return [{"zone": z, "made": m, "att": a, "pct": round(100 * m / a) if a else None} for z, (m, a) in zones.items()]

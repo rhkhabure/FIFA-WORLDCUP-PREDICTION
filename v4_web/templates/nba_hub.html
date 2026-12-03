@@ -162,56 +162,102 @@
       {% endfor %}
     </div>
     {% endif %}
-    <div class="nb-finals">
-      {% for c in finals %}
-      <a class="nb-final" href="/nba/match?game_id={{ c.game_id }}">
-        <span class="hb-call hb-call-{{ 'right' if c.right else 'wrong' if c.right is not none else 'none' }}">{{ '✓' if c.right else '✗' if c.right is not none else '·' }}</span>
-        <table class="nb-line" aria-label="Score by quarter">
-          {% for side in ("away", "home") %}
-          <tr class="{% if c.winner == side %}nb-won{% endif %}">
-            <th>{{ logo(c[side ~ '_team_id'], c[side ~ '_tricode'], c[side ~ '_colour'], 22) }} {{ c[side ~ '_tricode'] }}</th>
-            {% if c.espn %}{% for q in c.espn[side].quarters %}<td>{{ q }}</td>{% endfor %}{% endif %}
-            <td class="nb-tot">{{ c[side ~ '_score'] }}</td>
-          </tr>
-          {% endfor %}
-        </table>
-        <span class="nb-final-foot">{% if c.top_scorer %}{{ c.top_scorer.short }} {{ c.top_scorer.value }} pts · {% endif %}our pick {{ c.pick_code }} {{ c.pick_prob }}%</span>
-      </a>
+    {% set rights = finals|selectattr('right')|list %}
+    {% set wrongs = finals|rejectattr('right')|list %}
+    <div class="nb-calls">
+      {% for title, group, kind in [("Called right", rights, "right"), ("Called wrong", wrongs, "wrong")] %}
+      <div class="nb-call-col nb-call-{{ kind }}">
+        <h3 class="nb-call-head"><span class="hb-call hb-call-{{ kind }}">{{ '✓' if kind == 'right' else '✗' }}</span>{{ title }} <b>{{ group|length }}</b></h3>
+        <div class="nb-finals">
+          {% for c in group %}
+          <a class="nb-final" href="/nba/match?game_id={{ c.game_id }}">
+            <table class="nb-line" aria-label="Score by quarter">
+              {% for side in ("away", "home") %}
+              <tr class="{% if c.winner == side %}nb-won{% endif %}">
+                <th>{{ logo(c[side ~ '_team_id'], c[side ~ '_tricode'], c[side ~ '_colour'], 22) }} {{ c[side ~ '_tricode'] }}</th>
+                {% if c.espn %}{% for q in c.espn[side].quarters %}<td>{{ q }}</td>{% endfor %}{% endif %}
+                <td class="nb-tot">{{ c[side ~ '_score'] }}</td>
+              </tr>
+              {% endfor %}
+            </table>
+            <span class="nb-final-foot">{% if c.top_scorer %}{{ c.top_scorer.short }} {{ c.top_scorer.value }} pts · {% endif %}our pick {{ c.pick_code }} {{ c.pick_prob }}%</span>
+          </a>
+          {% else %}<p class="pp-empty">None.</p>{% endfor %}
+        </div>
+      </div>
       {% endfor %}
     </div>
   </section>
   {% endif %}
 
-  <!-- Night in shots -->
-  {% if chart and top %}
-  <section class="nb-shots" style="--tc:{{ top.colour or '#c8102e' }}" aria-labelledby="nb-shots">
-    <div class="nb-shots-text">
+  <!-- Night in shots: swipe through the players of the night -->
+  {% if shot_slides %}
+  <section class="nb-shots-wrap" aria-labelledby="nb-shots">
+    <div class="nb-shots-head">
       <h2 id="nb-shots" class="hb-h2">Night in shots</h2>
-      <p class="nb-shots-name">{% set th = player_href(top.name) %}{% if th %}<a href="{{ th }}">{{ top.name }}</a>{% else %}{{ top.name }}{% endif %}</p>
-      <p class="nb-shots-line">{{ top.value }} points · {{ top.team }} v {{ top.opp }}</p>
-      <dl class="nb-shots-stats">
-        <div><dt>Field goals</dt><dd>{{ chart.made }}/{{ chart.attempts }}</dd></div>
-        <div><dt>Threes</dt><dd>{{ chart.threes_made }}/{{ chart.threes }}</dd></div>
-        <div><dt>FG%</dt><dd>{{ (100 * chart.made / chart.attempts)|round|int }}%</dd></div>
-      </dl>
-      <p class="pp-note">Every shot from the field, placed where it was taken (ESPN play-by-play). Filled: made; hollow: missed. Free throws not shown.</p>
+      {% if shot_slides|length > 1 %}
+      <div class="nb-shots-nav">
+        <button type="button" data-shots="-1" aria-label="Previous player"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+        <span class="nb-dots">{% for s in shot_slides %}<i data-dot="{{ loop.index0 }}" {% if loop.first %}class="on"{% endif %}></i>{% endfor %}</span>
+        <button type="button" data-shots="1" aria-label="Next player"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      {% endif %}
     </div>
-    <figure class="nb-court">
-      <svg viewBox="-1 -1 52 49" role="img" aria-label="Shot chart: {{ chart.made }} made of {{ chart.attempts }} shots">
-        <rect x="0" y="0" width="50" height="47" class="nb-floor"/>
-        <rect x="17" y="0" width="16" height="19" class="nb-paint"/>
-        <circle cx="25" cy="19" r="6" class="nb-ln"/>
-        <path d="M3,0 L3,14 A23.75,23.75 0 0 0 47,14 L47,0" class="nb-ln nb-three"/>
-        <path d="M21,5.25 A4,4 0 0 0 29,5.25" class="nb-ln"/>
-        <line x1="22" y1="4" x2="28" y2="4" class="nb-ln nb-board"/>
-        <circle cx="25" cy="5.25" r="0.75" class="nb-rim"/>
-        <path d="M19,47 A6,6 0 0 1 31,47" class="nb-ln"/>
-        {% for p in chart.points %}
-        {% if p.made %}<circle cx="{{ p.x }}" cy="{{ p.y }}" r="0.75" class="nb-made"><title>{{ p.title }}</title></circle>
-        {% else %}<circle cx="{{ p.x }}" cy="{{ p.y }}" r="0.6" class="nb-miss"><title>{{ p.title }}</title></circle>{% endif %}
-        {% endfor %}
-      </svg>
-    </figure>
+    <div class="nb-shots-track" tabindex="0" aria-label="Shot charts, one per player; swipe or use the arrows">
+      {% for s in shot_slides %}{% set chart = s.chart %}{% set tc = s.colour or '#c8102e' %}
+      <article class="nb-shots" style="--tc:{{ tc }}" aria-label="{{ s.name }}: {{ s.value }} points">
+        <div class="nb-shots-text">
+          <p class="nb-shots-kicker">{{ loop.index }} of {{ shot_slides|length }} · players of the night</p>
+          {% set th = player_href(s.name) %}
+          <p class="nb-shots-name">{% if s.headshot %}<img src="{{ s.headshot }}" alt="" aria-hidden="true" loading="lazy">{% endif %}{% if th %}<a href="{{ th }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}</p>
+          <p class="nb-shots-line">{{ s.value }} points · {{ s.team }} v {{ s.opp }}</p>
+          <dl class="nb-shots-stats">
+            <div><dt>Field goals</dt><dd>{{ chart.made }}/{{ chart.attempts }}</dd></div>
+            <div><dt>Threes</dt><dd>{{ chart.threes_made }}/{{ chart.threes }}</dd></div>
+            <div><dt>FG%</dt><dd>{{ (100 * chart.made / chart.attempts)|round|int }}%</dd></div>
+          </dl>
+          <ul class="nb-zones-list">
+            {% for z in s.zones %}
+            <li><span>{{ z.zone }}</span><span class="nb-zone-bar"><span style="width:{{ z.pct or 0 }}%"></span></span><b>{{ z.made }}/{{ z.att }}</b></li>
+            {% endfor %}
+          </ul>
+          <p class="nb-shots-legend"><span class="nb-lg-made"></span>made <span class="nb-lg-miss">✕</span>missed · free throws not shown</p>
+        </div>
+        <figure class="nb-court">
+          <svg viewBox="-2 -2 54 51" role="img" aria-label="Shot chart: {{ chart.made }} made of {{ chart.attempts }} shots">
+            <defs>
+              <pattern id="wood-{{ loop.index }}" width="50" height="3" patternUnits="userSpaceOnUse">
+                <rect width="50" height="3" fill="#d9a066"/><rect y="1.45" width="50" height="0.1" fill="#b97d45" opacity=".55"/>
+                <rect x="17" width="0.1" height="1.45" fill="#b97d45" opacity=".4"/><rect x="38" y="1.5" width="0.1" height="1.5" fill="#b97d45" opacity=".4"/>
+              </pattern>
+              <radialGradient id="glow-{{ loop.index }}"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="{{ tc }}" stop-opacity="0"/></radialGradient>
+            </defs>
+            <rect x="-2" y="-2" width="54" height="51" rx="1.5" class="nb-apron"/>
+            <rect x="0" y="0" width="50" height="47" fill="url(#wood-{{ loop.index }})"/>
+            <path d="M3,0 L3,14 A23.75,23.75 0 0 0 47,14 L47,0 Z" class="nb-arc-zone"/>
+            <rect x="17" y="0" width="16" height="19" class="nb-paint"/>
+            <circle cx="25" cy="47" r="6" class="nb-centre"/>
+            <g class="nb-ln">
+              <rect x="0" y="0" width="50" height="47"/>
+              <rect x="17" y="0" width="16" height="19"/>
+              <circle cx="25" cy="19" r="6"/>
+              <path d="M3,0 L3,14 A23.75,23.75 0 0 0 47,14 L47,0"/>
+              <path d="M21,5.25 A4,4 0 0 0 29,5.25"/>
+              <path d="M19,47 A6,6 0 0 1 31,47"/>
+            </g>
+            <line x1="22" y1="4" x2="28" y2="4" class="nb-board"/>
+            <circle cx="25" cy="5.25" r="0.75" class="nb-rim"/>
+            {% for p in chart.points if not p.made %}
+            <g class="nb-miss"><title>{{ p.title }}</title><path d="M{{ p.x - 0.5 }},{{ p.y - 0.5 }} L{{ p.x + 0.5 }},{{ p.y + 0.5 }} M{{ p.x + 0.5 }},{{ p.y - 0.5 }} L{{ p.x - 0.5 }},{{ p.y + 0.5 }}"/></g>
+            {% endfor %}
+            {% for p in chart.points if p.made %}
+            <g><title>{{ p.title }}</title><circle cx="{{ p.x }}" cy="{{ p.y }}" r="1.6" fill="url(#glow-{{ loop.index }})"/><circle cx="{{ p.x }}" cy="{{ p.y }}" r="0.75" class="nb-made"/></g>
+            {% endfor %}
+          </svg>
+        </figure>
+      </article>
+      {% endfor %}
+    </div>
   </section>
   {% endif %}
 
@@ -247,8 +293,11 @@
           <h3 class="pp-sub">{{ cat.label }}</h3>
           <ol>
             {% for r in cat.rows %}
-            <li>{% if loop.first and r.headshot %}<img src="{{ r.headshot }}" alt="" aria-hidden="true" loading="lazy">{% endif %}
-              {% set rh = player_href(r.name) %}{% if rh %}<a href="{{ rh }}">{{ r.name }}</a>{% else %}<span>{{ r.name }}</span>{% endif %}<small>{{ r.team or '' }}</small><b>{{ r.value }}</b></li>
+            <li class="{% if loop.first %}nb-lead-top{% endif %}">
+              {% if r.headshot %}<img src="{{ r.headshot }}" alt="" aria-hidden="true" loading="lazy">{% else %}<span class="nb-face"></span>{% endif %}
+              {% set rh = player_href(r.name) %}
+              <span class="nb-lead-name">{% if rh %}<a href="{{ rh }}">{{ r.name }}</a>{% else %}<span>{{ r.name }}</span>{% endif %}<small>{{ r.team or '' }}</small></span>
+              <b>{{ r.value }}</b></li>
             {% endfor %}
           </ol>
         </div>
@@ -287,5 +336,18 @@
 
   <p class="pp-sources">Schedule, scores and standings: NBA.com. Records, quarter scores, leaders, injuries and shots: ESPN. Odds and Elo: Melios Dira models. Page built {{ updated }}. <a href="/data-sources">About our data</a></p>
 </main>
+<script>
+(() => {
+  const track = document.querySelector('.nb-shots-track');
+  if (!track) return;
+  const slides = [...track.children], dots = [...document.querySelectorAll('[data-dot]')];
+  const current = () => Math.round(track.scrollLeft / track.clientWidth);
+  const go = i => track.scrollTo({left: Math.max(0, Math.min(slides.length - 1, i)) * track.clientWidth, behavior: 'smooth'});
+  document.querySelectorAll('[data-shots]').forEach(b => b.addEventListener('click', () => go(current() + Number(b.dataset.shots))));
+  dots.forEach(d => d.addEventListener('click', () => go(Number(d.dataset.dot))));
+  track.addEventListener('scroll', () => dots.forEach((d, i) => d.classList.toggle('on', i === current())), {passive: true});
+  track.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(current() + 1); if (e.key === 'ArrowLeft') go(current() - 1); });
+})();
+</script>
 <script src="{{ url_for('static', path='deferred.js') }}?v=20261202-2" defer></script>
 {% endblock %}

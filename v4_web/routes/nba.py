@@ -741,10 +741,17 @@ def _nba_hub_context() -> dict:
         featured["injuries"] = (extra or {}).get("injuries", {})
         featured["series"] = (extra or {}).get("series")
     top = view.top_scorer(final_cards)
-    chart = None
-    if top and top.get("event"):
-        extra = espn_nba.summary(top["event"])
-        chart = view.shot_chart((extra or {}).get("shots", []), top["id"]) if extra else None
+    # Night in shots: one chart per player of the night (swipeable carousel).
+    shot_slides = []
+    summaries: dict = {}
+    for player in view.night_players(final_cards):
+        event = player.get("event")
+        if event not in summaries:
+            summaries[event] = espn_nba.summary(event) if event else None
+        chart = view.shot_chart((summaries[event] or {}).get("shots", []), player["id"])
+        if chart:
+            shot_slides.append({**player, "chart": chart, "zones": view.shot_zones(chart["points"])})
+    chart = shot_slides[0]["chart"] if shot_slides else None
 
     standings = get_conference_standings()
     season_start = f"{now.year if now.month >= 10 else now.year - 1}-10-01"
@@ -764,6 +771,7 @@ def _nba_hub_context() -> dict:
         "now_eat": now_eat.strftime("%A %d %B"),
         "live": live, "pre": pre, "slate": slate, "finals": final_cards, "finals_label": finals_label,
         "night": view.last_night(final_cards), "featured": featured, "top": top, "chart": chart,
+        "shot_slides": shot_slides,
         "record": record, "replay": replay, "race": race, "closest_race": min(race, key=lambda r: abs(r["gap"]), default=None),
         "days_to_play_in": max(0, (play_in - now_eat).days),
         "power": view.power_rankings(standings, elo), "standings": standings,
