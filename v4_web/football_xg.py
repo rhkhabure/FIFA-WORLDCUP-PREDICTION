@@ -320,6 +320,29 @@ def player_season(player_id: str, season: int, league: str | None = None, db: Pa
     }
 
 
+def team_shots(team_id: str, event_ids: list[str], db: Path | None = None) -> dict | None:
+    """Shots taken ("for") and allowed ("against") by a club in the given
+    matches, for the team page shot maps."""
+    model = load_model()
+    path = db or db_path()
+    if not model or not path.exists() or not event_ids:
+        return None
+    marks = ",".join("?" * len(event_ids))
+    with closing(_connect(path)) as conn:
+        rows = [dict(r) for r in conn.execute(
+            f"SELECT event_id, team_id, player_name, minute, date, nx, ny, xg, goal, penalty, header "
+            f"FROM xg_shots WHERE model_version=? AND event_id IN ({marks})", [model["version"], *event_ids])]
+    for row in rows:
+        row["date"] = (row["date"] or "")[:10]
+    mine = [r for r in rows if r["team_id"] == str(team_id)]
+    theirs = [r for r in rows if r["team_id"] != str(team_id)]
+
+    def total(shots):
+        return round(sum(r["xg"] for r in shots), 1)
+    return {"for": mine, "against": theirs, "xg_for": total(mine), "xg_against": total(theirs),
+            "goals_for": sum(r["goal"] for r in mine), "goals_against": sum(r["goal"] for r in theirs)}
+
+
 def refresh_recent(days: int = 4, fetch=None, root: Path | None = None) -> int:
     """Archive finished league matches from the last ``days`` days (league
     scoreboards), then score new matches. Returns matches archived."""

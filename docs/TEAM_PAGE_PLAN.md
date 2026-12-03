@@ -99,3 +99,65 @@ Each step is committed separately, as before. None of this changes the predictio
 - **Clubs new to a league** (promoted) have no earlier seasons in that league. The page shows this season only and says so.
 - **ESPN gaps:** a match without a box score is left out of averages, and the number of matches used is shown.
 - **League ranks** compare clubs on matches played so far. Early in a season the ranks are noisy, so each tile shows the number of matches.
+
+## 9. Progress
+
+**Owner decisions, 2026-12-03:**
+- D1: plain-language ranks replace the α/β gauges.
+- D2: the pitch defaults to the last match's XI, with a most-used toggle.
+- D3: our record on the club is shown publicly.
+- D4: pre-2023 Premier League seasons are kept as a reduced view.
+
+**T1 done** (`espn_teams.py`, `team_season.py`, 12 tests).
+- ESPN team info, standings (with ESPN's own zone labels) and the club
+  schedule, using the player page's stale-while-refresh cache.
+- Season aggregates for every club in a league from the archive and the xG
+  table: per-match xG and box score, league ranks, leaders, goal timing,
+  last and most-used XI, and our prediction record.
+- A league season builds in about 2.4 s cold and 4 ms cached. It rebuilds
+  when the archive gains matches or the xG model changes.
+
+**T2 + T3 done** (`football_team_view.py`, `templates/football_team.html`,
+`.tp-*` styles, 13 tests). Built together, because the charts set the
+layout.
+- **Routes:** both `/team/{id}` (Premier League, by football-data id) and
+  `/league-team` use one context builder for 2023/24 onwards.
+  - The older view stays for pre-2023 Premier League seasons, and as the
+    fallback when ESPN is unavailable. The old view's tests now cover that
+    fallback.
+  - The Premier League page now opens on the current season; it was fixed
+    to 2025.
+- **Bugs fixed:**
+  - the false "Live team details unavailable" banner on non-Premier League
+    clubs;
+  - the out-of-date pitch (it now shows real ESPN lineups);
+  - truncated squad names (the squad sits in three columns, or a side rail
+    on wide screens);
+  - draw badges without a letter;
+  - "in the La Liga" wording.
+- **Layout:**
+  - rows pair cards of similar height: the xG chart, goal timing and model
+    card stack beside the league table;
+  - at 1600 px and up the squad is a sticky side rail;
+  - the content width is 1,280 px (1,560 px with the rail).
+- **Lineups:** players fill the formation's lines in order of their ESPN
+  position depth. ESPN codes the double pivot of a 4-2-3-1 "LM"/"RM", which
+  placed them wide before.
+- **Page-wide fix:** `.pp-table-wrap` is now `position: relative`. A
+  visually hidden header inside a scrolling table had been widening the
+  whole page on narrow screens; the player page's match table had the same
+  issue.
+
+**T4 checks, 2026-12-03:**
+- **Phone audit:** Arsenal, Bayern, Coventry (promoted) and Real Madrid
+  2023/24 at 360, 390 and 430 px. 0 overflow, 0 clipped, 0 CSP violations,
+  and 2–5 tap targets under 24 px (inline text links).
+- **Timing:**
+  - current season: cold 0.8–1.7 s (was 7–14 s); warm 38–57 ms;
+  - past seasons: about 4 s cold, while the season is built from the
+    archive.
+  - The 6-hourly xG job now pre-builds every league's current season.
+- **Data sources page:** ESPN supplies team-page tables and fixtures.
+  football-data.org is a fallback only; football-data.co.uk covers
+  Premier League seasons before 2023/24.
+- **Tests:** 424 pass, 1 skipped.

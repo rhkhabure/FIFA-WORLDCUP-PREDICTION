@@ -52,6 +52,8 @@ class TeamProfileTests(unittest.TestCase):
 
     def test_laliga_uses_shared_profile_when_feed_metadata_is_missing(self):
         with (
+            # The redesigned page is unavailable (ESPN down): the older view is the fallback.
+            patch.object(main, "_football_team_page", return_value=None),
             patch.object(main, "get_competition_teams_fd", return_value=[]),
             patch.object(main, "get_team_details_fd", return_value={}),
             patch.object(main, "get_team_matches_fd", return_value=[]),
@@ -72,6 +74,8 @@ class TeamProfileTests(unittest.TestCase):
 
     def test_inter_uses_serie_a_fallback_profile_when_feed_is_unavailable(self):
         with (
+            # The redesigned page is unavailable (ESPN down): the older view is the fallback.
+            patch.object(main, "_football_team_page", return_value=None),
             patch.object(main, "get_competition_teams_fd", return_value=[]),
             patch.object(main, "get_team_details_fd", return_value={}),
             patch.object(main, "get_team_matches_fd", return_value=[]),
@@ -94,6 +98,8 @@ class TeamProfileTests(unittest.TestCase):
 
     def test_known_team_renders_when_profile_provider_is_unavailable(self):
         with (
+            # The redesigned page is unavailable (ESPN down): the older view is the fallback.
+            patch.object(main, "_football_team_page", return_value=None),
             patch.object(main, "get_team_profile", return_value={}),
             patch.object(main, "get_formation_for_team", return_value={}),
             patch.object(main, "get_squad_for_team", return_value=[]),
@@ -117,6 +123,15 @@ class TeamProfileTests(unittest.TestCase):
 
         self.assertFalse(context["profile_data_available"])
         self.assertEqual(context["profile"]["name"], "Arsenal")
+
+    def test_routes_choose_the_redesigned_page_from_2023(self):
+        calls = []
+        with patch.object(main, "_football_team_page",
+                          side_effect=lambda request, league, team, season: calls.append((league, team, season)) or "new"):
+            self.assertEqual(main.league_team_page(None, "laliga", "Barcelona"), "new")
+            self.assertEqual(main.league_team_page(None, "laliga", "Barcelona", season=2023), "new")
+            self.assertEqual(main.team_profile(None, 57), "new")
+        self.assertEqual(calls, [("laliga", "Barcelona", None), ("laliga", "Barcelona", 2023), ("pl", "Arsenal", None)])
 
     def test_vertical_pitch_svg_uses_valid_rectangle_corner_attributes(self):
         pitch = main.generate_pitch_svg_vertical(

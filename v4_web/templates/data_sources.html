@@ -14,18 +14,18 @@
         <table class="info-table">
             <thead><tr><th>Provider</th><th>Used for</th><th>Freshness</th><th>Fetched by</th></tr></thead>
             <tbody>
-                <tr><td>football-data.org</td><td>Fixtures, results, standings and crests: Premier League, Serie A, Bundesliga, Ligue 1</td><td>Cached 2 min to 1 hour; free tier scores can lag by hours</td><td>Server</td></tr>
+                <tr><td>football-data.org</td><td>Fixtures, results, standings and crests: Premier League, Serie A, Bundesliga, Ligue 1; team pages use it only when ESPN is unavailable</td><td>Cached 2 min to 1 hour; free tier scores can lag by hours</td><td>Server</td></tr>
                 <tr><td>Fantasy Premier League</td><td>Premier League fixtures, kickoff times and live minute</td><td>Every few minutes</td><td>Server</td></tr>
                 <tr><td>Big Balls Sports</td><td>La Liga fixtures, live scores and match details</td><td>30 s to 10 min</td><td>Server</td></tr>
                 <tr><td>ESPN (public endpoints)</td><td>Confirmed starting lineups, confirmed kickoff times, current league members;
-                    football player profiles, squads, match-by-match and career stats; the match centre (events,
+                    football player profiles, squads, match-by-match and career stats; league tables, club fixtures and results for team pages; the match centre (events,
                     team stats, commentary); live match status; match summaries for the lineup adjustment and our xG</td>
                     <td>Lineups about 1 hour before kickoff; match centre every 45 s while live; player stats 15 min;
                     profiles and careers daily; past matches added every 6 hours</td><td>Server</td></tr>
                 <tr><td>NBA.com stats and live feeds</td><td>NBA schedules, live play-by-play, rosters, player profiles, final results</td><td>Live during games; results hourly</td><td>Server</td></tr>
                 <tr><td>FotMob (via parse.bot)</td><td>Backup lineup source</td><td>Only when ESPN has no match</td><td>Server</td></tr>
                 <tr><td>TheSportsDB</td><td>Backup only: a football player's photo and transfer types, used only when the date of birth matches ESPN's</td><td>On page view, cached</td><td>Server and your browser (photos)</td></tr>
-                <tr><td>football-data.co.uk</td><td>Historical Premier League results for team pages</td><td>Season files</td><td>Server</td></tr>
+                <tr><td>football-data.co.uk</td><td>Premier League team pages for seasons before 2023/24</td><td>Season files</td><td>Server</td></tr>
                 <tr><td>NBA, ESPN and flag image services</td><td>Team logos, player headshots and country flags</td><td>On page view</td><td>Your browser</td></tr>
             </tbody>
         </table>

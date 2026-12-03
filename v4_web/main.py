@@ -282,6 +282,13 @@ def refresh_xg() -> tuple[int, int]:
 
     archived = football_xg.refresh_recent()
     scored = football_xg.update()
+    # Build each league's current season for the team pages now, so the
+    # first visitor does not wait for it (team page plan T4).
+    import team_season
+    from espn_summary_archive import season_of
+    current = season_of(datetime.now(timezone.utc).isoformat())
+    for slug in football_xg.SLUGS:
+        team_season.league_season(slug, current)
     return archived, scored
 
 
@@ -1214,6 +1221,10 @@ def league_team_page(
     league_cfg = MATCH_LEAGUES.get(league_key)
     if not league_cfg:
         return HTMLResponse("Unknown league", status_code=404)
+    if season is None or season >= TEAM_PAGE_FIRST_SEASON:
+        page = _football_team_page(request, league_key, team, season)
+        if page is not None:
+            return page
 
     teams = priors_db.get(league_cfg["priors"], {}).get("teams", {})
     team_key = TEAM_NAME_ALIASES.get(team, team)
@@ -1455,9 +1466,38 @@ def league_team_page(
     )
 
 
+def _football_team_page(request: Request, league: str, team: str, season: int | None):
+    """The redesigned team page (team page plan), or None to fall back to
+    the older view (ESPN does not know the club, or it failed)."""
+    if not team or len(team) > 80:
+        return None
+    try:
+        ctx = _football_team_context(league, team, season)
+    except Exception:
+        import traceback
+        print(f"[team page] failed for {team} ({league}):")
+        traceback.print_exc()
+        return None
+    if ctx is None:
+        return None
+    return templates.TemplateResponse(request=request, name="football_team.html",
+                                      context={"request": request, **league_ctx(league), **ctx})
+
+
 @app.get("/team/{team_id}", response_class=HTMLResponse)
-def team_profile(request: Request, team_id: int, season: int = 2025):
-    """Team profile page — squad, ratings, form, season results."""
+def team_profile(request: Request, team_id: int, season: int | None = None):
+    """Team profile page — squad, ratings, form, season results.
+
+    2023/24 onwards: the redesigned page from ESPN and the match archive.
+    Earlier Premier League seasons: this reduced view (football-data.co.uk)."""
+    if season is None or season >= TEAM_PAGE_FIRST_SEASON:
+        name = next((n for n, known in _CREST_IDS.items() if known == team_id), None)
+        page = _football_team_page(request, "pl", name, season) if name else None
+        if page is not None:
+            return page
+    if season is None:
+        now = datetime.now(timezone.utc)
+        season = now.year if now.month >= 7 else now.year - 1
 
     profile  = get_team_profile(team_id)
     profile_data_available = bool(profile)
@@ -2003,6 +2043,118 @@ def _espn_squad(team_name: str | None, league: str, block: bool = False) -> tupl
     if roster is None:
         return None, not block
     return view.squad_groups(roster, league), False
+
+
+TEAM_PAGE_FIRST_SEASON = 2023   # the ESPN match archive starts in 2023/24
+TEAM_SHOT_SIZE = 0.6            # a club takes 10x a player's shots: smaller circles
+
+
+def _archive_results(matches: list[dict], club: str) -> list[dict]:
+    """team_season matches in the espn_teams schedule shape (past seasons)."""
+    return [{"event_id": m["event_id"], "date": m["date"], "venue": m["venue"], "stadium": None,
+             "opponent": {**m["opponent"], "logo": None},
+             "home": club if m["venue"] == "H" else m["opponent"]["name"],
+             "away": m["opponent"]["name"] if m["venue"] == "H" else club,
+             "goals_for": m["goals_for"], "goals_against": m["goals_against"], "result": m["result"],
+             "completed": True, "state": "post"} for m in matches]
+
+
+def _football_team_context(league: str, team_query: str, season: int | None) -> dict | None:
+    """Everything the redesigned team page shows (team page plan T2/T3), or
+    None when ESPN does not know the club in this league."""
+    import espn_players
+    import espn_teams
+    import football_player_view as pview
+    import football_team_view as view
+    import football_xg
+    import team_season
+    from espn_lineups import ESPN_SLUGS, league_teams
+    from espn_summary_archive import season_of
+
+    slug = ESPN_SLUGS[league]
+    current = season_of(datetime.now(timezone.utc).isoformat())
+    season = current if season is None else season
+    club = espn_players.find_team(team_query, league)
+    if not club:
+        return None
+    team_id, name = club["id"], club["name"]
+    is_current = season == current
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        jobs = {
+            "info": pool.submit(espn_teams.team_info, team_id, league),
+            "season": pool.submit(team_season.league_season, slug, season),
+            "clubs": pool.submit(league_teams, league),
+        }
+        if is_current:
+            jobs.update(table=pool.submit(espn_teams.standings, league),
+                        results=pool.submit(espn_teams.team_results, team_id, league),
+                        fixtures=pool.submit(espn_teams.team_fixtures, team_id, league),
+                        squad=pool.submit(_espn_squad, name, league))
+        done = {key: job.result() for key, job in jobs.items()}
+    league_data = done["season"]
+    teams = league_data["teams"]
+    mine = teams.get(team_id, {"matches": [], "summary": {}})
+    if is_current:
+        table_rows = (done.get("table") or {}).get("rows") or []
+        results = done.get("results") or _archive_results(mine["matches"], name)
+        fixtures = done.get("fixtures") or []
+        squad, squad_pending = done.get("squad") or (None, False)
+    else:
+        names = {row["team_id"]: row["team_name"] for row in ((espn_teams.standings(league, block=False) or {})
+                                                                .get("rows") or [])}
+        names[team_id] = name
+        table_rows = view.standings_from_season(teams, names)
+        results = _archive_results(mine["matches"], name)
+        fixtures, squad, squad_pending = [], None, False
+    table_row = next((r for r in table_rows if str(r["team_id"]) == str(team_id)), None)
+    predictions = get_all_predictions()
+    league_cfg = MATCH_LEAGUES[league]
+    stadium = next((m.get("stadium") for m in reversed(results + fixtures)
+                    if m.get("venue") == "H" and m.get("stadium")), None)
+    since = f"{season}-07-01"
+    until = f"{season + 1}-07-01"
+    record = team_season.prediction_record(
+        [p for p in predictions if (p.get("kickoff_utc") or "") < until], league,
+        [name, team_query, club.get("short") or ""], since_iso=since)
+    xi_last = team_season.last_xi(mine["matches"])
+    xi_most = team_season.most_used_xi(mine["matches"])
+    if xi_last:
+        xi_last["caption"] = (f"Last match: {pview.eat_date(xi_last['date'])}, "
+                              f"{'v' if xi_last['venue'] == 'H' else '@'} {xi_last['opponent']['name']}")
+    if xi_most:
+        xi_most["caption"] = f"Most-used XI: the {xi_most['formation']} used in {xi_most['matches']} matches"
+    shots = football_xg.team_shots(team_id, [m["event_id"] for m in mine["matches"]])
+    return {
+        "league": league, "league_display": league_cfg["name"], "season": season,
+        "season_label": view.season_label(season), "current_season": current,
+        "seasons": [s for s in range(current, TEAM_PAGE_FIRST_SEASON - 1, -1)],
+        "older_seasons_href": (f"/team/{_CREST_IDS[TEAM_NAME_ALIASES.get(team_query, team_query)]}?season=2022"
+                               if league == "pl" and _CREST_IDS.get(TEAM_NAME_ALIASES.get(team_query, team_query))
+                               else None),
+        "team_id": team_id, "team_name": name, "team_query": team_query,
+        "head": view.header(done.get("info"), table_row, results, league_cfg["name"], stadium,
+                            TEAM_MANAGERS.get(TEAM_NAME_ALIASES.get(team_query, team_query))),
+        "next_fixtures": view.fixtures_view(fixtures, predictions, league),
+        "tiles": view.season_tiles(mine.get("summary"), team_season.ranks(teams, team_id)),
+        "played": (mine.get("summary") or {}).get("played", 0),
+        "table": view.table_view(table_rows, team_id, league, season, current),
+        "results": view.results_view(results, predictions, league),
+        "model": pview.model_card(name, priors_db.get(league_cfg["priors"], {}), TEAM_NAME_ALIASES,
+                                  done.get("clubs"), league_cfg["name"]) if is_current else None,
+        "record": view.record_view(record, name, season),
+        "xg_trend": view.xg_trend(mine["matches"]),
+        "shots": ({"for": pview.shot_map_points(shots["for"], TEAM_SHOT_SIZE),
+                   "against": pview.shot_map_points(shots["against"], TEAM_SHOT_SIZE),
+                   **{k: shots[k] for k in ("xg_for", "xg_against", "goals_for", "goals_against")}}
+                  if shots else None),
+        "lineups": [x for x in (("last", view.lineup_view(xi_last, league, team_id)),
+                                ("most", view.lineup_view(xi_most, league, team_id))) if x[1]],
+        "leaders": view.leaders_view(team_season.leaders(mine["matches"], league_data["player_xg"],
+                                                         league_data["player_xa"]), league, team_id),
+        "timing": view.goal_timing_view(team_season.goal_timing(mine["matches"])),
+        **_espn_squad_context(name, league, squad, squad_pending),
+        "updated": datetime.now(EAT).strftime("%d %b %Y, %H:%M EAT"),
+    }
 
 
 def _espn_squad_context(team_name: str, league: str, squad: dict | None, pending: bool) -> dict:

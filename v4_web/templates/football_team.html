@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+{% block content %}
+{% set club_colour = head.colour or 'var(--league-primary)' %}
+<main class="pp-page tp-page" style="--club:{{ club_colour }}">
+
+  <!-- 1. Header -->
+  <section class="pp-card pp-hero tp-hero">
+    <div class="pp-identity">
+      {% if head.logo %}<img class="tp-crest" src="{{ head.logo }}" alt="" aria-hidden="true">{% endif %}
+      <div class="pp-identity-text">
+        <div class="pp-kicker"><i class="ti ti-ball-football" aria-hidden="true"></i>{{ league_display }} · {{ season_label }}</div>
+        <h1 class="pp-name">{{ head.name or team_name }}</h1>
+        <div class="pp-meta">
+          {% if head.position %}<strong>{{ head.position }}</strong>{% endif %}
+          {% if head.manager %}<span>· Manager {{ head.manager }}</span>{% endif %}
+          {% if head.stadium %}<span>· {{ head.stadium }}</span>{% endif %}
+        </div>
+        {% if head.form %}
+        <div class="tp-form" aria-label="Last {{ head.form|length }} league results, oldest first">
+          {% for chip in head.form %}<span class="pp-result pp-res-{{ chip.result|lower }}" title="{{ chip.title }}">{{ chip.result }}</span>{% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="tp-hero-side">
+      {% if head.record %}<p class="tp-record">{{ head.record }}</p>{% endif %}
+      <nav class="tp-seasons" aria-label="Season">
+        {% for s in seasons %}
+        <a href="{{ '/league-team?league=' ~ league ~ '&team=' ~ team_query|urlencode ~ ('' if s == current_season else '&season=' ~ s) }}"
+           {% if s == season %}aria-current="page"{% endif %}>{{ s }}/{{ '%02d'|format((s + 1) % 100) }}</a>
+        {% endfor %}
+        {% if older_seasons_href %}<a href="{{ older_seasons_href }}">Earlier</a>{% endif %}
+      </nav>
+    </div>
+  </section>
+
+  <div class="tp-layout">
+    <div class="tp-main">
+
+      <!-- 2 + 3. Next match and season in numbers -->
+      <div class="tp-row">
+        {% if season == current_season %}
+        <section class="pp-card" aria-labelledby="tp-next">
+          <h2 id="tp-next" class="pp-section-title"><i class="ti ti-calendar-event" aria-hidden="true"></i>Next matches</h2>
+          {% if next_fixtures %}
+          {% set n = next_fixtures[0] %}
+          <div class="pp-next-teams">
+            <span>{{ n.home }}</span><span class="pp-vs">v</span><span>{{ n.away }}</span>
+          </div>
+          <p class="pp-next-when">{{ n.when }}{% if n.stadium %} · {{ n.stadium }}{% endif %}</p>
+          {% if n.probs %}{% set p = n.probs %}
+          <div class="pp-probbar" role="img" aria-label="Our forecast: home {{ p.home }}%, draw {{ p.draw }}%, away {{ p.away }}%">
+            <span class="pp-prob-home" style="width:{{ p.home }}%"></span><span class="pp-prob-draw" style="width:{{ p.draw }}%"></span><span class="pp-prob-away" style="width:{{ p.away }}%"></span>
+          </div>
+          <div class="pp-prob-labels"><span>Home {{ p.home|round(1) }}%</span><span>Draw {{ p.draw|round(1) }}%</span><span>Away {{ p.away|round(1) }}%</span></div>
+          {% endif %}
+          {% if n.link %}<a class="pp-link" href="{{ n.link }}">Full prediction <i class="ti ti-chevron-right" aria-hidden="true"></i></a>
+          {% else %}<p class="pp-note">Our prediction appears once the fixture is logged.</p>{% endif %}
+          {% if next_fixtures|length > 1 %}
+          <ul class="tp-fixtures">
+            {% for f in next_fixtures[1:] %}
+            <li>
+              <span class="tp-fx-when">{{ f.when }}</span>
+              <span class="tp-fx-opp">{{ 'v' if f.venue == 'H' else '@' }} {{ f.opponent.name }}</span>
+              {% if f.probs %}
+              {% set win = f.probs.home if f.venue == 'H' else f.probs.away %}
+              <span class="tp-fx-prob" title="Our chance of a {{ head.name or team_name }} win">{{ win|round|int }}% win</span>
+              {% else %}<span class="tp-fx-prob tp-muted">—</span>{% endif %}
+              {% if f.link %}<a class="tp-go" href="{{ f.link }}" aria-label="Our prediction for this match"><i class="ti ti-chevron-right" aria-hidden="true"></i></a>{% else %}<span></span>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          {% else %}
+          <p class="pp-empty">No upcoming {{ league_display }} matches listed.</p>
+          {% endif %}
+        </section>
+        {% endif %}
+
+        <section class="pp-card" aria-labelledby="tp-numbers">
+          <h2 id="tp-numbers" class="pp-section-title"><i class="ti ti-chart-line" aria-hidden="true"></i>Season in numbers</h2>
+          {% if tiles %}
+          <div class="pp-tiles tp-tiles">
+            {% for t in tiles %}
+            <div class="pp-tile">
+              <div class="pp-tile-label">{{ t.label }}</div>
+              <div class="pp-tile-value">{{ t.value }}</div>
+              {% if t.rank %}<div class="pp-tile-note{% if t.top %} tp-top{% endif %}">{{ t.rank }} in the league</div>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          <p class="pp-note">{{ played }} league matches. Ranks compare all {{ league_display }} clubs on matches played so far; xG from our model, including penalties.</p>
+          {% else %}
+          <p class="pp-empty">No {{ league_display }} matches recorded for this season yet.</p>
+          {% endif %}
+        </section>
+      </div>
+
+      <!-- 4. xG trend, 8. goal timing, 9. model beside 10. the league table -->
+      <div class="tp-row">
+        <div class="tp-stack">
+        <section class="pp-card" aria-labelledby="tp-xg">
+          <h2 id="tp-xg" class="pp-section-title"><i class="ti ti-chart-bar" aria-hidden="true"></i>Performance: xG match by match</h2>
+          {% if xg_trend %}{% set c = xg_trend %}
+          <figure class="tp-chart">
+            <svg viewBox="0 0 {{ c.w }} {{ c.h }}" role="img"
+                 aria-label="xG for and against in each of {{ c.matches }} matches; totals {{ c.xg_for }} for and {{ c.xg_against }} against">
+              {% for g in range(1, (c.peak|int) + 1) %}
+              <line x1="{{ c.pad }}" x2="{{ c.w - c.pad }}" y1="{{ c.mid - g * c.scale }}" y2="{{ c.mid - g * c.scale }}" class="tp-grid-line"/>
+              <line x1="{{ c.pad }}" x2="{{ c.w - c.pad }}" y1="{{ c.mid + g * c.scale }}" y2="{{ c.mid + g * c.scale }}" class="tp-grid-line"/>
+              <text x="2" y="{{ c.mid - g * c.scale + 4 }}" class="tp-axis">{{ g }}</text>
+              <text x="2" y="{{ c.mid + g * c.scale + 4 }}" class="tp-axis">{{ g }}</text>
+              {% endfor %}
+              {% for b in c.bars %}
+              <g><title>{{ b.title }}</title>
+                <rect x="{{ b.x_for }}" y="{{ b.y_for }}" width="{{ b.w }}" height="{{ b.h_for }}" class="tp-bar-for"/>
+                <rect x="{{ b.x_against }}" y="{{ c.mid }}" width="{{ b.w }}" height="{{ b.h_against }}" class="tp-bar-against"/>
+                <circle cx="{{ b.cx }}" cy="6" r="3.2" class="tp-dot-{{ b.result|lower }}"/>
+              </g>
+              {% endfor %}
+              <line x1="{{ c.pad }}" x2="{{ c.w - c.pad }}" y1="{{ c.mid }}" y2="{{ c.mid }}" class="tp-zero"/>
+              <polyline points="{{ c.line }}" class="tp-roll"/>
+            </svg>
+            <figcaption>
+              <span class="tp-key tp-key-for"></span>xG for (up) <span class="tp-key tp-key-against"></span>xG against (down)
+              <span class="tp-key tp-key-line"></span>5-match average xG difference · dots: W/D/L
+            </figcaption>
+          </figure>
+          <p class="pp-model-text">{{ c.verdict }} Goals {{ c.goals_for }}–{{ c.goals_against }}; xG {{ c.xg_for }}–{{ c.xg_against }}.</p>
+          {% else %}
+          <p class="pp-empty">Not enough matches with shot data yet.</p>
+          {% endif %}
+        </section>
+
+        <section class="pp-card" aria-labelledby="tp-timing">
+          <h2 id="tp-timing" class="pp-section-title"><i class="ti ti-clock" aria-hidden="true"></i>When goals happen</h2>
+          {% if timing %}
+          <ul class="tp-timing">
+            {% for row in timing.rows %}
+            <li>
+              <span class="tp-t-label">{{ row.label }}'</span>
+              <span class="tp-t-bars">
+                <span class="tp-t-for" style="width:{{ row.w_scored }}%" title="{{ row.scored }} scored"></span>
+                <span class="tp-t-against" style="width:{{ row.w_conceded }}%" title="{{ row.conceded }} conceded"></span>
+              </span>
+              <span class="tp-t-value">{{ row.scored }} · {{ row.conceded }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+          <p class="pp-note"><span class="tp-key tp-key-for"></span>Scored ({{ timing.scored }}) <span class="tp-key tp-key-against"></span>Conceded ({{ timing.conceded }}), by minute of the match. Stoppage time counts in its half.</p>
+          {% else %}
+          <p class="pp-empty">No goals recorded this season yet.</p>
+          {% endif %}
+        </section>
+
+        <section class="pp-card" aria-labelledby="tp-model">
+          <h2 id="tp-model" class="pp-section-title"><i class="ti ti-shield-check" aria-hidden="true"></i>{{ head.name or team_name }} in our model</h2>
+          {% if model and model.text %}
+          <p class="pp-model-text">{{ model.text }}</p>
+          {% if model.rated %}
+          <div class="pp-ranks">
+            <div><span class="pp-rank">{{ model.attack_rank }}<small>/{{ model.count }}</small></span>Attack</div>
+            <div><span class="pp-rank">{{ model.defence_rank }}<small>/{{ model.count }}</small></span>Defence</div>
+          </div>
+          {% endif %}
+          {% endif %}
+          <h3 class="pp-sub">Our forecasts on {{ head.name or team_name }}</h3>
+          <p class="pp-model-text">{{ record.text }}{% if record.comparison %} Our forecasts on these matches were {{ record.comparison }} (Brier score {{ '%.3f'|format(record.brier) }} v {{ '%.3f'|format(record.league_brier) }}; lower is better).{% endif %}</p>
+          <a class="pp-link" href="/history">Full prediction history <i class="ti ti-chevron-right" aria-hidden="true"></i></a>
+        </section>
+        </div>
+        <section class="pp-card" aria-labelledby="tp-table">
+          <h2 id="tp-table" class="pp-section-title"><i class="ti ti-list-numbers" aria-hidden="true"></i>{{ league_display }} table</h2>
+          {% if table %}
+          <div class="pp-table-wrap">
+            <table class="pp-table tp-table">
+              <thead><tr><th scope="col">#</th><th scope="col">Club</th><th scope="col" title="Played">P</th>
+                <th scope="col" title="Goal difference">GD</th><th scope="col" title="Points">Pts</th></tr></thead>
+              <tbody>
+                {% for row in table %}
+                <tr class="{% if row.current %}tp-current{% endif %}" {% if row.zone_colour %}style="--zone:#{{ row.zone_colour|replace('#','') }}"{% endif %}>
+                  <td class="tp-pos{% if row.zone %} tp-zone{% endif %}" {% if row.zone %}title="{{ row.zone }}"{% endif %}>{{ row.position }}</td>
+                  <td><a class="pp-table-team" href="{{ row.href }}">{% if row.crest %}<img src="{{ row.crest }}" alt="" aria-hidden="true">{% endif %}{{ row.team_name }}</a></td>
+                  <td>{{ row.played }}</td><td>{{ '%+d'|format(row.goal_difference) }}</td><td><strong>{{ row.points }}</strong></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% set zones = [] %}{% for row in table if row.zone and row.zone not in zones %}{% set _ = zones.append(row.zone) %}{% endfor %}
+          {% if zones %}
+          <p class="tp-zones">{% for row in table if row.zone %}{% if loop.first or row.zone != loop.previtem.zone %}<span style="--zone:#{{ (row.zone_colour or '94a3b8')|replace('#','') }}">{{ row.zone }}</span>{% endif %}{% endfor %}</p>
+          {% endif %}
+          {% if season != current_season %}<p class="pp-note">Built from archived results for {{ season_label }}.</p>{% endif %}
+          {% else %}
+          <p class="pp-empty">The table is unavailable right now.</p>
+          {% endif %}
+        </section>
+      </div>
+
+      <!-- 5. Shot maps -->
+      {% if shots and (shots.for or shots.against) %}
+      <section class="pp-card" aria-labelledby="tp-shots">
+        <h2 id="tp-shots" class="pp-section-title"><i class="ti ti-target-arrow" aria-hidden="true"></i>Shots for and against</h2>
+        <div class="tp-maps">
+          {% for key, title, total, goals in [("for", "Shots taken", shots.xg_for, shots.goals_for), ("against", "Shots allowed", shots.xg_against, shots.goals_against)] %}
+          <figure class="pp-shotmap tp-map-{{ key }}">
+            <figcaption class="tp-map-title"><strong>{{ title }}</strong> {{ shots[key]|length }} with a position · {{ total }} xG · {{ goals }} goals</figcaption>
+            <svg viewBox="-2 -3 72 40" role="img" aria-label="{{ title }}: circle size is the chance's xG, filled circles are goals">
+              <rect x="0" y="0" width="68" height="36" class="pp-pitch"/>
+              <rect x="13.84" y="0" width="40.32" height="16.5" class="pp-pitch-line"/>
+              <rect x="24.84" y="0" width="18.32" height="5.5" class="pp-pitch-line"/>
+              <path d="M26.69 16.5 A9.15 9.15 0 0 0 41.31 16.5" class="pp-pitch-line"/>
+              <circle cx="34" cy="11" r="0.35" class="pp-pitch-spot"/>
+              <rect x="30.34" y="-1.6" width="7.32" height="1.6" class="pp-pitch-goal"/>
+              {% for p in shots[key] %}
+              <circle cx="{{ p.x }}" cy="{{ p.y }}" r="{{ p.r }}" class="pp-shot{% if p.goal %} pp-shot-goal{% endif %}"><title>{{ p.title }}</title></circle>
+              {% endfor %}
+            </svg>
+          </figure>
+          {% endfor %}
+        </div>
+        <p class="pp-note">Melios Dira xG model, {{ season_label }} league matches. Circle size is the chance's xG; filled circles are goals; shots from beyond 35 m sit on the bottom edge. <a href="/about#xg">How it was built</a></p>
+      </section>
+      {% endif %}
+
+      <!-- 6. Lineup + 7. Leaders -->
+      <div class="tp-row">
+        <section class="pp-card" aria-labelledby="tp-xi">
+          <h2 id="tp-xi" class="pp-section-title"><i class="ti ti-shirt-sport" aria-hidden="true"></i>Lineup</h2>
+          {% if lineups %}
+          {% if lineups|length > 1 %}
+          <div class="tp-toggle" role="group" aria-label="Which lineup">
+            {% for key, xi in lineups %}
+            <button type="button" data-xi="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"
+                    onclick="for(const b of this.parentNode.children)b.setAttribute('aria-pressed',b===this);for(const f of this.closest('section').querySelectorAll('.tp-xi'))f.hidden=f.dataset.xi!==this.dataset.xi">
+              {{ 'Last match' if key == 'last' else 'Most used' }}</button>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% for key, xi in lineups %}
+          <figure class="tp-xi" data-xi="{{ key }}" {% if not loop.first %}hidden{% endif %}>
+            <svg viewBox="0 0 68 105" role="img" aria-label="{{ xi.caption }}, formation {{ xi.formation }}">
+              <rect x="0" y="0" width="68" height="105" class="tp-turf"/>
+              <rect x="1.5" y="1.5" width="65" height="102" class="tp-line"/>
+              <line x1="1.5" x2="66.5" y1="52.5" y2="52.5" class="tp-line"/>
+              <circle cx="34" cy="52.5" r="9.15" class="tp-line"/>
+              <rect x="13.84" y="1.5" width="40.32" height="16.5" class="tp-line"/>
+              <rect x="13.84" y="87" width="40.32" height="16.5" class="tp-line"/>
+              <rect x="24.84" y="98" width="18.32" height="5.5" class="tp-line"/>
+              <rect x="24.84" y="1.5" width="18.32" height="5.5" class="tp-line"/>
+              {% for p in xi.players %}
+              {% set cx = (p.x * 0.68)|round(1) %}{% set cy = (p.y * 1.05)|round(1) %}
+              <g class="tp-player">
+                {% if p.href %}<a href="{{ p.href }}" aria-label="{{ p.name }}">{% endif %}
+                <title>{{ p.name }}{% if p.starts %} · {{ p.starts }} starts here{% endif %}</title>
+                <circle cx="{{ cx }}" cy="{{ cy }}" r="2.6" class="tp-shirt"/>
+                <text x="{{ cx }}" y="{{ cy + 5.6 }}" class="tp-name">{{ p.label }}</text>
+                {% if p.href %}</a>{% endif %}
+              </g>
+              {% endfor %}
+            </svg>
+            <figcaption>{{ xi.caption }}{% if xi.formation %} · {{ xi.formation }}{% endif %}. Tap a player for their page.</figcaption>
+          </figure>
+          {% endfor %}
+          {% else %}
+          <p class="pp-empty">No lineup recorded this season yet.</p>
+          {% endif %}
+        </section>
+
+        <section class="pp-card" aria-labelledby="tp-leaders">
+          <h2 id="tp-leaders" class="pp-section-title"><i class="ti ti-trophy" aria-hidden="true"></i>Leaders</h2>
+          {% if leaders %}
+          <div class="tp-leaders">
+            {% for group in leaders %}
+            <div class="tp-leader-group">
+              <h3 class="pp-sub">{{ group.label }}</h3>
+              <ol>
+                {% for r in group.rows %}
+                <li><a href="{{ r.href }}">{{ r.name }}</a>
+                  <span class="tp-leader-bar"><span style="width:{{ [r.width, 3]|max }}%"></span></span>
+                  <b>{{ r.value }}</b></li>
+                {% endfor %}
+              </ol>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="pp-empty">No player figures this season yet.</p>
+          {% endif %}
+        </section>
+      </div>
+
+      <!-- 11. Results -->
+      <section class="pp-card" aria-labelledby="tp-results">
+        <h2 id="tp-results" class="pp-section-title"><i class="ti ti-list-check" aria-hidden="true"></i>Results {{ season_label }}
+          <span class="pp-log-count">{{ results|length }}</span></h2>
+        {% if results %}
+        <div class="pp-table-wrap">
+          <table class="pp-table pp-log-table tp-results">
+            <thead><tr><th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Result</th>
+              <th scope="col" title="The chance our pre-match forecast gave the result that happened">We gave it</th>
+              <th scope="col"><span class="sr-only">Prediction</span></th></tr></thead>
+            <tbody>
+              {% for r in results %}
+              <tr>
+                <td>{{ r.date_label }}</td>
+                <td><span class="pp-table-team">{% if r.opponent.logo %}<img src="{{ r.opponent.logo }}" alt="" aria-hidden="true">{% endif %}{{ 'v' if r.venue == 'H' else '@' }} {{ r.opponent.name }}</span></td>
+                <td><span class="pp-result pp-res-{{ r.result|lower }}">{{ r.result }} {{ r.score }}</span></td>
+                <td>{% if r.gave is not none %}<span class="tp-gave" style="--p:{{ r.gave }}%">{{ r.gave }}%</span>{% else %}<span class="tp-muted">—</span>{% endif %}</td>
+                <td>{% if r.link %}<a href="{{ r.link }}" aria-label="Our prediction for this match"><i class="ti ti-chevron-right" aria-hidden="true"></i></a>{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="pp-note">"We gave it": the chance our pre-match forecast gave the result that happened. A dash means we did not log a forecast for that match.</p>
+        {% else %}
+        <p class="pp-empty">No results this season yet.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <!-- 12. Squad: side rail on wide screens -->
+    <aside class="tp-rail">
+      <section class="pp-card tp-squad" aria-labelledby="squad-title">
+        {% if espn_squad or espn_squad_pending %}
+        <h2 id="squad-title" class="pp-section-title"><i class="ti ti-users" aria-hidden="true"></i>Squad{% if espn_squad %} <span class="pp-log-count">{{ espn_squad.count }}</span>{% endif %}</h2>
+        <div {% if espn_squad_pending %}data-defer-src="{{ espn_squad_src }}"{% endif %} aria-live="polite">
+          {% include "partials/espn_squad.html" %}
+        </div>
+        {% else %}
+        <h2 id="squad-title" class="pp-section-title"><i class="ti ti-users" aria-hidden="true"></i>Squad</h2>
+        <p class="pp-empty">{% if season != current_season %}The squad list is shown for the current season only.{% else %}The current squad is unavailable right now.{% endif %}</p>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+
+  <p class="pp-sources">Club, table, fixtures and squad: ESPN. Season figures: ESPN match data. xG, forecasts and ranks: Melios Dira models. Page built {{ updated }}. <a href="/data-sources">About our data</a></p>
+</main>
+<script src="{{ url_for('static', path='deferred.js') }}?v=20261202-2" defer></script>
+{% endblock %}

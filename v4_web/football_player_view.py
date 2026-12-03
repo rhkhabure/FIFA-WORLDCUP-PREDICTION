@@ -332,17 +332,27 @@ def xg_view(stats: dict | None, goalkeeper: bool) -> dict | None:
     if stats["penalties"]:
         tiles.append({"label": "Penalties", "value": f"{stats['penalty_goals']}/{stats['penalties']}",
                       "note": "scored / taken"})
+    points = shot_map_points(stats.get("map") or [])
+    return {"empty": False, "tiles": tiles, "verdict": verdict, "points": points,
+            "mapped": len(points), "shots": stats["shots"], "matches_scored": stats["matches_scored"]}
+
+
+def shot_map_points(shots: list[dict], size: float = 1.0) -> list[dict]:
+    """Shot-map circles in pitch metres (goal at the top), sized by xG,
+    goals drawn last so they sit on top. Shared by player and team pages."""
     points = []
-    for shot in stats.get("map") or []:
+    for shot in shots:
+        if shot.get("nx") is None:
+            continue
         points.append({
             "x": round(shot["ny"] * PITCH_W, 2),
             "y": round(min(shot["nx"] * PITCH_HALF * 2, MAP_DEPTH - 1), 2),  # long shots sit on the edge
-            "r": round(0.5 + 2.1 * math.sqrt(max(shot["xg"], 0.0)), 2),
-            "goal": shot["goal"], "penalty": shot["penalty"],
-            "title": f"{shot['date']} {shot['minute'] or ''} · {shot['xg']:.2f} xG"
+            "r": round(size * (0.5 + 2.1 * math.sqrt(max(shot["xg"], 0.0))), 2),
+            "goal": bool(shot["goal"]), "penalty": bool(shot["penalty"]),
+            "title": f"{shot.get('date') or ''} {shot.get('minute') or ''} · {shot['xg']:.2f} xG"
                      f"{' · goal' if shot['goal'] else ''}{' · penalty' if shot['penalty'] else ''}"
-                     f"{' · header' if shot['header'] else ''}",
+                     f"{' · header' if shot.get('header') else ''}"
+                     f"{' · ' + shot['player_name'] if shot.get('player_name') else ''}",
         })
-    points.sort(key=lambda p: (p["goal"], -p["r"]))  # goals drawn last, on top
-    return {"empty": False, "tiles": tiles, "verdict": verdict, "points": points,
-            "mapped": len(points), "shots": stats["shots"], "matches_scored": stats["matches_scored"]}
+    points.sort(key=lambda p: (p["goal"], -p["r"]))
+    return points
