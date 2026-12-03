@@ -28,6 +28,8 @@ PAGES = (
     "/", "/match?league=pl", "/match?league=laliga", "/match?league=bundesliga",
     "/teams", "/teams/laliga", "/teams/seriea", "/history", "/tournament",
     "/nba", "/nba/teams", "/nba/history", "/nba/team/1610612738",
+    # NBA match dashboard (match plan M5): a finished game; old links resolve by id.
+    "/nba/match?game_id=0022600327",
     "/about", "/privacy", "/terms", "/disclaimer", "/data-sources", "/accessibility", "/contact",
     # Football player pages (player page plan F5): striker, midfielder,
     # goalkeeper, La Liga; and a team page with the ESPN squad card.

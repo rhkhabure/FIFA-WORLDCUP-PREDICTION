@@ -1276,16 +1276,26 @@ def build_snapshot_series(
     away_elo: float = 1500.0,
     is_playoffs: int = 0,
     game: dict | None = None,
+    every_event: bool = False,
+    min_gap_sec: float = 10.0,
 ) -> list[dict]:
     """
-    One feature snapshot per scoring play, for rebuilding the full win
-    probability curve on the match page. Each item:
+    One feature snapshot per scoring play (or, with every_event=True, per
+    play, thinned to one every ``min_gap_sec`` of game time between scoring
+    plays), for rebuilding the full win probability curve on the match page.
+    Each item:
         {"elapsed_sec", "period", "clock", "home_score", "away_score",
-         "description", "snapshot": {...16-feature dict...}}
+         "description", "scoring", "snapshot": {...16-feature dict...}}
     """
     pbp = get_live_pbp(game_id, game)
     out = []
-    for st in _walk_pbp(pbp, home_team_id):
+    last_t, last_score = None, None
+    for st in _walk_pbp(pbp, home_team_id, emit_every_event=every_event):
+        score = (st["home_score"], st["away_score"])
+        scoring = score != last_score
+        if every_event and not scoring and last_t is not None and st["elapsed_sec"] - last_t < min_gap_sec:
+            continue
+        last_t, last_score = st["elapsed_sec"], score
         per        = st["period"]
         period_len = 300.0 if per >= 5 else 720.0
         out.append({
@@ -1295,6 +1305,7 @@ def build_snapshot_series(
             "home_score":  st["home_score"],
             "away_score":  st["away_score"],
             "description": st["description"],
+            "scoring":     scoring,
             "snapshot": {
                 "score_diff":               st["home_score"] - st["away_score"],
                 "time_remaining_sec":       _time_remaining(per, st["clock_sec"]),

@@ -80,6 +80,8 @@ from fan_votes import (
 )
 from teamdata import _flag_img
 import nba_predictions as pred_log
+import espn_nba
+import nba_match_view
 
 log = logging.getLogger(__name__)
 
@@ -731,6 +733,12 @@ def _nba_hub_context() -> dict:
         finals_label = "Previous game day"
     upcoming = [g for g in today + tomorrow if g["status"] in ("pre", "live")]
     espn = _espn_for(upcoming + finals)
+    try:   # private benchmark against ESPN and the market (NBA match plan 3.12); never blocks
+        import nba_benchmark
+        nba_benchmark.record_upcoming(pred_log._db, upcoming, espn,
+                                      lambda event: espn_nba.summary(event, block=False))
+    except Exception:
+        log.exception("NBA benchmark recording failed")
     slate = [view.card(g, espn.get(str(g["game_id"]))) for g in upcoming]
     final_cards = [view.card(g, espn.get(str(g["game_id"]))) for g in finals]
     elo = (lambda tid: _model.get_elo(tid)) if _model else (lambda tid: 1500.0)
@@ -822,6 +830,48 @@ async def nba_hub_live(request: Request):
                                       headers={"Cache-Control": "no-cache"})
 
 
+def _match_extras(game: dict) -> dict | None:
+    """ESPN sections of the match dashboard (NBA match plan M1-M2): box
+    score, team stats, shots, plays, venue, market, last five. None when
+    ESPN has no matching game or fails; the page then shows what NBA.com has."""
+    try:
+        found = espn_nba.find_game(game.get("home_tricode", ""), game.get("away_tricode", ""),
+                                   game.get("game_time_utc"))
+        summary = espn_nba.summary(found["id"]) if found else None
+        if not summary or "teams" not in summary:
+            return None
+        extras = nba_match_view.build(summary, game.get("home_tricode", ""), game.get("away_tricode", ""))
+        if extras:
+            extras["espn_id"] = found["id"]
+        return extras
+    except Exception:
+        log.exception("NBA match extras failed for %s", game.get("game_id"))
+        return None
+
+
+def _line_colours(game: dict) -> dict:
+    """Team colours for charts; when both primaries match (e.g. NYK v PHI)
+    the away side uses its secondary, or slate when that is white/black."""
+    home, away = nba_team(game.get("home_team_id")), nba_team(game.get("away_team_id"))
+    h, a = home.get("primary") or "#1d428a", away.get("primary") or "#c8102e"
+    if a.lower() == h.lower():
+        secondary = away.get("secondary") or ""
+        a = secondary if secondary.upper() not in ("", "#FFFFFF", "#000000") else "#94A3B8"
+    return {"home": h, "away": a}
+
+
+def _locate_game(game_id: str, game_date: str = "") -> dict:
+    """A game by id: today/tomorrow first, then the given date, then the
+    date the prediction log holds for it (old links from the hub)."""
+    for g in (*get_today_scoreboard(), *get_tomorrow_scoreboard()):
+        if str(g.get("game_id")) == str(game_id):
+            return g
+    if not game_date:
+        saved = pred_log.get_prediction(str(game_id)) or {}
+        game_date = str(saved.get("game_time_utc") or "")[:10]
+    return (get_scheduled_game(game_id, game_date=game_date) or {}) if game_date else {}
+
+
 @router.get("/match", response_class=HTMLResponse)
 async def nba_match(
     request: Request,
@@ -847,12 +897,8 @@ async def nba_match(
         )
 
     game = next((g for g in all_games if g["game_id"] == game_id), {})
-    if not game and game_id and game_date:
-        game = await run_in_threadpool(
-            get_scheduled_game,
-            game_id,
-            game_date=game_date,
-        ) or {}
+    if not game and game_id:
+        game = await run_in_threadpool(_locate_game, game_id, game_date)
     if not game:
         return templates.TemplateResponse(
             request=request,
@@ -878,29 +924,28 @@ async def nba_match(
     at_id    = game.get("away_team_id")
     ht       = nba_team(ht_id)
     at       = nba_team(at_id)
+    extras = await run_in_threadpool(_match_extras, enriched)
     if game.get("status") == "pre":
         box_score = _normalise_box_score({}, game)
         flow = _build_game_flow([], int(ht_id or 0))
     else:
-        raw_box_score = await run_in_threadpool(get_box_score, str(game_id))
-        box_score = _normalise_box_score(raw_box_score, game)
-        if not box_score["performers_available"]:
-            espn_fallback = await run_in_threadpool(
-                get_espn_lineup,
-                game.get("game_time_utc", ""),
-                game.get("home_tricode", ""),
-                game.get("away_tricode", ""),
-            )
-            box_score = _merge_espn_performers(box_score, espn_fallback)
+        if extras and extras.get("box"):
+            box_score = _normalise_box_score({}, game)       # ESPN's box score is shown instead
+        else:
+            raw_box_score = await run_in_threadpool(get_box_score, str(game_id))
+            box_score = _normalise_box_score(raw_box_score, game)
+            if not box_score["performers_available"]:
+                espn_fallback = await run_in_threadpool(
+                    get_espn_lineup,
+                    game.get("game_time_utc", ""),
+                    game.get("home_tricode", ""),
+                    game.get("away_tricode", ""),
+                )
+                box_score = _merge_espn_performers(box_score, espn_fallback)
         flow = _build_game_flow(
             await run_in_threadpool(get_live_pbp, str(game_id), game),
             int(ht_id or 0),
         )
-
-    # Form (last 5 games) — pulled from history DB
-    # Returns list of {"won": bool, "opponent": str, "score": str}
-    home_form = []
-    away_form = []
 
     return templates.TemplateResponse(
         request=request,
@@ -911,21 +956,38 @@ async def nba_match(
             "game_date":      game.get("game_time_utc", "")[:10],
             "home_team":      ht,
             "away_team":      at,
-            "home_form":      home_form,
-            "away_form":      away_form,
+            "m":              extras,
+            "lines":          _line_colours(game),
+            "replay":         pred_log.corrected_replay_for(str(game_id)),
             "fixtures":       [_enrich_game(g) for g in all_games],
             "box_score":      box_score,
             "court_theme":    _court_theme(ht_id),
             "game_flow":      flow,
             "model_info":     _model.info() if _model else {},
             "sport":          "nba",
-            # Chart.js score and game-clock poll interval (ms)
+            # Score and game-clock poll interval (ms); the ESPN sections refresh on the same beat
             "poll_interval":  20000,
             "topbar_title":   f"{enriched['away_tricode']} @ {enriched['home_tricode']}",
             "live_count":     sum(1 for g in games if g["status"] == "live"),
             "title":          f"{enriched['away_tricode']} @ {enriched['home_tricode']}",
         },
     )
+
+
+@router.get("/match/sections", response_class=HTMLResponse)
+async def nba_match_sections(request: Request, game_id: str = "", game_date: str = ""):
+    """The ESPN-based sections of a live game, re-rendered for the page's
+    20-second refresh (line score, lead tracker, moments, shots, team
+    stats, box score, play-by-play)."""
+    game = await run_in_threadpool(_locate_game, game_id, game_date) if game_id else {}
+    if not game:
+        return HTMLResponse("", status_code=404)
+    extras = await run_in_threadpool(_match_extras, game)
+    if not extras:
+        return HTMLResponse("", status_code=204)
+    return templates.TemplateResponse(
+        request=request, name="partials/nba_match_sections.html",
+        context={"m": extras, "game": game, "lines": _line_colours(game), "live_refresh": True})
 
 
 @router.get("/lineup/{game_id}")
@@ -1671,7 +1733,8 @@ async def nba_curve(game_id: str, game_date: str = ""):
     Called once when nba_match.html loads (and once more at the final buzzer),
     so a game opened mid-way shows how it got there, not an empty chart.
 
-    One point per scoring play, plus a tip-off point at the pregame Elo prob.
+    One point per play (thinned to one per 10 s between scoring plays; NBA
+    match plan M2), plus a tip-off point at the pregame Elo prob.
     Returns: {"points": [{"t", "hp", "hs", "as", "period", "clock", "desc"}]}
     """
     game = await run_in_threadpool(get_live_game, game_id, game_date)
@@ -1696,6 +1759,7 @@ async def nba_curve(game_id: str, game_date: str = ""):
         home_elo=inputs["home_elo"], away_elo=inputs["away_elo"],
         is_playoffs=inputs["is_playoffs"],
         game=game,
+        every_event=True,
     )
     if series and _model and _model.loaded:
         preds = _model.predict_live_batch([s["snapshot"] for s in series])
@@ -1708,6 +1772,7 @@ async def nba_curve(game_id: str, game_date: str = ""):
                 "period": s["period"],
                 "clock":  s["clock"],
                 "desc":   s["description"],
+                "sc":     bool(s.get("scoring")),
             })
     elif game.get("status") == "final":
         home_won = game.get("home_score", 0) > game.get("away_score", 0)

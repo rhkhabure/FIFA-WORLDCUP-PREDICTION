@@ -1,0 +1,294 @@
+{#
+  NBA match dashboard sections built from the ESPN game summary (NBA match
+  plan M3). Imported as macros by nba_match.html; rendered on its own by
+  /nba/match/sections (live_refresh) as <template data-nm-slot> blocks the
+  page swaps in every 20 seconds while a game is live.
+  Each macro takes m (nba_match_view.build), game (NBA.com game) and c
+  (line colours: {"home", "away"}).
+#}
+
+{% macro team_logo(team_id, code, size=40) -%}
+<span class="nm-logo" style="width:{{ size }}px;height:{{ size }}px">
+  <img src="{{ url_for('static', path='logos/nba/' ~ team_id ~ '.svg') }}" alt="{{ code }}" loading="lazy">
+</span>
+{%- endmacro %}
+
+{% macro line_score(m, game, c) -%}
+{% set aq = m.teams.away.quarters if m else [] %}
+{% set hq = m.teams.home.quarters if m else [] %}
+{% if aq or hq %}
+<table class="nm-linescore">
+  <caption class="sr-only">Points by quarter</caption>
+  <thead><tr><th scope="col"><span class="sr-only">Team</span></th>
+    {% for q in (hq if hq|length >= aq|length else aq) %}<th scope="col">{{ 'Q' ~ loop.index if loop.index <= 4 else ('OT' if loop.index == 5 else 'OT' ~ (loop.index - 4)) }}</th>{% endfor %}
+    <th scope="col">T</th></tr></thead>
+  <tbody>
+  {% for side, qs in (('away', aq), ('home', hq)) %}
+    {% set other = hq if side == 'away' else aq %}
+    <tr style="--tc:{{ c[side] }}"><th scope="row">{{ m.teams[side].code }}</th>
+      {% for q in qs %}<td{% if other[loop.index0] is defined and q is not none and other[loop.index0] is not none and q > other[loop.index0] %} class="is-won"{% endif %}>{{ q if q is not none else '–' }}</td>{% endfor %}
+      <td class="nm-ls-total">{{ m.teams[side].score if m.teams[side].score is not none else '–' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{%- endmacro %}
+
+{% macro lead_tracker(m, game, c) -%}
+{% set w = m.worm %}
+{% if w and w.bars %}
+{% set per = 1000 / w.minutes %}
+{% set top = [w.max, 5]|max %}
+<svg class="nm-worm" viewBox="0 0 1000 120" preserveAspectRatio="none" role="img"
+     aria-label="Lead tracker: {{ game.home_tricode }} lead above the line, {{ game.away_tricode }} lead below, minute by minute">
+  {% for q in w.quarters %}<line x1="{{ q.start * per }}" x2="{{ q.start * per }}" y1="0" y2="120" class="nm-worm-q"/>{% endfor %}
+  <line x1="0" x2="1000" y1="60" y2="60" class="nm-worm-mid"/>
+  {% for b in w.bars %}
+    {% set h = (b.margin|abs) / top * 56 %}
+    {% if b.margin > 0 %}<rect x="{{ (b.minute - 1) * per + 0.6 }}" y="{{ 60 - h }}" width="{{ per - 1.2 }}" height="{{ h }}" fill="{{ c.home }}"><title>Minute {{ b.minute }}: {{ game.home_tricode }} by {{ b.margin }}</title></rect>
+    {% elif b.margin < 0 %}<rect x="{{ (b.minute - 1) * per + 0.6 }}" y="60" width="{{ per - 1.2 }}" height="{{ h }}" fill="{{ c.away }}"><title>Minute {{ b.minute }}: {{ game.away_tricode }} by {{ -b.margin }}</title></rect>
+    {% else %}<rect x="{{ (b.minute - 1) * per + 0.6 }}" y="58.5" width="{{ per - 1.2 }}" height="3" class="nm-worm-tie"><title>Minute {{ b.minute }}: tied</title></rect>{% endif %}
+  {% endfor %}
+</svg>
+<div class="nm-worm-key"><span style="--tc:{{ c.home }}">{{ game.home_tricode }} ahead ↑</span><span>lead at the end of each minute · biggest {{ w.max }}</span><span style="--tc:{{ c.away }}">↓ {{ game.away_tricode }} ahead</span></div>
+{% endif %}
+{%- endmacro %}
+
+{% macro moments(m, game, c) -%}
+{% if m.moments %}
+<ol class="nm-moments">
+  {% for k in m.moments %}
+  <li class="nm-moment nm-k-{{ k.kind }}" style="--tc:{{ c[k.side] if k.side else 'var(--league-primary)' }}" data-t="{{ k.t }}">
+    <span class="nm-moment-n">{{ loop.index }}</span>
+    <div>
+      <p class="nm-moment-title">{{ k.title }}{% for a in k.also %} <span class="nm-chip">{{ a }}</span>{% endfor %}</p>
+      <p class="nm-moment-text">{{ k.text }}</p>
+      <p class="nm-moment-meta">{{ 'Q' ~ k.period if k.period <= 4 else 'OT' }} {{ k.clock }} · {{ game.away_tricode }} {{ k.away }}–{{ k.home }} {{ game.home_tricode }}</p>
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+{%- endmacro %}
+
+{% macro court_lines() -%}
+  <rect x="0" y="0" width="94" height="50" class="nm-court-out"/>
+  <line x1="47" y1="0" x2="47" y2="50"/>
+  <circle cx="47" cy="25" r="6"/><circle cx="47" cy="25" r="2"/>
+  <rect x="0" y="17" width="19" height="16"/><rect x="75" y="17" width="19" height="16"/>
+  <circle cx="19" cy="25" r="6"/><circle cx="75" cy="25" r="6"/>
+  <path d="M0,3 L14,3 A23.75,23.75 0 0 1 14,47 L0,47"/>
+  <path d="M94,3 L80,3 A23.75,23.75 0 0 0 80,47 L94,47"/>
+  <path d="M5.25,21 A4,4 0 0 1 5.25,29"/><path d="M88.75,21 A4,4 0 0 0 88.75,29"/>
+{%- endmacro %}
+
+{% macro shots(m, game, c) -%}
+{% set s = m.shots %}
+{% if s and s.points %}
+<figure class="nm-court" style="--ac:{{ c.away }};--hc:{{ c.home }}">
+  <svg viewBox="-3 -3 100 56" role="img" aria-label="Shot chart: {{ game.away_tricode }} {{ s.made.away }} of {{ s.attempts.away }}, {{ game.home_tricode }} {{ s.made.home }} of {{ s.attempts.home }} (free throws not shown)">
+    <defs>
+      <pattern id="nm-wood" width="94" height="3" patternUnits="userSpaceOnUse">
+        <rect width="94" height="3" fill="#dba56c"/><rect y="1.45" width="94" height="0.1" fill="#b97d45" opacity=".5"/>
+        <rect x="21" width="0.1" height="1.45" fill="#b97d45" opacity=".4"/><rect x="63" y="1.5" width="0.1" height="1.5" fill="#b97d45" opacity=".4"/>
+      </pattern>
+      <radialGradient id="nm-glow-away"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="{{ c.away }}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="nm-glow-home"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="{{ c.home }}" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect x="-3" y="-3" width="50" height="56" class="nm-apron-away"/>
+    <rect x="47" y="-3" width="50" height="56" class="nm-apron-home"/>
+    <rect x="0" y="0" width="94" height="50" fill="url(#nm-wood)"/>
+    <rect x="0" y="17" width="19" height="16" class="nm-paint-away"/><rect x="75" y="17" width="19" height="16" class="nm-paint-home"/>
+    <circle cx="47" cy="25" r="6" class="nm-centre"/>
+    <g class="nm-ln">{{ court_lines() }}</g>
+    <line x1="4" y1="22" x2="4" y2="28" class="nm-board"/><line x1="90" y1="22" x2="90" y2="28" class="nm-board"/>
+    <circle cx="5.25" cy="25" r="0.75" class="nm-rim"/><circle cx="88.75" cy="25" r="0.75" class="nm-rim"/>
+    <text x="23.5" y="-0.8" class="nm-court-label">{{ game.away_tricode }} shooting ←</text>
+    <text x="70.5" y="-0.8" class="nm-court-label">→ {{ game.home_tricode }} shooting</text>
+    <g class="nm-shot-layer">
+    {% for p in s.points if not p.made %}
+      <g class="nm-shot nm-shot-miss" data-side="{{ p.side }}" data-q="{{ p.period }}" data-p="{{ p.athlete_id }}" data-play="{{ p.play_id }}" style="--tc:{{ c[p.side] }}"><title>{{ p.title }}</title><path d="M{{ p.x - 0.55 }},{{ p.y - 0.55 }} L{{ p.x + 0.55 }},{{ p.y + 0.55 }} M{{ p.x + 0.55 }},{{ p.y - 0.55 }} L{{ p.x - 0.55 }},{{ p.y + 0.55 }}"/></g>
+    {% endfor %}
+    {% for p in s.points if p.made %}
+      <g class="nm-shot nm-shot-made" data-side="{{ p.side }}" data-q="{{ p.period }}" data-p="{{ p.athlete_id }}" data-play="{{ p.play_id }}" style="--tc:{{ c[p.side] }}"><title>{{ p.title }}</title><circle cx="{{ p.x }}" cy="{{ p.y }}" r="1.7" fill="url(#nm-glow-{{ p.side }})"/><circle cx="{{ p.x }}" cy="{{ p.y }}" r="0.8" class="nm-dot"/></g>
+    {% endfor %}
+    </g>
+  </svg>
+</figure>
+<div class="nm-zone-grid">
+  {% for side in ('away', 'home') %}
+  <div class="nm-zone-team" style="--tc:{{ c[side] }}">
+    <p class="nm-zone-head">{{ team_logo(game[side ~ '_team_id'], game[side ~ '_tricode'], 22) }} <b>{{ game[side ~ '_tricode'] }}</b> {{ s.made[side] }}/{{ s.attempts[side] }} from the floor{% if s.attempts[side] %} · {{ (100 * s.made[side] / s.attempts[side])|round|int }}%{% endif %}</p>
+    <ul class="nb-zones-list nm-zones-list">
+      {% for z in s.zones[side] %}
+      <li><span>{{ z.zone }}</span><span class="nb-zone-bar"><span style="width:{{ z.pct or 0 }}%"></span></span><b>{{ z.made }}/{{ z.att }}</b></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="nm-empty">The shot chart appears once the first shots are in.</p>
+{% endif %}
+{%- endmacro %}
+
+{% macro team_stats(m, game, c) -%}
+{% if m.comparison %}
+<ul class="nm-compare">
+  {% for r in m.comparison %}
+  <li>
+    <b class="nm-cmp-v{{ ' is-better' if r.better == 'away' }}" style="--tc:{{ c.away }}">{{ r.away_text }}</b>
+    <div class="nm-cmp-mid">
+      <span class="nm-cmp-label">{{ r.label }}</span>
+      <span class="nm-cmp-bar"><span style="width:{{ r.away_share }}%;background:{{ c.away }}"></span><span style="width:{{ r.home_share }}%;background:{{ c.home }}"></span></span>
+    </div>
+    <b class="nm-cmp-v{{ ' is-better' if r.better == 'home' }}" style="--tc:{{ c.home }}">{{ r.home_text }}</b>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{%- endmacro %}
+
+{% macro mini_court(chart, tc, uid) -%}
+<svg class="nm-mini-court" viewBox="-1 -1 52 34" role="img" aria-label="Shots: {{ chart.made }} made of {{ chart.attempts }}">
+  <rect x="-1" y="-1" width="52" height="34" rx="1" fill="color-mix(in srgb, {{ tc }} 75%, #0f172a)"/>
+  <rect x="0" y="0" width="50" height="32" fill="#dba56c"/>
+  <rect x="17" y="0" width="16" height="19" fill="color-mix(in srgb, {{ tc }} 70%, #000)" opacity=".85"/>
+  <g class="nb-ln"><rect x="0" y="0" width="50" height="32"/><rect x="17" y="0" width="16" height="19"/><circle cx="25" cy="19" r="6"/><path d="M3,0 L3,14 A23.75,23.75 0 0 0 47,14 L47,0"/></g>
+  <circle cx="25" cy="5.25" r="0.75" class="nb-rim"/>
+  {% for p in chart.points if p.y <= 32 %}
+    {% if p.made %}<circle cx="{{ p.x }}" cy="{{ p.y }}" r="1.05" fill="{{ tc }}" stroke="#fff" stroke-width=".35"><title>{{ p.title }}</title></circle>
+    {% else %}<path d="M{{ p.x - 0.7 }},{{ p.y - 0.7 }} L{{ p.x + 0.7 }},{{ p.y + 0.7 }} M{{ p.x + 0.7 }},{{ p.y - 0.7 }} L{{ p.x - 0.7 }},{{ p.y + 0.7 }}" stroke="#1f2937" stroke-width=".4" stroke-linecap="round"><title>{{ p.title }}</title></path>{% endif %}
+  {% endfor %}
+</svg>
+{%- endmacro %}
+
+{% macro performer_cards(m, game, c) -%}
+<div class="nm-perf-grid">
+  {% for side in ('away', 'home') %}
+  <div class="nm-perf-col" style="--tc:{{ c[side] }}">
+    <p class="nm-perf-team">{{ team_logo(game[side ~ '_team_id'], game[side ~ '_tricode'], 24) }} {{ game[side ~ '_tricode'] }} leaders</p>
+    {% for p in (m.performers[side] if m.performers else []) %}
+    {% set href = player_href(p.name) %}
+    <article class="nm-perf">
+      <div class="nm-perf-id">
+        {% if p.headshot %}<img src="{{ p.headshot }}" alt="" loading="lazy" class="nm-perf-photo">{% endif %}
+        <div>
+          <p class="nm-perf-name">{% if href %}<a href="{{ href }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</p>
+          <p class="nm-perf-meta">{{ p.position or '' }}{% if p.jersey %} · #{{ p.jersey }}{% endif %}{% if p.starter %} · starter{% else %} · bench{% endif %}</p>
+        </div>
+        <b class="nm-perf-pts">{{ p.points or 0 }}<small>PTS</small></b>
+      </div>
+      <dl class="nm-perf-line">
+        <div><dt>REB</dt><dd>{{ p.rebounds or 0 }}</dd></div>
+        <div><dt>AST</dt><dd>{{ p.assists or 0 }}</dd></div>
+        <div><dt>FG</dt><dd>{{ p.fg or '–' }}</dd></div>
+        <div><dt>3PT</dt><dd>{{ p.threes or '–' }}</dd></div>
+        <div><dt>+/-</dt><dd>{{ '%+d'|format(p.plus_minus) if p.plus_minus is not none else '–' }}</dd></div>
+        <div><dt>MIN</dt><dd>{{ p.minutes or 0 }}</dd></div>
+      </dl>
+      {% if p.chart %}{{ mini_court(p.chart, c[side], side ~ loop.index) }}{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro box_score(m, game, c) -%}
+{% if m.box %}
+<div class="nm-box-grid">
+  {% for side in ('away', 'home') %}
+  {% set t = m.box[side] %}
+  <div class="nm-box" style="--tc:{{ c[side] }}">
+    <p class="nm-box-head">{{ team_logo(game[side ~ '_team_id'], game[side ~ '_tricode'], 30) }} {{ m.teams[side].name }} <span>{{ m.teams[side].score }}</span></p>
+    <div class="nm-box-wrap" tabindex="0" aria-label="{{ t.code }} box score, scrolls sideways">
+    <table class="nm-box-table" data-nm-sortable>
+      <caption class="sr-only">{{ m.teams[side].name }} box score; click a player to show only their shots</caption>
+      <thead><tr>
+        <th scope="col" class="nm-bx-name">Player</th>
+        {% for key, label in (('minutes','MIN'),('points','PTS'),('fg','FG'),('threes','3PT'),('ft','FT'),('rebounds','REB'),('assists','AST'),('steals','STL'),('blocks','BLK'),('turnovers','TO'),('fouls','PF'),('plus_minus','+/-')) %}
+        <th scope="col"><button type="button" data-sort="{{ key }}">{{ label }}</button></th>
+        {% endfor %}
+      </tr></thead>
+      {% for group, rows in (('Starters', t.starters), ('Bench', t.bench)) if rows %}
+      <tbody data-group="{{ group }}">
+        <tr class="nm-bx-group"><th colspan="13" scope="rowgroup">{{ group }}</th></tr>
+        {% for p in rows %}
+        {% set href = player_href(p.name) %}
+        <tr class="nm-bx-row" data-player="{{ p.id }}" data-side="{{ side }}" tabindex="0" title="Show {{ p.name }}'s shots on the chart">
+          <th scope="row" class="nm-bx-name">
+            {% if p.headshot %}<img src="{{ p.headshot }}" alt="" loading="lazy">{% endif %}
+            <span>{% if href %}<a href="{{ href }}">{{ p.short or p.name }}</a>{% else %}{{ p.short or p.name }}{% endif %}<small>{{ p.position or '' }}{% if p.jersey %} #{{ p.jersey }}{% endif %}</small></span>
+          </th>
+          {% for key in ('minutes','points','fg','threes','ft','rebounds','assists','steals','blocks','turnovers','fouls','plus_minus') %}
+          {% set v = p[key] %}
+          <td data-v="{{ v if v is number else (v.split('-')[0] if v else 0) }}"{% if key in p.leads %} class="is-lead" title="Game high"{% endif %}>{% if key == 'plus_minus' and v is not none %}{{ '%+d'|format(v) }}{% else %}{{ v if v is not none else '–' }}{% endif %}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+      {% endfor %}
+      <tfoot><tr><th scope="row" class="nm-bx-name">Team</th><td></td>
+        <td>{{ t.totals.points }}</td><td>{{ t.totals.fg }}<small>{{ t.totals.fg_pct }}%</small></td><td>{{ t.totals.threes }}<small>{{ t.totals.threes_pct }}%</small></td><td>{{ t.totals.ft }}<small>{{ t.totals.ft_pct }}%</small></td>
+        <td>{{ t.totals.rebounds }}</td><td>{{ t.totals.assists }}</td><td>{{ t.totals.steals }}</td><td>{{ t.totals.blocks }}</td><td>{{ t.totals.turnovers }}</td><td>{{ t.totals.fouls }}</td><td></td></tr></tfoot>
+    </table>
+    </div>
+    {% if t.dnp %}<p class="nm-dnp"><b>Did not play:</b> {% for p in t.dnp %}{{ p.name }}{% if p.reason %} ({{ p.reason|lower }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro play_icon(r) -%}
+{%- if r.shot == 'dunk' %}<i class="ti ti-bolt" aria-hidden="true"></i>
+{%- elif r.three %}<i class="ti ti-target-arrow" aria-hidden="true"></i>
+{%- elif r.shooting %}<i class="ti ti-ball-basketball" aria-hidden="true"></i>
+{%- elif r.free_throw %}<i class="ti ti-circle-dot" aria-hidden="true"></i>
+{%- elif 'foul' in (r.type or '')|lower %}<i class="ti ti-hand-stop" aria-hidden="true"></i>
+{%- elif 'turnover' in (r.type or '')|lower %}<i class="ti ti-arrow-back-up" aria-hidden="true"></i>
+{%- elif 'rebound' in (r.type or '')|lower %}<i class="ti ti-arrow-bar-up" aria-hidden="true"></i>
+{%- elif r.sub %}<i class="ti ti-arrows-exchange" aria-hidden="true"></i>
+{%- elif 'timeout' in (r.type or '')|lower %}<i class="ti ti-clock-pause" aria-hidden="true"></i>
+{%- else %}<i class="ti ti-point" aria-hidden="true"></i>{% endif -%}
+{%- endmacro %}
+
+{% macro feed(m, game, c) -%}
+{% set rows = m.feed|reverse|list if game.status == 'live' else m.feed %}
+{% if rows %}
+<ol class="nm-feed" data-order="{{ 'newest' if game.status == 'live' else 'oldest' }}">
+  {% set ns = namespace(period=None) %}
+  {% for r in rows %}
+  {% if r.period != ns.period %}{% set ns.period = r.period %}
+  <li class="nm-feed-period" data-q="{{ r.period }}">{{ ['1st', '2nd', '3rd', '4th'][r.period - 1] ~ ' quarter' if r.period and r.period <= 4 else ('Overtime' if r.period == 5 else 'Overtime ' ~ (r.period - 4)) }}</li>
+  {% endif %}
+  <li class="nm-play{{ ' is-scoring' if r.scoring }}{{ ' is-change' if r.lead_change }}{{ ' is-tie' if r.tie }}{{ ' is-sub' if r.sub }}{{ ' is-end' if r.period_end }}{{ ' has-shot' if r.shooting and r.type and not r.free_throw }}"
+      data-q="{{ r.period }}" data-side="{{ r.side or '' }}" data-scoring="{{ 1 if r.scoring else 0 }}" data-play="{{ r.id }}"
+      style="--tc:{{ c[r.side] if r.side else '#94a3b8' }}{% if r.run %};--run:{{ c[r.run] }}{% endif %}"{% if r.run %} data-run="{{ r.run }}"{% endif %}>
+    <span class="nm-play-clock">{{ r.clock }}</span>
+    <span class="nm-play-team">{% if r.side %}{{ team_logo(game[r.side ~ '_team_id'], game[r.side ~ '_tricode'], 20) }}{% endif %}</span>
+    <span class="nm-play-icon">{{ play_icon(r) }}</span>
+    <span class="nm-play-text">{{ r.text }}{% if r.lead_change %} <em class="nm-flag">lead change</em>{% elif r.tie %} <em class="nm-flag">tied</em>{% endif %}</span>
+    <span class="nm-play-score"><b{% if r.away > r.home %} class="is-up"{% endif %}>{{ r.away }}</b>–<b{% if r.home > r.away %} class="is-up"{% endif %}>{{ r.home }}</b></span>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<p class="nm-empty">Plays appear here from tip-off.</p>
+{% endif %}
+{%- endmacro %}
+
+{% if live_refresh %}
+{% set c = {'home': game.home_colour or '#1d428a', 'away': game.away_colour or '#c8102e'} %}
+{% if lines is defined %}{% set c = lines %}{% endif %}
+<template data-nm-slot="linescore">{{ line_score(m, game, c) }}</template>
+<template data-nm-slot="tracker">{{ lead_tracker(m, game, c) }}</template>
+<template data-nm-slot="moments">{{ moments(m, game, c) }}</template>
+<template data-nm-slot="shots">{{ shots(m, game, c) }}</template>
+<template data-nm-slot="teamstats">{{ team_stats(m, game, c) }}</template>
+<template data-nm-slot="performers">{{ performer_cards(m, game, c) }}</template>
+<template data-nm-slot="box">{{ box_score(m, game, c) }}</template>
+<template data-nm-slot="feed">{{ feed(m, game, c) }}</template>
+<script type="application/json" data-nm-moments>{{ m.moments|map(attribute='t')|list|tojson }}</script>
+{% endif %}

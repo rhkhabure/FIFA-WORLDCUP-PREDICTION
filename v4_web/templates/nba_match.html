@@ -1,610 +1,431 @@
 {% extends "base.html" %}
 {#
-  nba_match.html — /nba/match?game_id=...
+  nba_match.html — /nba/match?game_id=...  (NBA match plan M3, 2026-12-03)
   Context (routes/nba.py → nba_match):
-    game        — enriched game dict (scores, status, colours, win probs, Elo, tip_off_eat, game_time_utc)
-    home_team / away_team — {name, city, tricode, division, conference, primary, secondary}
-    home_form / away_form — list of {won, opponent, score}  (may be empty)
-    model_info  — {loaded, roc_auc, brier, temperature, ...}
-    poll_interval — ms between /nba/live polls
-    error       — set only when the game_id isn't on today's scoreboard
-  Data endpoints used by the JS:
-    GET /nba/curve/{id}  — full probability history (once on load, once at final)
-    GET /nba/live/{id}   — current state (every poll_interval)
+    game        — enriched NBA.com game (scores, status, colours, saved pre-game pick, Elo, tip_off_eat)
+    m           — ESPN sections (nba_match_view.build) or None when ESPN has nothing
+    lines       — {"home", "away"} chart colours
+    replay      — corrected replay of a game hit by the home/away bug, or None
+    home_team / away_team, fixtures, box_score (NBA.com fallback), game_flow, court_theme, model_info
+  Data endpoints used by the scripts:
+    GET /nba/curve/{id}       — our live model's win probability, one point per play
+    GET /nba/live/{id}        — current score and model state (every poll_interval)
+    GET /nba/flow/{id}        — lead changes, biggest leads and run (NBA.com play-by-play)
+    GET /nba/match/sections   — the ESPN sections re-rendered while live
+    GET /nba/lineup/{id}      — on-court players
 #}
-
-{% macro logo(team_id, tricode, colour, size=56) -%}
-<span class="nba-logo" style="width:{{ size }}px;height:{{ size }}px;background:{{ colour }}">
-    <img src="{{ url_for('static', path='logos/nba/' ~ team_id ~ '.svg') }}"
-         alt="{{ tricode }}" loading="lazy" onerror="this.remove()">
-    <span class="nba-logo-fallback">{{ tricode }}</span>
-</span>
-{%- endmacro %}
+{% import "partials/nba_match_sections.html" as nm with context %}
 
 {% block content %}
-<style>
-    .nba-logo { border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-                position: relative; overflow: hidden; flex-shrink: 0; }
-    .nba-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
-                    background: #fff; padding: 5px; z-index: 1; }
-    .nba-logo-fallback { font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: #fff; }
-
-    .m-card { background: var(--surface, #fff); border: 1.5px solid var(--border, #e2e8f0);
-              border-radius: 12px; padding: 14px 16px; }
-    .m-label { font-family: var(--font-mono); font-size: 10px; font-weight: 700; text-transform: uppercase;
-               letter-spacing: 0.12em; color: var(--text-muted, #64748b); margin-bottom: 10px; }
-    .m-muted { color: var(--text-muted, #64748b); }
-
-    .prob-track { display: flex; border-radius: 99px; overflow: hidden; background: var(--border, #e2e8f0); }
-    .prob-track > div { transition: width 0.6s cubic-bezier(.4,0,.2,1); }
-
-    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #C8102E; display: inline-block;
-                animation: pulse 1.6s ease-in-out infinite; }
-    @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: 0.3 } }
-
-    .ind { background: var(--surface, #fff); border: 1.5px solid var(--border, #e2e8f0);
-           border-radius: 10px; padding: 10px 12px; text-align: center; }
-    .ind .k { font-family: var(--font-mono); font-size: 9px; text-transform: uppercase;
-              letter-spacing: 0.1em; color: var(--text-muted, #64748b); }
-    .ind .v { font-size: 15px; font-weight: 800; margin-top: 4px; }
-
-    .elo-bar { height: 6px; border-radius: 99px; background: var(--border, #e2e8f0); overflow: hidden; }
-    .elo-bar > div { height: 100%; border-radius: 99px; }
-
-    .form-pip { width: 20px; height: 20px; border-radius: 5px; display: inline-flex; align-items: center;
-                justify-content: center; font-size: 10px; font-weight: 800; }
-    .form-w { background: #DCFCE7; color: #166534; }
-    .form-l { background: #FEE2E2; color: #991B1B; }
-
-    .m-grid { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; align-items: start; }
-    @media (max-width: 960px) { .m-grid { grid-template-columns: minmax(0, 1fr); } }
-
-    .chart-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
-                     justify-content: center; text-align: center; background: rgba(255,255,255,0.68);
-                     border-radius: 8px; }
-    #wp-chart-fallback { width: 100%; height: 100%; }
-    #wp-chart-fallback[hidden] { display: none; }
-    .court-shell { overflow-x: auto; border-radius: 12px; padding: 8px;
-                   background:linear-gradient(135deg,#182b45,#0b172a); box-shadow:inset 0 0 0 1px rgba(255,255,255,.15),0 12px 30px rgba(15,23,42,.18); }
-    .court-shell svg { display: block; width: 100%; min-width: 560px; height: auto; }
-    .court-status { min-height: 16px; font-family: var(--font-mono); font-size: 10px;
-                    color: var(--text-muted, #64748b); text-align: center; margin-top: 7px; }
-    .court-legend { display:flex; justify-content:space-between; align-items:center; gap:10px;
-                    margin:0 2px 8px; font:800 10px var(--font-mono); letter-spacing:.06em;
-                    text-transform:uppercase; color:var(--text-muted,#64748b); }
-    .court-legend span { display:inline-flex; align-items:center; gap:6px; }
-    .court-legend i { width:9px; height:9px; border-radius:50%; display:inline-block; }
-    .match-page { position: relative; }
-    .match-hero { position: relative; overflow: hidden; padding: 22px 26px;
-                  background:
-                    radial-gradient(circle at 0 0, color-mix(in srgb, {{ away_line|default('#64748b') }} 18%, transparent), transparent 35%),
-                    radial-gradient(circle at 100% 0, color-mix(in srgb, {{ home_line|default('#64748b') }} 18%, transparent), transparent 35%),
-                    var(--surface, #fff);
-                  border-width: 2px; }
-    .match-hero::before { content:""; position:absolute; inset:0 0 auto; height:5px;
-                          background:linear-gradient(90deg, {{ away_line|default('#64748b') }}, {{ home_line|default('#64748b') }}); }
-    .match-team-name { font-size: clamp(17px, 2vw, 25px); font-weight: 950; letter-spacing: -.03em; }
-    .match-score { font-size: clamp(44px, 6vw, 68px); font-weight: 950; line-height: 1;
-                   letter-spacing: -.08em; }
-    .match-status-pill { display:inline-flex; align-items:center; gap:6px; padding:5px 10px;
-                         border-radius:99px; font:800 10px var(--font-mono); letter-spacing:.08em;
-                         text-transform:uppercase; background:color-mix(in srgb, var(--league-primary) 12%, var(--surface)); }
-    .match-context-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:12px; }
-    .match-context { padding:11px 12px; border-radius:10px; background:var(--surface-2,#f8f8f4);
-                     border:1px solid var(--border,#e2e8f0); }
-    .match-context .k { font:800 9px var(--font-mono); letter-spacing:.09em; text-transform:uppercase;
-                        color:var(--text-muted,#64748b); }
-    .match-context .v { margin-top:5px; font-size:15px; font-weight:950; }
-    .match-section-title { display:flex; align-items:center; gap:9px; margin-bottom:11px;
-                           font:950 13px var(--font-mono); letter-spacing:.1em; text-transform:uppercase;
-                           color:var(--league-primary); }
-    .match-section-title::after { content:""; flex:1; height:3px; border-radius:99px;
-                                  background:linear-gradient(90deg,var(--league-primary),transparent); }
-    .postgame-ribbon { display:flex; align-items:center; gap:9px; padding:10px 13px; border-radius:10px;
-                       color:#fff; background:linear-gradient(100deg,{{ away_line|default('#64748b') }},{{ home_line|default('#64748b') }}); }
-    .box-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-    .box-team-card { padding:15px; border-radius:11px; border:1.5px solid var(--border,#e2e8f0);
-                     background:linear-gradient(145deg,var(--surface,#fff),var(--surface-2,#f8f8f4)); }
-    .box-team-head { display:flex; align-items:center; gap:9px; font-size:15px; font-weight:950; }
-    .box-stat-row { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px;
-                    padding:10px 0; border-top:1px solid var(--border,#e2e8f0); font-size:15px; }
-    .box-stat-row:first-child { border-top:0; }
-    .box-stat-row span:first-child { color:var(--text-muted,#64748b); font:850 12px var(--font-mono); text-transform:uppercase; }
-    .box-stat-row span:last-child { text-align:right; font:950 21px var(--font-mono); }
-    .performer-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-    .performer-list { display:grid; gap:8px; }
-    .performer { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 11px;
-                 border-radius:9px; background:var(--surface-2,#f8f8f4); border-left:4px solid var(--team-colour); }
-    .performer-name { font-size:15px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .performer-line { margin-top:4px; color:var(--text-muted,#64748b); font:12px var(--font-mono); }
-    .performer-points { font:950 28px var(--font-mono); color:var(--team-colour); }
-    .quarter-track { display:grid; grid-template-columns:repeat(auto-fit,minmax(78px,1fr)); gap:7px; }
-    .quarter-cell { padding:9px 8px; border-radius:8px; text-align:center; background:var(--surface-2,#f8f8f4);
-                    border:1px solid var(--border,#e2e8f0); }
-    .quarter-cell .q { font:850 11px var(--font-mono); color:var(--text-muted,#64748b); text-transform:uppercase; }
-    .quarter-cell .score { margin-top:5px; font:950 24px var(--font-mono); }
-    .flow-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
-    .flow-stat { padding:12px; border-radius:10px; background:var(--surface-2,#f8f8f4); border:1px solid var(--border,#e2e8f0); }
-    .flow-stat .big { margin-top:5px; font:950 30px var(--font-mono); color:var(--league-primary); }
-    .flow-stat .small { margin-top:4px; font-size:12px; color:var(--text-muted,#64748b); }
-    .flow-highlight { margin-top:11px; padding:13px 15px; border-radius:9px; background:linear-gradient(100deg,color-mix(in srgb,var(--league-primary) 12%,var(--surface)),var(--surface)); border-left:4px solid var(--league-primary); font-size:14px; }
-    @media (max-width: 700px) { .flow-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-    @media (max-width: 700px) {
-        .match-hero { padding:18px 14px; }
-        .match-context-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-        .match-team-name { font-size:15px; }
-        .match-hero .nba-logo { width:46px !important; height:46px !important; }
-        .box-grid, .performer-grid { grid-template-columns:1fr; }
-    }
-</style>
-
 {% if error %}
-<div class="m-card" style="max-width:520px;margin:40px auto;text-align:center;padding:32px">
-    <i class="ti ti-ball-basketball" style="font-size:34px;color:var(--league-primary)" aria-hidden="true"></i>
-    <div style="font-size:15px;font-weight:800;margin-top:10px">Game not on today's scoreboard</div>
-    <div class="m-muted" style="font-size:12px;margin-top:6px">
-        {% if game_id %}<code>{{ game_id }}</code> isn't scheduled today.{% else %}There are no NBA games today.{% endif %}
-        Open a scheduled game from today or the upcoming fixture widget.
-    </div>
-    <a href="/nba" style="display:inline-block;margin-top:14px;font-size:12px;font-weight:700;
-       color:var(--league-primary)">← Back to the NBA hub</a>
+<div class="nm-error">
+  <i class="ti ti-ball-basketball" aria-hidden="true"></i>
+  <p class="nm-error-title">Game not found</p>
+  <p>{% if game_id %}We could not find game <code>{{ game_id }}</code>.{% else %}There are no NBA games today.{% endif %}
+     Open a game from the hub or the fixtures strip.</p>
+  <a href="/nba">← Back to the NBA hub</a>
 </div>
 {% else %}
+{% set c = lines %}
+{% set live = game.status == 'live' %}
+{% set final = game.status == 'final' %}
+{% set pre = game.status == 'pre' %}
+{% set home_won = final and game.home_score is not none and game.away_score is not none and game.home_score > game.away_score %}
+{% set hp = game.home_win_prob %}
 
-{# Line colours: if both teams share a primary (e.g. NYK vs PHI), use the away secondary #}
-{% set home_line = game.home_colour %}
-{% if game.away_colour | lower == game.home_colour | lower %}
-    {% set away_line = away_team.secondary if away_team.secondary | upper not in ('#FFFFFF', '#000000') else '#94A3B8' %}
-{% else %}
-    {% set away_line = game.away_colour %}
-{% endif %}
-{% set fav_home = game.home_win_prob >= 0.5 %}
-{% set hp0 = (game.home_win_prob * 100) | round(0) | int %}
+<div class="nm-page" style="--ac:{{ c.away }};--hc:{{ c.home }}">
 
-<div class="match-page" style="display:flex;flex-direction:column;gap:16px;max-width:1280px;margin:0 auto">
+  {% if fixtures %}
+  <nav class="nm-fixtures" aria-label="Today's and tomorrow's games">
+    <p class="nm-kicker">Fixtures · all times EAT (UTC+3)</p>
+    <div class="nm-fixture-row">
+      {% for f in fixtures %}
+      <a href="/nba/match?game_id={{ f.game_id }}" class="nm-fixture{{ ' is-current' if f.game_id|string == game_id|string }}{{ ' is-live' if f.status == 'live' }}"
+         style="--a:{{ f.away_colour }};--h:{{ f.home_colour }}"{% if f.game_id|string == game_id|string %} aria-current="page"{% endif %}>
+        <span class="nm-fixture-when">{% if f.status == 'pre' %}{{ f.tip_off_eat }}{% elif f.status == 'final' %}Final{% else %}<span class="live-dot"></span> Live{% endif %}</span>
+        <span class="nm-fixture-team"><b>{{ f.away_tricode }}</b>{% if f.status != 'pre' %}<span>{{ f.away_score }}</span>{% endif %}</span>
+        <span class="nm-fixture-team"><b>{{ f.home_tricode }}</b>{% if f.status != 'pre' %}<span>{{ f.home_score }}</span>{% endif %}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </nav>
+  {% endif %}
 
-    
-    <!-- FIXTURES STRIP -->
-    {% if fixtures %}
-    <div class="fixture-strip-wrap border rounded-xl px-4 py-2.5 shadow-xl mb-4" style="background:var(--bg-panel); border-color:var(--border-color);">
-        <div class="fixture-strip-label text-[10px] font-mono uppercase tracking-widest mb-1.5" style="color:var(--text-muted)">
-            Fixtures · NBA · All times EAT (UTC+3)
+  {# ── 1. Scoreboard poster + our call ─────────────────────────────── #}
+  <div class="nm-top">
+    <section class="nm-poster" aria-label="Scoreboard">
+      <div class="nm-poster-grid">
+        {% for side in ('away', 'home') %}
+        {% set t = m.teams[side] if m else {} %}
+        <div class="nm-side nm-side-{{ side }}{{ ' is-winner' if final and ((side == 'home') == home_won) }}" style="--tc:{{ c[side] }}">
+          {{ nm.team_logo(game[side ~ '_team_id'], game[side ~ '_tricode'], 92) }}
+          <div class="nm-side-text">
+            <p class="nm-side-role">{{ 'Away' if side == 'away' else 'Home' }} · {{ game[side ~ '_conference'] }}</p>
+            <h1 class="nm-side-name">{{ game[side ~ '_full'] }}</h1>
+            <p class="nm-side-meta">
+              {% if t.record %}<span class="nm-pill">{{ t.record }}</span>{% endif %}
+              {% if side == 'home' and t.home_record %}<span class="nm-pill">{{ t.home_record }} home</span>{% endif %}
+              {% if side == 'away' and t.road_record %}<span class="nm-pill">{{ t.road_record }} road</span>{% endif %}
+              <span class="nm-pill">Elo {{ game[side ~ '_elo']|int }}</span>
+              {% if m and m.form[game[side ~ '_tricode']].streak %}<span class="nm-pill">{{ m.form[game[side ~ '_tricode']].streak }}</span>{% endif %}
+            </p>
+          </div>
         </div>
-        <div class="fixtures-strip flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-            {% for f in fixtures %}
-            <a href="/nba/match?game_id={{ f.game_id }}"
-               class="flex-none rounded-lg px-3 py-1.5 text-center transition cursor-pointer"
-               style="min-width:110px; border:1.5px solid; text-decoration:none; 
-                      {% if f.game_id|string == game_id|string %}
-                          border-color: #14b8a6; background: rgba(20, 184, 166, 0.1); color: #14b8a6;
-                      {% else %}
-                          border-color: var(--border-color); background: rgba(255,255,255,0.02); color: var(--text-muted);
-                      {% endif %}">
-                <div class="text-[9px] font-mono mb-0.5">
-                    {% if f.status == 'pre' %}{{ f.tip_off_eat }}
-                    {% elif f.status == 'final' %}FT {{ f.away_score }}–{{ f.home_score }}
-                    {% else %}<span class="live-dot" style="width:5px;height:5px;margin-right:3px"></span>{{ f.away_score }}–{{ f.home_score }}
-                    {% endif %}
-                </div>
-                <div class="text-[11px] font-bold truncate">{{ f.away_tricode }}</div>
-                <div class="text-[9px]">@</div>
-                <div class="text-[11px] font-bold truncate">{{ f.home_tricode }}</div>
-            </a>
-            {% endfor %}
+        {% if side == 'away' %}
+        <div class="nm-centre-col">
+          <p id="js-status" class="nm-status{{ ' is-live' if live }}">
+            {% if live %}<span class="live-dot"></span> {{ game.status_text }}{% elif final %}Final{% if m and m.teams.home.quarters|length > 4 %} / OT{% endif %}{% else %}Tip-off {{ game.tip_off_eat }}{% endif %}
+          </p>
+          <p class="nm-score">
+            <span id="js-away-score" style="--tc:{{ c.away }}"{% if final and not home_won %} class="is-won"{% endif %}>{{ game.away_score if not pre else '–' }}</span>
+            <span class="nm-score-sep">:</span>
+            <span id="js-home-score" style="--tc:{{ c.home }}"{% if home_won %} class="is-won"{% endif %}>{{ game.home_score if not pre else '–' }}</span>
+          </p>
+          {% if pre %}<p class="nm-countdown" id="js-countdown" aria-live="off"></p>{% endif %}
+          <div data-nm-slot="linescore">{{ nm.line_score(m, game, c) if m }}</div>
         </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% if m %}
+      <ul class="nm-info">
+        {% if m.info.venue %}<li><i class="ti ti-map-pin" aria-hidden="true"></i>{{ m.info.venue }}{% if m.info.city %}, {{ m.info.city }}{% endif %}</li>{% endif %}
+        {% if m.info.attendance %}<li><i class="ti ti-users" aria-hidden="true"></i>{{ '{:,}'.format(m.info.attendance) }} fans</li>{% endif %}
+        {% if m.info.officials %}<li><i class="ti ti-flag" aria-hidden="true"></i>{{ m.info.officials|join(', ') }}</li>{% endif %}
+        {% if m.info.broadcasts %}<li><i class="ti ti-device-tv" aria-hidden="true"></i>{{ m.info.broadcasts|join(' · ') }}</li>{% endif %}
+        {% if m.series %}<li><i class="ti ti-swords" aria-hidden="true"></i>{{ m.series }}</li>{% endif %}
+      </ul>
+      {% if m.recap %}
+      <a class="nm-recap" href="{{ m.recap.url }}" target="_blank" rel="noopener noreferrer">
+        <i class="ti ti-news" aria-hidden="true"></i><span><small>Recap on ESPN</small>{{ m.recap.headline }}</span><i class="ti ti-external-link" aria-hidden="true"></i>
+      </a>
+      {% endif %}
+      {% endif %}
+    </section>
+
+    <aside class="nm-call" aria-labelledby="nm-call-h">
+      <h2 id="nm-call-h" class="nm-call-h">Our call</h2>
+      {% set fav_home = hp >= 0.5 %}
+      {% set fav_code = game.home_tricode if fav_home else game.away_tricode %}
+      {% set fav_pct = ((hp if fav_home else 1 - hp) * 100)|round|int %}
+      <div class="nm-call-main">
+        <p class="nm-call-pick" style="--tc:{{ c.home if fav_home else c.away }}"><b>{{ fav_code }}</b> {{ fav_pct }}%</p>
+        <p class="nm-call-sub">
+          {% if game.pregame_verified %}our pre-game pick, saved before tip-off
+          {% else %}our model now (no pick was saved before tip-off){% endif %}
+        </p>
+        {% if final and game.pregame_verified and game.pregame_correct is not none %}
+        <p class="nm-verdict {{ 'is-right' if game.pregame_correct == 1 else 'is-wrong' }}">
+          <i class="ti {{ 'ti-circle-check' if game.pregame_correct == 1 else 'ti-circle-x' }}" aria-hidden="true"></i>
+          {{ 'Called right' if game.pregame_correct == 1 else 'Called wrong' }}
+        </p>
+        {% endif %}
+      </div>
+      <div class="nm-call-bar" aria-hidden="true"><span style="width:{{ ((1 - hp) * 100)|round|int }}%;background:{{ c.away }}">{{ game.away_tricode }} {{ ((1 - hp) * 100)|round|int }}%</span><span style="width:{{ (hp * 100)|round|int }}%;background:{{ c.home }}">{{ (hp * 100)|round|int }}% {{ game.home_tricode }}</span></div>
+
+      {% if replay %}
+      <div class="nm-replay">
+        <p class="nm-replay-h"><i class="ti ti-refresh-alert" aria-hidden="true"></i> Logged with home and away swapped</p>
+        <p>This forecast was made while a data bug (fixed 3 December) gave home advantage to the wrong team. The logged pick above stays the official record.</p>
+        {% set rp = replay.home_prob %}
+        {% set r_home = rp >= 0.5 %}
+        <p class="nm-replay-pick">Corrected replay: <b style="color:{{ c.home if r_home else c.away }}">{{ game.home_tricode if r_home else game.away_tricode }} {{ ((rp if r_home else 1 - rp) * 100)|round|int }}%</b>
+          {% if replay.right is not none %}<span class="nm-verdict-sm {{ 'is-right' if replay.right else 'is-wrong' }}">{{ '✓ would have been right' if replay.right else '✗ would have been wrong' }}</span>{% endif %}</p>
+        <p class="nm-fine">Worked out with the correct sides after the bug was found: not a saved forecast.</p>
+      </div>
+      {% endif %}
+
+      {% if m and m.market %}
+      {% set mk = m.market.home %}
+      <div class="nm-market">
+        <p class="nm-mini-h">The market's view</p>
+        <div class="nm-call-bar nm-call-bar-sm" aria-hidden="true"><span style="width:{{ ((1 - mk) * 100)|round|int }}%;background:{{ c.away }}">{{ ((1 - mk) * 100)|round|int }}%</span><span style="width:{{ (mk * 100)|round|int }}%;background:{{ c.home }}">{{ (mk * 100)|round|int }}%</span></div>
+        <p class="nm-fine">{{ game.away_tricode }} {{ ((1 - mk) * 100)|round|int }}% · {{ game.home_tricode }} {{ (mk * 100)|round|int }}%: the closing betting line turned into a win probability, with the bookmaker's margin removed.
+          {% set gap = ((hp - mk) * 100)|round|int %}
+          {% if gap|abs >= 3 %}We rate {{ game.home_tricode if gap > 0 else game.away_tricode }} {{ gap|abs }} points higher than the market.{% else %}We and the market agree within 3 points.{% endif %}</p>
+      </div>
+      {% endif %}
+
+      <dl class="nm-elo">
+        <div style="--tc:{{ c.away }}"><dt>{{ game.away_tricode }} Elo</dt><dd>{{ game.away_elo|int }}</dd></div>
+        <div style="--tc:{{ c.home }}"><dt>{{ game.home_tricode }} Elo</dt><dd>{{ game.home_elo|int }} <small>+100 at home</small></dd></div>
+      </dl>
+      {% with caveat_chip = true %}{% include "_nba_pregame_caveat.html" %}{% endwith %}
+    </aside>
+  </div>
+
+  {# ── 2. Win probability, lead tracker, key moments ──────────────── #}
+  <section class="nm-card nm-wp{{ ' is-pre' if pre }}" aria-labelledby="nm-wp-h">
+    <div class="nm-wp-main">
+      <div class="nm-head">
+        <h2 id="nm-wp-h" class="hb-h2">Win probability</h2>
+        <p class="nm-now"><b id="js-now-pct" style="color:{{ c.home if hp >= 0.5 else c.away }}">{{ ((hp if hp >= 0.5 else 1 - hp) * 100)|round|int }}%</b>
+          <span id="js-now-label">{{ game.home_tricode if hp >= 0.5 else game.away_tricode }} to win · {{ 'pre-game' if pre else 'loading' }}</span></p>
+      </div>
+      <div class="nm-chart-box">
+        <svg id="nm-wp-chart" viewBox="0 0 1000 340" role="img"
+             aria-label="Our live model's win probability for {{ game.home_tricode }} (above the middle) and {{ game.away_tricode }} (below)"></svg>
+        <div id="nm-wp-tip" class="nm-tip" hidden></div>
+        {% if pre %}
+        <div class="nm-chart-overlay" id="js-pre-overlay">
+          <i class="ti ti-clock" aria-hidden="true"></i>
+          <p>Tip-off {{ game.tip_off_eat }}</p>
+          <p class="nm-fine">Live tracking starts automatically</p>
+        </div>
+        {% endif %}
+      </div>
+      <div data-nm-slot="tracker">{{ nm.lead_tracker(m, game, c) if m }}</div>
+      <p class="nm-fine nm-chart-foot"><span id="js-source">{{ 'Pre-game Elo' if pre else 'Loading history…' }}</span><span>updated <span id="js-updated">—</span></span></p>
+      {% if not final %}
+      <div class="nm-ind-grid">
+        <div class="nm-ind"><p class="k">Last scored</p><p class="v" id="js-poss">{{ 'Not started' if pre else '—' }}</p></div>
+        <div class="nm-ind"><p class="k">In the bonus</p><p class="v" id="js-bonus">—</p></div>
+        <div class="nm-ind"><p class="k">Confidence</p><p class="v" id="js-conf">{{ 'Pre-game' if pre else '—' }}</p></div>
+        <div class="nm-ind nm-ind-wide"><p class="k">How much team strength still counts</p>
+          <p class="v"><span id="js-elo-weight-big">{{ '1.00' if pre else '—' }}</span><span class="nm-meter"><span id="js-elo-weight-bar" style="width:{{ 100 if pre else 0 }}%"></span></span><span id="js-elo-weight" hidden></span></p></div>
+      </div>
+      {% endif %}
+    </div>
+    {% if not pre %}
+    <div class="nm-wp-side">
+      {% if game_flow.available %}
+      <dl class="nm-flow">
+        <div><dt>Lead changes</dt><dd id="js-flow-leads">{{ game_flow.lead_changes }}</dd></div>
+        <div style="--tc:{{ c.home }}"><dt>{{ game.home_tricode }} biggest lead</dt><dd id="js-flow-home-lead">{{ game_flow.biggest_home_lead }}</dd></div>
+        <div style="--tc:{{ c.away }}"><dt>{{ game.away_tricode }} biggest lead</dt><dd id="js-flow-away-lead">{{ game_flow.biggest_away_lead }}</dd></div>
+        <div><dt>Biggest run · <span id="js-flow-run-team">{{ game.home_tricode if game_flow.biggest_run.team == 'home' else game.away_tricode if game_flow.biggest_run.team == 'away' else '—' }}</span></dt><dd id="js-flow-run">{{ game_flow.biggest_run.points }}–0</dd></div>
+      </dl>
+      {% endif %}
+      <h3 class="nm-h3">Key moments <small>numbered on the chart</small></h3>
+      <div data-nm-slot="moments">{% if m and m.moments %}{{ nm.moments(m, game, c) }}{% else %}<p class="nm-empty">{{ 'The turning points appear as the game unfolds.' if not final else 'Play-by-play is not available for this game.' }}</p>{% endif %}</div>
     </div>
     {% endif %}
+  </section>
 
-    <!-- ── Scoreboard header ─────────────────────────────────────── -->
-    <div class="m-card match-hero">
-        <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px">
-            <div style="display:flex;align-items:center;gap:14px">
-                {{ logo(game.away_team_id, game.away_tricode, game.away_colour) }}
-                <div>
-                    <div class="match-team-name">{{ game.away_full }}</div>
-                    <div class="m-muted" style="font-size:11px;margin-top:3px">
-                        Away · {{ away_team.conference }} · Elo {{ game.away_elo | int }}
-                    </div>
-                </div>
-            </div>
-
-            <div style="text-align:center">
-                <div id="js-status" class="match-status-pill" style="color:{{ '#C8102E' if game.status == 'live' else 'var(--text-muted,#64748b)' }}">
-                    {% if game.status == 'live' %}<span class="live-dot"></span> {{ game.status_text }}
-                    {% elif game.status == 'final' %}FINAL
-                    {% else %}TIP-OFF {{ game.tip_off_eat }}{% endif %}
-                </div>
-                <div class="match-score" style="font-family:var(--font-mono)">
-                    <span id="js-away-score">{{ game.away_score if game.status != 'pre' else '–' }}</span>
-                    <span class="m-muted" style="font-weight:400">:</span>
-                    <span id="js-home-score">{{ game.home_score if game.status != 'pre' else '–' }}</span>
-                </div>
-                <div id="js-final-banner" style="display:{{ 'block' if game.status == 'final' else 'none' }};
-                     font-size:11px;font-weight:700;margin-top:2px">
-                    {% if game.status == 'final' %}
-                        {% if game.pregame_verified and game.pregame_correct == 1 %}
-                            <span style="color:#15803d"><i class="ti ti-circle-check" aria-hidden="true"></i> Pregame pick correct</span>
-                        {% elif game.pregame_verified and game.pregame_correct == 0 %}
-                            <span style="color:#C8102E"><i class="ti ti-circle-x" aria-hidden="true"></i> Pregame pick wrong</span>
-                        {% else %}
-                            <span class="m-muted">No verified pregame pick recorded</span>
-                        {% endif %}
-
-                    {% endif %}
-                </div>
-            </div>
-
-            <div style="display:flex;align-items:center;gap:14px;justify-content:flex-end;text-align:right">
-                <div>
-                    <div class="match-team-name">{{ game.home_full }}</div>
-                    <div class="m-muted" style="font-size:11px;margin-top:3px">
-                        Home · {{ home_team.conference }} · Elo {{ game.home_elo | int }}
-                    </div>
-                </div>
-                {{ logo(game.home_team_id, game.home_tricode, game.home_colour) }}
-            </div>
+  {# ── 3. Shot chart + play-by-play ─────────────────────────────────── #}
+  {% if m and not pre %}
+  <section class="nm-card nm-shots-pbp" aria-label="Shot chart and play-by-play">
+    <div class="nm-shots-col">
+      <div class="nm-head">
+        <h2 class="hb-h2">Every shot</h2>
+        <div class="nm-filters" role="group" aria-label="Filter the shot chart">
+          <div class="nm-seg" data-filter="side">
+            <button type="button" class="is-on" data-v="">Both</button>
+            <button type="button" data-v="away" style="--tc:{{ c.away }}">{{ game.away_tricode }}</button>
+            <button type="button" data-v="home" style="--tc:{{ c.home }}">{{ game.home_tricode }}</button>
+          </div>
+          <div class="nm-seg" data-filter="q">
+            <button type="button" class="is-on" data-v="">All</button>
+            {% for q in (m.shots.periods if m.shots else [1, 2, 3, 4]) %}<button type="button" data-v="{{ q }}">{{ 'Q' ~ q if q <= 4 else 'OT' }}</button>{% endfor %}
+          </div>
+          <button type="button" class="nm-player-chip" id="nm-player-chip" hidden><span></span> <i class="ti ti-x" aria-hidden="true"></i></button>
         </div>
-        {% set score_ready = game.status in ('live', 'final') and game.home_score is not none and game.away_score is not none %}
-        {% if score_ready %}
-        {% set margin = (game.home_score - game.away_score)|abs %}
-        {% set leader = game.home_tricode if game.home_score > game.away_score else game.away_tricode if game.away_score > game.home_score else 'Tied' %}
-        <div class="match-context-grid">
-            <div class="match-context"><div class="k">Current leader</div><div class="v">{{ leader }}</div></div>
-            <div class="match-context"><div class="k">Margin</div><div class="v">{{ margin }} point{{ '' if margin == 1 else 's' }}</div></div>
-            <div class="match-context"><div class="k">Period</div><div class="v">{{ game.status_text or 'Final' }}</div></div>
-            <div class="match-context"><div class="k">Pregame pick</div><div class="v">{{ game.home_tricode if fav_home else game.away_tricode }}</div></div>
-        </div>
-        {% endif %}
+      </div>
+      <div data-nm-slot="shots">{{ nm.shots(m, game, c) }}</div>
+      <p class="nm-fine">Glowing dots are made shots, ✕ are misses; free throws are not shown. Tap a play on the right, or a player in the box score, to pick out shots.</p>
     </div>
-
-    {% if game_flow.available %}
-    <section class="m-card">
-        <div class="match-section-title">Game flow</div>
-        <div class="quarter-track" id="js-quarter-track">
-            {% for q in game_flow.quarter_scores %}
-            <div class="quarter-cell">
-                <div class="q">{{ 'OT' if q.period > 4 else 'Q' ~ q.period }}</div>
-                <div class="score">{{ q.away }}–{{ q.home }}</div>
-                <div class="m-muted" style="font-size:9px">{{ game.away_tricode }} · {{ game.home_tricode }}</div>
-            </div>
-            {% endfor %}
+    <div class="nm-pbp-col">
+      <div class="nm-head">
+        <h2 class="hb-h2">Play-by-play</h2>
+        <p class="nm-fine">{{ m.feed|length }} plays · {{ m.feed_scoring }} scoring</p>
+      </div>
+      <div class="nm-filters" role="group" aria-label="Filter the play-by-play">
+        <div class="nm-seg" data-feed="q">
+          <button type="button" class="is-on" data-v="">All</button>
+          {% for q in (m.shots.periods if m.shots else [1, 2, 3, 4]) %}<button type="button" data-v="{{ q }}">{{ 'Q' ~ q if q <= 4 else 'OT' }}</button>{% endfor %}
         </div>
-        <div class="flow-grid" style="margin-top:11px">
-            <div class="flow-stat"><div class="m-label" style="margin:0">Lead changes</div><div class="big" id="js-flow-leads">{{ game_flow.lead_changes }}</div><div class="small">times the lead switched</div></div>
-            <div class="flow-stat"><div class="m-label" style="margin:0">{{ game.home_tricode }} lead</div><div class="big" id="js-flow-home-lead">{{ game_flow.biggest_home_lead }}</div><div class="small">biggest advantage</div></div>
-            <div class="flow-stat"><div class="m-label" style="margin:0">{{ game.away_tricode }} lead</div><div class="big" id="js-flow-away-lead">{{ game_flow.biggest_away_lead }}</div><div class="small">biggest advantage</div></div>
-            <div class="flow-stat"><div class="m-label" style="margin:0">Biggest run</div><div class="big" id="js-flow-run">{{ game_flow.biggest_run.points }}–0</div><div class="small" id="js-flow-run-team">{{ game.home_tricode if game_flow.biggest_run.team == 'home' else game.away_tricode if game_flow.biggest_run.team == 'away' else '—' }}</div></div>
+        <div class="nm-seg" data-feed="side">
+          <button type="button" class="is-on" data-v="">Both</button>
+          <button type="button" data-v="away" style="--tc:{{ c.away }}">{{ game.away_tricode }}</button>
+          <button type="button" data-v="home" style="--tc:{{ c.home }}">{{ game.home_tricode }}</button>
         </div>
-        {% if game_flow.biggest_run.description %}
-        <div class="flow-highlight" id="js-flow-highlight"><strong>Turning point:</strong> {{ game_flow.biggest_run.description }}</div>
-        {% endif %}
-    </section>
-    {% endif %}
-
-    {% if game.status == 'final' %}
-    <div class="postgame-ribbon">
-        <i class="ti ti-trophy" aria-hidden="true"></i>
-        <strong>{{ game.home_tricode if game.home_score > game.away_score else game.away_tricode }} won</strong>
-        <span style="opacity:.85">· Full post-game review</span>
+        <label class="nm-toggle"><input type="checkbox" data-feed="scoring"> Scoring only</label>
+      </div>
+      <div class="nm-feed-box" data-nm-slot="feed" tabindex="0" aria-label="Play-by-play list, scrolls">{{ nm.feed(m, game, c) }}</div>
+      <p class="nm-fine">Play data: ESPN. Shaded rows are scoring runs; coloured edges mark lead changes and ties.</p>
     </div>
-    {% endif %}
+  </section>
 
-    {% if game.status == 'pre' %}
-    <section class="fan-vote-card nba-fan-vote-card" data-nba-fan-vote
-             data-game-id="{{ game.game_id }}" data-game-date="{{ game_date }}"
-             aria-label="NBA fan poll">
-        <div class="fan-vote-header">
-            <div>
-                <div class="match-section-eyebrow">Fan vote · separate from model</div>
-                <div class="fan-vote-question">Who wins?</div>
-            </div>
-            <span class="fan-vote-total" data-vote-total>Loading votes…</span>
-        </div>
-        <div class="fan-vote-options">
-            <button type="button" data-vote-choice="A">{{ game.away_tricode }}</button>
-            <button type="button" data-vote-choice="H">{{ game.home_tricode }}</button>
-        </div>
-        <div class="fan-vote-results" data-vote-results hidden>
-            <div><span>{{ game.away_tricode }}</span><strong data-vote-pct="A">0%</strong></div>
-            <div><span>{{ game.home_tricode }}</span><strong data-vote-pct="H">0%</strong></div>
-        </div>
-        <div class="fan-vote-message" data-vote-message role="status" aria-live="polite">
-            One vote per browser. Voting closes at tip-off.
-        </div>
-        <div class="fan-vote-consent" data-vote-consent>
-            Fan voting is optional and uses a random browser identifier to prevent
-            duplicate votes. <a href="/privacy">Read the privacy notice</a>.
-            <button type="button" data-vote-enable>Enable fan voting</button>
-        </div>
+  {# ── 4. Team comparison + top performers ─────────────────────────── #}
+  <div class="nm-two">
+    <section class="nm-card" aria-labelledby="nm-cmp-h">
+      <div class="nm-head"><h2 id="nm-cmp-h" class="hb-h2">Team comparison</h2>
+        <p class="nm-legend"><span style="--tc:{{ c.away }}">{{ game.away_tricode }}</span><span style="--tc:{{ c.home }}">{{ game.home_tricode }}</span></p></div>
+      <div data-nm-slot="teamstats">{{ nm.team_stats(m, game, c) }}</div>
     </section>
-    {% endif %}
-
-    <section class="m-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px">
-            <div class="match-section-title" style="margin:0">On-court lineup</div>
-            <div class="m-muted" style="font:10px var(--font-mono)">{{ court_theme.label }} Cup floor · schematic positions</div>
-        </div>
-        <div class="court-legend">
-            <span><i style="background:{{ away_line }}"></i>{{ game.away_tricode }} · away</span>
-            <span><i style="background:{{ home_line }}"></i>{{ game.home_tricode }} · home</span>
-        </div>
-        <div class="court-shell">
-            <svg id="nba-court" viewBox="0 0 960 520" role="img"
-                 aria-label="Basketball court showing the current on-court players for {{ game.away_tricode }} and {{ game.home_tricode }}">
-                <defs>
-                    <filter id="playerShadow" x="-30%" y="-30%" width="160%" height="180%">
-                        <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#172033" flood-opacity=".35"/>
-                    </filter>
-                </defs>
-                <rect x="5" y="5" width="950" height="510" rx="8" fill="{{ court_theme.floor }}" stroke="#172033" stroke-width="10"/>
-                <image x="5" y="5" width="950" height="510"
-                       href="{{ url_for('static', path='Court images/' ~ court_theme.asset) }}"
-                       preserveAspectRatio="xMidYMid slice"
-                       aria-label="{{ court_theme.label }} home court design"/>
-                <rect x="5" y="5" width="950" height="510" rx="8" fill="#07111f" opacity=".08"/>
-                <rect x="8" y="8" width="944" height="504" rx="6" fill="none"
-                      stroke="{{ court_theme.light }}" stroke-width="3" opacity=".75"/>
-                <g font-family="var(--font-mono)" font-size="12" font-weight="900" letter-spacing="2" fill="#fff" opacity=".92">
-                    <text x="30" y="48">{{ game.away_tricode }} · AWAY</text>
-                    <text x="930" y="48" text-anchor="end">{{ game.home_tricode }} · HOME</text>
-                </g>
-                <defs id="court-player-clips"></defs>
-                <g id="away-court-players" fill="{{ away_line }}" data-side="away"></g>
-                <g id="home-court-players" fill="{{ home_line }}" data-side="home"></g>
-            </svg>
-        </div>
-        <div id="court-status" class="court-status">Connecting to the NBA lineup feed…</div>
+    <section class="nm-card" aria-labelledby="nm-perf-h">
+      <div class="nm-head"><h2 id="nm-perf-h" class="hb-h2">Top performers</h2></div>
+      <div data-nm-slot="performers">{{ nm.performer_cards(m, game, c) }}</div>
     </section>
+  </div>
 
-    {% if game.status != 'pre' %}
-    <section class="m-card">
-        <div class="match-section-title">Team comparison</div>
-        {% if box_score.available %}
-        <div class="box-grid">
-            {% for side, tri, team, col in [('away', game.away_tricode, box_score.away, away_line), ('home', game.home_tricode, box_score.home, home_line)] %}
-            <div class="box-team-card">
-                <div class="box-team-head">
-                    {{ logo(game.away_team_id if side == 'away' else game.home_team_id, tri, col, 30) }}
-                    {{ tri }}
-                </div>
-                <div style="margin-top:10px">
-                    {% for key, label in [('points','PTS'),('rebounds','REB'),('assists','AST'),('turnovers','TOV'),('steals','STL'),('blocks','BLK'),('fg_pct','FG%'),('three_pct','3P%'),('ft_pct','FT%')] %}
-                    {% if team.stats.get(key) is not none %}
-                    <div class="box-stat-row">
-                        <span>{{ label }}</span>
-                        <span>{{ team.stats.get(key)|round(1) if key.endswith('_pct') else team.stats.get(key)|int }}</span>
-                    </div>
-                    {% endif %}
-                    {% endfor %}
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-        {% if not box_score.detailed_available %}
-        <div class="m-muted" style="font-size:11px;margin-top:11px">
-            Detailed team statistics are temporarily delayed by the live data provider; the score comparison remains current.
-        </div>
-        {% endif %}
-        {% else %}
-        <div class="m-muted" style="font-size:12px">Team box-score statistics are not available yet. The page will continue showing the live score and probability history.</div>
-        {% endif %}
-    </section>
-
-    <section class="m-card">
-        <div class="match-section-title">Top performers</div>
-        {% if not box_score.performers_available %}
-        <div class="m-muted" style="font-size:12px">
-            Player statistics are temporarily unavailable from the live data providers.
-        </div>
-        {% else %}
-        <div class="performer-grid">
-            {% for side, tri, team, col in [('away', game.away_tricode, box_score.away, away_line), ('home', game.home_tricode, box_score.home, home_line)] %}
-            <div>
-                <div class="m-label" style="color:{{ col }}">{{ tri }} leaders</div>
-                <div class="performer-list">
-                    {% for player in team.players[:3] %}
-                    <div class="performer" style="--team-colour:{{ col }}">
-                        <div style="min-width:0">
-                            <div class="performer-name">{{ player.name }}</div>
-                            <div class="performer-line">{{ player.rebounds|int }} REB · {{ player.assists|int }} AST{% if player.minutes %} · {{ player.minutes }} MIN{% endif %}</div>
-                        </div>
-                        <div class="performer-points">{{ player.points|int }}</div>
-                    </div>
-                    {% else %}
-                    <div class="m-muted" style="font-size:11px">Player statistics unavailable.</div>
-                    {% endfor %}
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-        {% endif %}
-    </section>
-    {% endif %}
-
-    <div class="m-grid">
-
-        <!-- ══ LEFT: pregame analysis ══════════════════════════════════ -->
-        <div style="display:flex;flex-direction:column;gap:12px">
-
-            {% include "_nba_pregame_caveat.html" %}
-
-            <div class="m-card">
-                <div class="m-label">Verified pregame win probability</div>
-                {% if game.pregame_verified %}
-                <div style="display:flex;justify-content:space-between;font-size:20px;font-weight:900;margin-bottom:6px">
-                    <span style="color:{{ away_line }}">{{ 100 - hp0 }}%</span>
-                    <span style="color:{{ home_line }}">{{ hp0 }}%</span>
-                </div>
-                <div class="prob-track" style="height:10px">
-                    <div style="width:{{ 100 - hp0 }}%;background:{{ away_line }}"></div>
-                    <div style="width:{{ hp0 }}%;background:{{ home_line }}"></div>
-                </div>
-                <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-top:6px">
-                    <span>{{ game.away_tricode }}</span><span>{{ game.home_tricode }}</span>
-                </div>
-                <div class="m-muted" style="font-size:11px;margin-top:10px;line-height:1.5">
-                    Model favours <b style="color:{{ home_line if fav_home else away_line }}">
-                    {{ game.home_tricode if fav_home else game.away_tricode }}</b>.
-                    Elo-only, including +100 home advantage.
-                    Snapshot saved {{ game.pregame_logged_at[:19] }} UTC
-                    · {{ game.pregame_model_version }}.
-                </div>
-                {% else %}
-                <div class="m-muted" style="font-size:12px;line-height:1.5">
-                    No prediction snapshot was recorded before tip-off. This game is excluded
-                    from verified pregame accuracy.
-                </div>
-                {% endif %}
-            </div>
-
-            <div class="m-card">
-                <div class="m-label">Elo ratings</div>
-                {% for tri, elo, col in [(game.away_tricode, game.away_elo, away_line), (game.home_tricode, game.home_elo, home_line)] %}
-                {% set pct = (((elo - 1300) / 500) * 100) | round(0) %}
-                <div style="margin-bottom:10px">
-                    <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:4px">
-                        <span>{{ tri }}</span><span style="font-family:var(--font-mono)">{{ elo | int }}</span>
-                    </div>
-                    <div class="elo-bar"><div style="width:{{ [[pct, 3] | max, 100] | min }}%;background:{{ col }}"></div></div>
-                </div>
-                {% endfor %}
-                <div class="m-muted" style="font-size:11px;display:flex;justify-content:space-between">
-                    <span>Gap (home − away)</span>
-                    <b style="font-family:var(--font-mono);color:var(--league-primary)">{{ '%+d' | format(game.elo_diff | int) }}</b>
-                </div>
-            </div>
-
-            <div class="m-card">
-                <div class="m-label">How much pregame strength still counts</div>
-                <div style="display:flex;align-items:baseline;gap:8px">
-                    <span id="js-elo-weight-big" style="font-size:24px;font-weight:900;color:var(--league-primary)">
-                        {{ '1.00' if game.status == 'pre' else '—' }}
-                    </span>
-                    <span class="m-muted" style="font-size:11px">Elo prior weight</span>
-                </div>
-                <div class="elo-bar" style="margin-top:8px">
-                    <div id="js-elo-weight-bar" style="width:{{ '100' if game.status == 'pre' else '0' }}%;background:var(--league-primary)"></div>
-                </div>
-                <div class="m-muted" style="font-size:11px;margin-top:8px;line-height:1.5">
-                    At tip-off the model leans on team strength. As time runs out and the lead grows,
-                    the score takes over and this drops towards zero.
-                </div>
-            </div>
-
-            <div class="m-card">
-                <div class="m-label">Recent form</div>
-                {% for tri, form, col in [(game.away_tricode, away_form, away_line), (game.home_tricode, home_form, home_line)] %}
-                <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-                    <span style="font-size:12px;font-weight:800;width:36px;color:{{ col }}">{{ tri }}</span>
-                    {% if form %}
-                        {% for f in form[:5] %}
-                        <span class="form-pip {{ 'form-w' if f.won else 'form-l' }}"
-                              title="{{ 'W' if f.won else 'L' }} vs {{ f.opponent }} {{ f.score }}">{{ 'W' if f.won else 'L' }}</span>
-                        {% endfor %}
-                    {% else %}
-                        <span class="m-muted" style="font-size:11px">Fills in as this season's results are logged</span>
-                    {% endif %}
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-
-        <!-- ══ RIGHT: live win probability ═════════════════════════════ -->
-        <div style="display:flex;flex-direction:column;gap:12px">
-
-            <div class="m-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                    <div class="m-label" style="margin:0">Live win probability</div>
-                    <div style="display:flex;gap:14px;font-size:11px;font-weight:700">
-                        <span style="display:flex;align-items:center;gap:5px">
-                            <span style="width:14px;height:3px;border-radius:2px;background:{{ away_line }}"></span>{{ game.away_tricode }}
-                        </span>
-                        <span style="display:flex;align-items:center;gap:5px">
-                            <span style="width:14px;height:3px;border-radius:2px;background:{{ home_line }}"></span>{{ game.home_tricode }}
-                        </span>
-                    </div>
-                </div>
-
-                <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:6px">
-                    <span id="js-now-pct" style="font-size:28px;font-weight:900;color:{{ home_line if fav_home else away_line }}">
-                        {{ hp0 if fav_home else 100 - hp0 }}%
-                    </span>
-                    <span id="js-now-label" class="m-muted" style="font-size:12px">
-                        {{ game.home_tricode if fav_home else game.away_tricode }} to win · pregame
-                    </span>
-                </div>
-
-                <div style="position:relative;height:320px">
-                    <svg id="wp-chart-fallback" viewBox="0 0 720 320" role="img"
-                         aria-label="Win probability history for {{ game.away_tricode }} and {{ game.home_tricode }}"></svg>
-                    {% if game.status == 'pre' %}
-                    <div class="chart-overlay" id="js-pre-overlay">
-                        <i class="ti ti-clock" style="font-size:26px;color:var(--league-primary)" aria-hidden="true"></i>
-                        <div style="font-size:14px;font-weight:800;margin-top:6px">Tip-off {{ game.tip_off_eat }}</div>
-                        <div id="js-countdown" class="m-muted" style="font-family:var(--font-mono);font-size:12px;margin-top:4px"></div>
-                        <div class="m-muted" style="font-size:11px;margin-top:8px">Live tracking starts automatically</div>
-                    </div>
-                    {% endif %}
-                </div>
-
-                <div class="m-muted" style="display:flex;justify-content:space-between;font-family:var(--font-mono);
-                     font-size:10px;margin-top:8px">
-                    <span id="js-source">{{ 'Pregame Elo' if game.status == 'pre' else 'Loading history…' }}</span>
-                    <span>updated <span id="js-updated">—</span></span>
-                </div>
-            </div>
-
-            <div class="mobile-two" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
-                <div class="ind">
-                    <div class="k">Last scored</div>
-                    <div class="v" id="js-poss">{{ 'Not started' if game.status == 'pre' else '—' }}</div>
-                </div>
-                <div class="ind">
-                    <div class="k">In the bonus</div>
-                    <div class="v" id="js-bonus">—</div>
-                </div>
-                <div class="ind">
-                    <div class="k">Elo weight</div>
-                    <div class="v" id="js-elo-weight">{{ '1.00' if game.status == 'pre' else '—' }}</div>
-                </div>
-                <div class="ind">
-                    <div class="k">Confidence</div>
-                    <div class="v" id="js-conf">{{ 'Pregame' if game.status == 'pre' else '—' }}</div>
-                </div>
-            </div>
-
-            <div class="m-muted" style="font-family:var(--font-mono);font-size:10px;text-align:center">
-                WinProbNet V3 · 16 features · ROC-AUC {{ '%.3f' | format(model_info.roc_auc) if model_info.roc_auc else '—' }}
-                · Brier {{ '%.4f' | format(model_info.brier) if model_info.brier else '—' }}
-                · T={{ '%.3f' | format(model_info.temperature) if model_info.temperature else '—' }}
-            </div>
-        </div>
+  {# ── 5. Box score ─────────────────────────────────────────────────── #}
+  {% if m.box %}
+  <section class="nm-card" aria-labelledby="nm-box-h">
+    <div class="nm-head"><h2 id="nm-box-h" class="hb-h2">Box score</h2>
+      <p class="nm-fine">Highlighted: the game high in each column. Click a heading to sort, or a player to see their shots.</p></div>
+    <div data-nm-slot="box">{{ nm.box_score(m, game, c) }}</div>
+  </section>
+  {% endif %}
+  {% elif not pre and box_score.performers_available %}
+  {# ESPN unavailable: NBA.com's top performers #}
+  <section class="nm-card" aria-labelledby="nm-perf-h">
+    <div class="nm-head"><h2 id="nm-perf-h" class="hb-h2">Top performers</h2><p class="nm-fine">ESPN's game data is unavailable; showing NBA.com's leaders.</p></div>
+    <div class="nm-perf-grid">
+      {% for side, team in (('away', box_score.away), ('home', box_score.home)) %}
+      <div class="nm-perf-col" style="--tc:{{ c[side] }}">
+        <p class="nm-perf-team">{{ game[side ~ '_tricode'] }} leaders</p>
+        {% for p in team.players[:3] %}
+        <article class="nm-perf"><div class="nm-perf-id"><div><p class="nm-perf-name">{{ p.name }}</p>
+          <p class="nm-perf-meta">{{ p.rebounds|int }} REB · {{ p.assists|int }} AST{% if p.minutes %} · {{ p.minutes }} MIN{% endif %}</p></div>
+          <b class="nm-perf-pts">{{ p.points|int }}<small>PTS</small></b></div></article>
+        {% endfor %}
+      </div>
+      {% endfor %}
     </div>
+  </section>
+  {% endif %}
+
+  {# ── 6. Before tip-off: the matchup; the fan vote ─────────────────── #}
+  {% if pre %}
+  <div class="nm-two">
+    {% if m and m.comparison %}
+    <section class="nm-card" aria-labelledby="nm-avg-h">
+      <div class="nm-head"><h2 id="nm-avg-h" class="hb-h2">Season averages</h2>
+        <p class="nm-legend"><span style="--tc:{{ c.away }}">{{ game.away_tricode }}</span><span style="--tc:{{ c.home }}">{{ game.home_tricode }}</span></p></div>
+      {{ nm.team_stats(m, game, c) }}
+    </section>
+    {% endif %}
+    <section class="fan-vote-card nba-fan-vote-card nm-vote" data-nba-fan-vote
+             data-game-id="{{ game.game_id }}" data-game-date="{{ game_date }}" aria-label="NBA fan poll">
+      <div class="fan-vote-header">
+        <div>
+          <div class="match-section-eyebrow">Fan vote · separate from our model</div>
+          <div class="fan-vote-question">Who wins?</div>
+        </div>
+        <span class="fan-vote-total" data-vote-total>Loading votes…</span>
+      </div>
+      <div class="fan-vote-options nm-vote-options">
+        <button type="button" data-vote-choice="A" style="--tc:{{ c.away }}">{{ nm.team_logo(game.away_team_id, game.away_tricode, 44) }}<span>{{ game.away_full }}</span></button>
+        <button type="button" data-vote-choice="H" style="--tc:{{ c.home }}">{{ nm.team_logo(game.home_team_id, game.home_tricode, 44) }}<span>{{ game.home_full }}</span></button>
+      </div>
+      <div class="fan-vote-results nm-vote-results" data-vote-results hidden>
+        <div style="--tc:{{ c.away }}"><span>{{ game.away_tricode }}</span><strong data-vote-pct="A">0%</strong></div>
+        <div style="--tc:{{ c.home }}"><span>{{ game.home_tricode }}</span><strong data-vote-pct="H">0%</strong></div>
+      </div>
+      <div class="fan-vote-message" data-vote-message role="status" aria-live="polite">
+        One vote per browser. Voting closes at tip-off.
+      </div>
+      <div class="fan-vote-consent" data-vote-consent>
+        Fan voting is optional and uses a random browser identifier to prevent
+        duplicate votes. <a href="/privacy">Read the privacy notice</a>.
+        <button type="button" data-vote-enable>Enable fan voting</button>
+      </div>
+    </section>
+  </div>
+  {% endif %}
+
+  {# ── 7. On-court lineup + matchup notes ───────────────────────────── #}
+  <div class="nm-two nm-two-court">
+    <section class="nm-card" aria-labelledby="nm-court-h">
+      <div class="nm-head"><h2 id="nm-court-h" class="hb-h2">On-court lineup</h2>
+        <p class="nm-fine">{{ court_theme.label }} floor · schematic positions</p></div>
+      <div class="court-legend">
+        <span><i style="background:{{ c.away }}"></i>{{ game.away_tricode }} · away</span>
+        <span><i style="background:{{ c.home }}"></i>{{ game.home_tricode }} · home</span>
+      </div>
+      <div class="court-shell">
+        <svg id="nba-court" viewBox="0 0 960 520" role="img"
+             aria-label="Basketball court showing the current on-court players for {{ game.away_tricode }} and {{ game.home_tricode }}">
+          <defs>
+            <filter id="playerShadow" x="-30%" y="-30%" width="160%" height="180%">
+              <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#172033" flood-opacity=".35"/>
+            </filter>
+          </defs>
+          <rect x="5" y="5" width="950" height="510" rx="8" fill="{{ court_theme.floor }}" stroke="#172033" stroke-width="10"/>
+          <image x="5" y="5" width="950" height="510"
+                 href="{{ url_for('static', path='Court images/' ~ court_theme.asset) }}"
+                 preserveAspectRatio="xMidYMid slice"
+                 aria-label="{{ court_theme.label }} home court design"/>
+          <rect x="5" y="5" width="950" height="510" rx="8" fill="#07111f" opacity=".08"/>
+          <rect x="8" y="8" width="944" height="504" rx="6" fill="none"
+                stroke="{{ court_theme.light }}" stroke-width="3" opacity=".75"/>
+          <g font-family="var(--font-mono)" font-size="12" font-weight="900" letter-spacing="2" fill="#fff" opacity=".92">
+            <text x="30" y="48">{{ game.away_tricode }} · AWAY</text>
+            <text x="930" y="48" text-anchor="end">{{ game.home_tricode }} · HOME</text>
+          </g>
+          <defs id="court-player-clips"></defs>
+          <g id="away-court-players" fill="{{ c.away }}" data-side="away"></g>
+          <g id="home-court-players" fill="{{ c.home }}" data-side="home"></g>
+        </svg>
+      </div>
+      <div id="court-status" class="court-status">Connecting to the NBA lineup feed…</div>
+    </section>
+
+    <section class="nm-card nm-matchup" aria-labelledby="nm-mu-h">
+      <div class="nm-head"><h2 id="nm-mu-h" class="hb-h2">{{ 'The matchup' if pre else 'Coming in' }}</h2></div>
+      {% if m %}
+      <div class="nm-mu-grid">
+        {% for side in ('away', 'home') %}
+        {% set code = game[side ~ '_tricode'] %}
+        <div class="nm-mu-team" style="--tc:{{ c[side] }}">
+          <p class="nm-mu-name">{{ nm.team_logo(game[side ~ '_team_id'], code, 28) }} {{ code }}
+            {% if m.form[code].last10 %}<span class="nm-pill">last 10: {{ m.form[code].last10 }}</span>{% endif %}</p>
+          {% set five = m.last_five[code] if m.last_five[code] is defined else [] %}
+          {% if five %}
+          <p class="nm-mini-h">Last five</p>
+          <ol class="nm-five">
+            {% for g in five %}
+            <li class="{{ 'is-w' if g.result == 'W' else 'is-l' }}" title="{{ g.date }} {{ g.at_vs }} {{ g.opponent }} {{ g.score }}">
+              <b>{{ g.result }}</b><span>{{ g.at_vs }} {{ g.opponent }}</span><small>{{ g.score }}</small></li>
+            {% endfor %}
+          </ol>
+          {% endif %}
+          <p class="nm-mini-h">Injuries</p>
+          {% set inj = m.injuries[code] if m.injuries[code] is defined else [] %}
+          {% if inj %}
+          <ul class="nm-inj">
+            {% for i in inj %}<li><span class="nm-inj-status nm-inj-{{ (i.status or '')|lower|replace(' ', '-') }}">{{ i.status }}</span> {{ i.name }}{% if i.detail %} <small>{{ i.detail }}</small>{% endif %}</li>{% endfor %}
+          </ul>
+          {% else %}<p class="nm-fine">None reported.</p>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% if m.series %}<p class="nm-series"><i class="ti ti-swords" aria-hidden="true"></i> Season series: {{ m.series }}</p>{% endif %}
+      {% else %}
+      <p class="nm-empty">ESPN's matchup data is unavailable right now.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <p class="nm-foot">
+    Live model: WinProbNet V3 · 16 features · ROC-AUC {{ '%.3f'|format(model_info.roc_auc) if model_info.roc_auc else '—' }}
+    · Brier {{ '%.4f'|format(model_info.brier) if model_info.brier else '—' }}.
+    Box score, plays, shots, venue and the market line: ESPN. Schedule, live state and lineups: NBA.com.
+  </p>
 </div>
 
+<script type="application/json" id="nm-cfg">{{ {
+  'gameId': game_id, 'gameTimeUtc': game.game_time_utc, 'status': game.status,
+  'homeTri': game.home_tricode, 'awayTri': game.away_tricode, 'homeCol': c.home, 'awayCol': c.away,
+  'poll': poll_interval|default(20000), 'tipUtc': game.game_time_utc,
+  'pregame': game.home_win_prob, 'homeScore': game.home_score or 0, 'awayScore': game.away_score or 0,
+  'length': m.length if m else 2880,
+  'moments': (m.moments|map(attribute='t')|list) if m else [],
+  'sections': (m is not none) and not pre,
+}|tojson }}</script>
 <script>
 (function () {
-    const CFG = {
-        gameId:   "{{ game_id }}",
-        gameTimeUtc: "{{ game.game_time_utc }}",
-        status:   "{{ game.status }}",
-        homeTri:  "{{ game.home_tricode }}",
-        awayTri:  "{{ game.away_tricode }}",
-        homeCol:  "{{ home_line }}",
-        awayCol:  "{{ away_line }}",
-        poll:     {{ poll_interval | default(20000) }},
-        tipUtc:   "{{ game.game_time_utc }}",
-        pregameVerified: {{ 'true' if game.pregame_verified else 'false' }},
-        pregame:  {{ game.home_win_prob }},
-        homeScore: {{ game.home_score | default(0) }},
-        awayScore: {{ game.away_score | default(0) }},
-    };
+    const CFG = JSON.parse(document.getElementById('nm-cfg').textContent);
     const $ = id => document.getElementById(id);
+    const svgNS = 'http://www.w3.org/2000/svg';
     let status = CFG.status;
-    let timer  = null;
+    let timer = null;
     let lineupTimer = null;
     let lineupRequestTimeout = null;
+    const dateQ = encodeURIComponent((CFG.gameTimeUtc || '').slice(0, 10));
 
+    // ── On-court lineup (unchanged from the previous page) ───────────
     async function pollLineup() {
         try {
             const controller = new AbortController();
@@ -748,10 +569,11 @@
     pollLineup();
     if (status !== 'final') lineupTimer = setInterval(pollLineup, 20000);
 
+    // ── Game-flow numbers (NBA.com play-by-play) ─────────────────────
     async function pollFlow() {
-        if (!$('js-quarter-track')) return;
+        if (!$('js-flow-leads')) return;
         try {
-            const r = await fetch(`/nba/flow/${encodeURIComponent(CFG.gameId)}?game_date=${encodeURIComponent(CFG.gameTimeUtc.slice(0, 10))}`);
+            const r = await fetch(`/nba/flow/${encodeURIComponent(CFG.gameId)}?game_date=${dateQ}`);
             if (!r.ok) return;
             const flow = await r.json();
             $('js-flow-leads').textContent = flow.lead_changes ?? 0;
@@ -759,316 +581,320 @@
             $('js-flow-away-lead').textContent = flow.biggest_away_lead ?? 0;
             const run = flow.biggest_run || {};
             $('js-flow-run').textContent = `${run.points || 0}–0`;
-            $('js-flow-run-team').textContent = run.team === 'home' ? CFG.homeTri
-                : run.team === 'away' ? CFG.awayTri : '—';
-            const highlight = $('js-flow-highlight');
-            if (highlight && run.description) {
-                highlight.innerHTML = '<strong>Turning point:</strong> ';
-                highlight.append(document.createTextNode(run.description));
-            }
-            const track = $('js-quarter-track');
-            track.replaceChildren();
-            (flow.quarter_scores || []).forEach(q => {
-                const cell = document.createElement('div');
-                cell.className = 'quarter-cell';
-                const label = q.period > 4 ? 'OT' : `Q${q.period}`;
-                cell.innerHTML = `<div class="q">${label}</div><div class="score">${q.away}–${q.home}</div><div class="m-muted" style="font-size:9px">${CFG.awayTri} · ${CFG.homeTri}</div>`;
-                track.append(cell);
-            });
-        } catch (error) {
-            // The score and probability panels remain usable if flow data is delayed.
-        }
+            $('js-flow-run-team').textContent = run.team === 'home' ? CFG.homeTri : run.team === 'away' ? CFG.awayTri : '—';
+        } catch (error) { /* the rest of the page stays usable */ }
     }
-    pollFlow();
-    if (status !== 'final') setInterval(pollFlow, 20000);
+    if (status === 'live') setInterval(pollFlow, CFG.poll);
 
-    // ── SVG chart with optional canvas renderer ───────────────────────
-    const QTR = [0, 720, 1440, 2160, 2880];
-    function xLabel(t) {
-        if (t < 2880) return 'Q' + (Math.floor(t / 720) + 1);
-        return 'OT' + (Math.floor((t - 2880) / 300) + 1);
+    // ── Win probability chart (SVG) ──────────────────────────────────
+    let W = 1000, H = 340;
+    const TOP = 26, BOT = 22;
+    let points = [];
+    let moments = CFG.moments || [];
+    const yOf = hp => TOP + (1 - hp) * (H - TOP - BOT);
+    function span() {
+        const maxT = Math.max(CFG.length || 2880, 2880, ...points.map(p => p.t));
+        let len = 2880;
+        while (len < maxT) len += 300;
+        return len;
     }
-    let chart = null;
-    if ($('wp-chart')) try {
-    chart = new Chart($('wp-chart'), {
-        type: 'line',
-        data: { datasets: [
-            { label: CFG.awayTri, data: [], borderColor: CFG.awayCol, backgroundColor: CFG.awayCol,
-              borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 4, tension: 0.25, stepped: false },
-            { label: CFG.homeTri, data: [], borderColor: CFG.homeCol, backgroundColor: CFG.homeCol,
-              borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 4, tension: 0.25 },
-        ]},
-        options: {
-            responsive: true, maintainAspectRatio: false, parsing: false,
-            animation: { duration: 600 },
-            interaction: { mode: 'nearest', axis: 'x', intersect: false },
-            plugins: {
-                legend: { display: false },
-                tooltip: { callbacks: {
-                    title: items => {
-                        const m = items[0].raw.m || {};
-                        return `${xLabel(items[0].raw.x)} ${m.clock || ''}  ·  ${CFG.awayTri} ${m.as ?? ''} – ${m.hs ?? ''} ${CFG.homeTri}`;
-                    },
-                    label: item => ` ${item.dataset.label}: ${item.raw.y.toFixed(1)}%`,
-                    afterBody: items => (items[0].raw.m && items[0].raw.m.desc) ? '\n' + items[0].raw.m.desc : '',
-                }},
-            },
-            scales: {
-                x: { type: 'linear', min: 0, max: 2880,
-                     afterBuildTicks: ax => { ax.ticks = QTR.filter(v => v <= ax.max).map(v => ({ value: v })); },
-                     ticks: { callback: v => v >= ax_max() ? 'End' : xLabel(v) , font: { size: 11 } },
-                     grid: { color: 'rgba(148,163,184,0.25)' } },
-                y: { min: 0, max: 100,
-                     ticks: { stepSize: 25, callback: v => v + '%', font: { size: 11 } },
-                     grid: { color: ctx => ctx.tick.value === 50 ? 'rgba(100,116,139,0.6)' : 'rgba(148,163,184,0.18)' } },
-            },
-        },
-    });
-    } catch (error) {
-        $('js-source').textContent = 'Win probability chart · SVG renderer';
+    function el(name, attrs, parent) {
+        const node = document.createElementNS(svgNS, name);
+        for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, v);
+        if (parent) parent.append(node);
+        return node;
     }
-
-    let fallbackPoints = [];
-    function baselinePoints() {
-        const points = [{ t: 0, hp: CFG.pregame }];
-        if (status === 'pre') points.push({ t: 2880, hp: CFG.pregame });
-        if (status === 'final') {
-            points.push({ t: 2880, hp: CFG.homeScore > CFG.awayScore ? 1 : 0 });
-        }
-        return points;
-    }
-
-    function drawFallback(points) {
-        const svg = $('wp-chart-fallback');
-        if (!svg || svg.hidden) return;
+    function draw() {
+        const svg = $('nm-wp-chart');
+        if (!svg) return;
+        // Draw at the real pixel size so text and markers keep their shape on phones.
+        W = Math.max(280, Math.round(svg.clientWidth || 1000));
+        H = Math.max(200, Math.round(svg.clientHeight || 340));
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
         svg.replaceChildren();
-        const ns = 'http://www.w3.org/2000/svg';
-        const maxT = Math.max(2880, ...points.map(point => point.t));
-        const x = t => 48 + (t / maxT) * 650;
-        const y = pct => 20 + ((100 - pct) / 100) * 260;
-        [0, 25, 50, 75, 100].forEach(value => {
-            const line = document.createElementNS(ns, 'line');
-            line.setAttribute('x1', '48');
-            line.setAttribute('x2', '698');
-            line.setAttribute('y1', String(y(value)));
-            line.setAttribute('y2', String(y(value)));
-            line.setAttribute('stroke', value === 50 ? '#94a3b8' : '#e2e8f0');
-            line.setAttribute('stroke-dasharray', value === 50 ? '0' : '3 5');
-            svg.append(line);
-            const label = document.createElementNS(ns, 'text');
-            label.setAttribute('x', '40');
-            label.setAttribute('y', String(y(value) + 4));
-            label.setAttribute('text-anchor', 'end');
-            label.setAttribute('fill', '#64748b');
-            label.setAttribute('font-size', '10');
-            label.textContent = `${value}%`;
-            svg.append(label);
+        const len = span();
+        const xOf = t => (t / len) * W;
+        const defs = el('defs', {}, svg);
+        const up = el('clipPath', { id: 'nm-up' }, defs);
+        el('rect', { x: 0, y: 0, width: W, height: yOf(0.5) }, up);
+        const down = el('clipPath', { id: 'nm-down' }, defs);
+        el('rect', { x: 0, y: yOf(0.5), width: W, height: H }, down);
+        // Quarter bands
+        let t = 0, q = 1;
+        while (t < len) {
+            const w = q <= 4 ? 720 : 300;
+            el('rect', { x: xOf(t), y: TOP, width: xOf(w), height: H - TOP - BOT, class: q % 2 ? 'nm-band' : 'nm-band nm-band-alt' }, svg);
+            const label = el('text', { x: xOf(t + w / 2), y: H - 6, class: 'nm-axis', 'text-anchor': 'middle' }, svg);
+            label.textContent = q <= 4 ? `Q${q}` : (q === 5 ? 'OT' : `OT${q - 4}`);
+            t += w; q += 1;
+        }
+        [0.25, 0.5, 0.75].forEach(v => el('line', { x1: 0, x2: W, y1: yOf(v), y2: yOf(v), class: v === 0.5 ? 'nm-mid' : 'nm-grid' }, svg));
+        const top = el('text', { x: 16, y: TOP + 16, class: 'nm-axis nm-axis-team', fill: CFG.homeCol }, svg);
+        top.textContent = `${CFG.homeTri} 100%`;
+        const bottom = el('text', { x: 16, y: H - BOT - 8, class: 'nm-axis nm-axis-team', fill: CFG.awayCol }, svg);
+        bottom.textContent = `${CFG.awayTri} 100%`;
+        if (points.length) {
+            const pts = points.length === 1 ? [points[0], { ...points[0], t: status === 'pre' ? len : points[0].t + 1 }] : points;
+            const line = pts.map(p => `${xOf(p.t).toFixed(1)},${yOf(p.hp).toFixed(1)}`).join(' ');
+            const area = `${xOf(pts[0].t)},${yOf(0.5)} ${line} ${xOf(pts[pts.length - 1].t)},${yOf(0.5)}`;
+            el('polygon', { points: area, fill: CFG.homeCol, opacity: '.32', 'clip-path': 'url(#nm-up)' }, svg);
+            el('polygon', { points: area, fill: CFG.awayCol, opacity: '.32', 'clip-path': 'url(#nm-down)' }, svg);
+            el('polyline', { points: line, class: 'nm-wp-line', 'clip-path': 'url(#nm-up)', stroke: CFG.homeCol }, svg);
+            el('polyline', { points: line, class: 'nm-wp-line', 'clip-path': 'url(#nm-down)', stroke: CFG.awayCol }, svg);
+            const last = pts[pts.length - 1];
+            if (status === 'live') el('circle', { cx: xOf(last.t), cy: yOf(last.hp), r: 6, class: 'nm-wp-now', fill: last.hp >= 0.5 ? CFG.homeCol : CFG.awayCol }, svg);
+        }
+        moments.forEach((mt, i) => {
+            const x = Math.min(Math.max(xOf(mt), 11), W - 11);
+            el('line', { x1: x, x2: x, y1: TOP, y2: H - BOT, class: 'nm-mark-line' }, svg);
+            el('circle', { cx: x, cy: 12, r: 10, class: 'nm-mark' }, svg);
+            const n = el('text', { x: x, y: 16, class: 'nm-mark-n', 'text-anchor': 'middle' }, svg);
+            n.textContent = i + 1;
         });
-        [[0, 'Q1'], [720, 'Q2'], [1440, 'Q3'], [2160, 'Q4'], [2880, 'End']].forEach(([time, title]) => {
-            const label = document.createElementNS(ns, 'text');
-            label.setAttribute('x', String(x(time)));
-            label.setAttribute('y', '306');
-            label.setAttribute('text-anchor', time === 0 ? 'start' : time === 2880 ? 'end' : 'middle');
-            label.setAttribute('fill', '#475569');
-            label.setAttribute('font-size', '10');
-            label.textContent = title;
-            svg.append(label);
+    }
+    function clockLabel(p) {
+        const per = p.period || 1;
+        return `${per <= 4 ? 'Q' + per : 'OT'} ${p.clock || ''}`.replace(/PT(\d+)M([\d.]+)S/, (_, mm, ss) => `${+mm}:${String(Math.floor(+ss)).padStart(2, '0')}`);
+    }
+    (function hover() {
+        const svg = $('nm-wp-chart'), tip = $('nm-wp-tip');
+        if (!svg || !tip) return;
+        svg.addEventListener('mousemove', ev => {
+            if (points.length < 2) return;
+            const box = svg.getBoundingClientRect();
+            const t = ((ev.clientX - box.left) / box.width) * span();
+            let best = points[0];
+            for (const p of points) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
+            const fav = best.hp >= 0.5;
+            tip.hidden = false;
+            tip.replaceChildren();
+            const head = document.createElement('b');
+            head.textContent = `${fav ? CFG.homeTri : CFG.awayTri} ${Math.round((fav ? best.hp : 1 - best.hp) * 100)}%`;
+            head.style.color = fav ? CFG.homeCol : CFG.awayCol;
+            const meta = document.createElement('span');
+            meta.textContent = `${clockLabel(best)} · ${CFG.awayTri} ${best.as ?? ''}–${best.hs ?? ''} ${CFG.homeTri}`;
+            const desc = document.createElement('small');
+            desc.textContent = best.desc || '';
+            tip.append(head, meta, desc);
+            const x = ev.clientX - box.left;
+            tip.style.left = Math.min(Math.max(x, 90), box.width - 90) + 'px';
         });
-        if (points.length === 1) {
-            for (const [field, colour] of [['away', CFG.awayCol], ['home', CFG.homeCol]]) {
-                const marker = document.createElementNS(ns, 'circle');
-                marker.setAttribute('cx', String(x(points[0].t)));
-                marker.setAttribute('cy', String(y(field === 'home'
-                    ? points[0].hp * 100 : (1 - points[0].hp) * 100)));
-                marker.setAttribute('r', '4');
-                marker.setAttribute('fill', colour);
-                svg.append(marker);
-            }
-            return;
-        }
-        if (points.length < 2) return;
-        for (const [field, colour] of [['away', CFG.awayCol], ['home', CFG.homeCol]]) {
-            const path = document.createElementNS(ns, 'polyline');
-            path.setAttribute('fill', 'none');
-            path.setAttribute('stroke', colour);
-            path.setAttribute('stroke-width', '3');
-            path.setAttribute('stroke-linecap', 'round');
-            path.setAttribute('stroke-linejoin', 'round');
-            path.setAttribute('points', points.map(point =>
-                `${x(point.t)},${y(field === 'home' ? point.hp * 100 : (1 - point.hp) * 100)}`
-            ).join(' '));
-            svg.append(path);
-        }
-    }
-
-    function renderFallback(points) {
-        if (chart) {
-            chart.data.datasets.forEach(dataset => dataset.data = []);
-            points.forEach(point => pushPoint(point.t, point.hp, {}));
-            chart.update();
-        } else {
-            drawFallback(points);
-        }
-    }
-
-    function setX(maxT) {
-        if (!chart) return;
-        // Extend the axis in 5-minute steps when the game goes to overtime
-        let max = 2880;
-        while (max < maxT) max += 300;
-        if (max !== chart.options.scales.x.max) {
-            chart.options.scales.x.max = max;
-            for (let q = 2880 + 300; q <= max; q += 300) if (!QTR.includes(q)) QTR.push(q);
-        }
-    }
-
-    function pushPoint(t, hp, meta) {
-        if (!chart) {
-            const last = fallbackPoints[fallbackPoints.length - 1];
-            if (last && Math.abs(last.t - t) < 1) last.hp = hp;
-            else if (!last || t > last.t) fallbackPoints.push({ t, hp });
-            drawFallback(fallbackPoints);
-            return;
-        }
-        const [away, home] = chart.data.datasets;
-        const last = home.data[home.data.length - 1];
-        const y = hp * 100;
-        if (last && Math.abs(last.x - t) < 1) {           // same moment: replace
-            last.y = y; last.m = meta; away.data[away.data.length - 1].y = 100 - y;
-        } else if (!last || t > last.x) {                 // only move forward
-            home.data.push({ x: t, y: y, m: meta });
-            away.data.push({ x: t, y: 100 - y, m: meta });
-        }
-        setX(t);
-    }
+        svg.addEventListener('mouseleave', () => { tip.hidden = true; });
+    })();
 
     function showNow(hp, source) {
         const homeFav = hp >= 0.5;
-        const pct = Math.round((homeFav ? hp : 1 - hp) * 100);
-        $('js-now-pct').textContent   = pct + '%';
-        $('js-now-pct').style.color   = homeFav ? CFG.homeCol : CFG.awayCol;
+        $('js-now-pct').textContent = Math.round((homeFav ? hp : 1 - hp) * 100) + '%';
+        $('js-now-pct').style.color = homeFav ? CFG.homeCol : CFG.awayCol;
         $('js-now-label').textContent = (homeFav ? CFG.homeTri : CFG.awayTri) + ' to win · ' + source;
     }
 
     async function loadCurve() {
         try {
-            const r = await fetch(`/nba/curve/${CFG.gameId}?game_date=${encodeURIComponent(CFG.gameTimeUtc.slice(0, 10))}`);
-            if (!r.ok) {
-                $('js-source').textContent = `History unavailable (HTTP ${r.status})`;
-                fallbackPoints = baselinePoints();
-                renderFallback(fallbackPoints);
-                return;
-            }
-            const { points } = await r.json();
-            const plottedPoints = [...points];
-            if (status === 'pre' && plottedPoints.length === 1) {
-                plottedPoints.push({...plottedPoints[0], t: 2880, desc: 'Pregame Elo projection'});
-            }
-            fallbackPoints = plottedPoints.map(point => ({ t: point.t, hp: point.hp }));
-            if (chart) {
-                chart.data.datasets.forEach(d => d.data = []);
-                plottedPoints.forEach(p => pushPoint(p.t, p.hp,
-                    { hs: p.hs, as: p.as, clock: p.clock, desc: p.desc }));
-                chart.update();
-            } else {
-                drawFallback(fallbackPoints);
-            }
-            const lastP = plottedPoints[plottedPoints.length - 1];
+            const r = await fetch(`/nba/curve/${CFG.gameId}?game_date=${dateQ}`);
+            if (!r.ok) throw new Error(r.status);
+            const data = await r.json();
+            points = (data.points || []).map(p => ({ t: p.t, hp: p.hp, hs: p.hs, as: p.as, period: p.period, clock: p.clock, desc: p.desc }));
+            draw();
+            const lastP = points[points.length - 1];
             if (lastP && status !== 'pre') showNow(lastP.hp, status === 'final' ? 'final' : 'live model');
+            const plays = (data.points || []).length - 1;
             $('js-source').textContent = status === 'pre'
-                ? 'Pregame Elo projection · live tracking starts at tip-off'
-                : points.length > 1
-                    ? `${points.length - 1} scoring plays rebuilt from play-by-play`
-                    : status === 'final'
-                        ? 'Final result · play-by-play unavailable'
-                        : 'Live updates are loading';
+                ? 'Pre-game Elo projection · live tracking starts at tip-off'
+                : plays > 0 ? `Our live model, rebuilt over ${plays} moments of the play-by-play`
+                : status === 'final' ? 'Final result · play-by-play unavailable' : 'Live updates are loading';
         } catch (error) {
-            $('js-source').textContent = 'History unavailable · retrying with live updates';
-            fallbackPoints = baselinePoints();
-            renderFallback(fallbackPoints);
+            points = [{ t: 0, hp: CFG.pregame }];
+            if (status === 'final') points.push({ t: 2880, hp: CFG.homeScore > CFG.awayScore ? 1 : 0 });
+            draw();
+            $('js-source').textContent = 'History unavailable · showing the pre-game probability';
         }
     }
 
-    // ── Live poll ────────────────────────────────────────────────────
+    // ── ESPN sections: live refresh ──────────────────────────────────
+    async function refreshSections() {
+        if (!CFG.sections) return;
+        try {
+            const r = await fetch(`/nba/match/sections?game_id=${encodeURIComponent(CFG.gameId)}&game_date=${dateQ}`);
+            if (r.status !== 200) return;
+            const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+            doc.querySelectorAll('template[data-nm-slot]').forEach(tpl => {
+                const slot = document.querySelector(`[data-nm-slot="${tpl.dataset.nmSlot}"]`);
+                if (!slot) return;
+                const keep = slot.dataset.nmSlot === 'feed' ? slot.scrollTop : null;
+                slot.replaceChildren(tpl.content.cloneNode(true));
+                if (keep !== null) slot.scrollTop = keep;
+            });
+            const mjson = doc.querySelector('[data-nm-moments]');
+            if (mjson) { moments = JSON.parse(mjson.textContent); draw(); }
+            applyShotFilter();
+            applyFeedFilter();
+            wireBox();
+        } catch (error) { /* keep the last good sections */ }
+    }
+
+    // ── Live poll (score + model) ────────────────────────────────────
     async function poll() {
         try {
-            const r = await fetch(`/nba/live/${CFG.gameId}?game_date=${encodeURIComponent(CFG.gameTimeUtc.slice(0, 10))}`);
-            if (!r.ok) {
-                $('js-source').textContent = `Live data unavailable (HTTP ${r.status}) · retrying`;
-                return;
-            }
+            const r = await fetch(`/nba/live/${CFG.gameId}?game_date=${dateQ}`);
+            if (!r.ok) { $('js-source').textContent = `Live data unavailable (HTTP ${r.status}) · retrying`; return; }
             const d = await r.json();
-
             if (status === 'pre' && d.status !== 'pre') { location.reload(); return; }
-
             $('js-updated').textContent = new Date().toLocaleTimeString('en-GB',
                 { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Africa/Nairobi' });
-            $('js-elo-weight').textContent     = d.elo_prior_weight.toFixed(2);
+            $('js-elo-weight').textContent = d.elo_prior_weight.toFixed(2);
             $('js-elo-weight-big').textContent = d.elo_prior_weight.toFixed(2);
             $('js-elo-weight-bar').style.width = Math.round(d.elo_prior_weight * 100) + '%';
             $('js-conf').textContent = d.confidence ? d.confidence[0].toUpperCase() + d.confidence.slice(1) : '—';
-
             if (d.status === 'pre') return;
-
             $('js-home-score').textContent = d.home_score;
             $('js-away-score').textContent = d.away_score;
-            $('js-poss').textContent  = d.possession > 0.5 ? CFG.homeTri : d.possession < 0.5 ? CFG.awayTri : '—';
-            $('js-poss').style.color  = d.possession > 0.5 ? CFG.homeCol : d.possession < 0.5 ? CFG.awayCol : '';
+            $('js-poss').textContent = d.possession > 0.5 ? CFG.homeTri : d.possession < 0.5 ? CFG.awayTri : '—';
+            $('js-poss').style.color = d.possession > 0.5 ? CFG.homeCol : d.possession < 0.5 ? CFG.awayCol : '';
             const bonus = [d.away_in_bonus ? CFG.awayTri : null, d.home_in_bonus ? CFG.homeTri : null].filter(Boolean);
             $('js-bonus').textContent = bonus.length ? bonus.join(' · ') : 'None';
-
             if (d.status === 'final') {
                 status = 'final';
                 clearInterval(timer);
                 clearInterval(lineupTimer);
-                $('js-status').innerHTML = 'FINAL';
-                $('js-status').style.color = 'var(--text-muted,#64748b)';
-                await loadCurve();              // redraw the complete arc once
-                const b = $('js-final-banner');
-                b.style.display = 'block';
-                if (!CFG.pregameVerified) {
-                    b.innerHTML = '<span class="m-muted">No verified pregame pick recorded</span>';
-                } else {
-                    const homeWon = d.home_score > d.away_score;
-                    const ok = homeWon === (CFG.pregame >= 0.5);
-                    b.innerHTML = ok
-                        ? '<span style="color:#15803d"><i class="ti ti-circle-check"></i> Pregame pick correct</span>'
-                        : '<span style="color:#C8102E"><i class="ti ti-circle-x"></i> Pregame pick wrong</span>';
-                }
+                location.reload();               // the final page has the full story
                 return;
             }
-
-            $('js-status').innerHTML = '<span class="live-dot"></span> ' + d.status_text;
-            pushPoint(d.elapsed_sec, d.home_win_prob,
-                { hs: d.home_score, as: d.away_score, clock: d.status_text, desc: 'Live poll' });
-            if (chart) chart.update();
-            showNow(d.home_win_prob, d.source === 'neural_net' ? 'live model' : 'pregame fallback');
+            $('js-status').replaceChildren();
+            const dot = document.createElement('span'); dot.className = 'live-dot';
+            $('js-status').append(dot, ' ' + d.status_text);
+            const last = points[points.length - 1];
+            if (last && Math.abs(last.t - d.elapsed_sec) < 1) last.hp = d.home_win_prob;
+            else if (!last || d.elapsed_sec > last.t) points.push({ t: d.elapsed_sec, hp: d.home_win_prob, hs: d.home_score, as: d.away_score, clock: d.status_text, desc: 'Live' });
+            draw();
+            showNow(d.home_win_prob, d.source === 'neural_net' ? 'live model' : 'pre-game fallback');
             $('js-source').textContent = d.source === 'neural_net'
-                ? 'Neural net · updating every ' + Math.round(CFG.poll / 1000) + 's'
+                ? 'Our live model · updating every ' + Math.round(CFG.poll / 1000) + 's'
                 : 'Model unavailable — Elo fallback';
+            refreshSections();
         } catch (error) {
             $('js-source').textContent = 'Live data unavailable · retrying';
         }
     }
 
+    // ── Shot chart filters ───────────────────────────────────────────
+    const shotFilter = { side: '', q: '', p: '', play: '' };
+    function applyShotFilter() {
+        document.querySelectorAll('.nm-shot').forEach(s => {
+            const on = (!shotFilter.side || s.dataset.side === shotFilter.side)
+                && (!shotFilter.q || s.dataset.q === shotFilter.q)
+                && (!shotFilter.p || s.dataset.p === shotFilter.p);
+            s.classList.toggle('is-off', !on);
+            s.classList.toggle('is-hot', !!shotFilter.play && s.dataset.play === shotFilter.play);
+        });
+        const layer = document.querySelector('.nm-shot-layer');
+        if (layer) layer.classList.toggle('has-hot', !!shotFilter.play);
+    }
+    function segments(attr, state, apply) {
+        document.querySelectorAll(`[data-${attr}]`).forEach(group => {
+            if (group.tagName === 'INPUT') return;
+            const key = group.dataset[attr];
+            group.addEventListener('click', ev => {
+                const b = ev.target.closest('button');
+                if (!b) return;
+                group.querySelectorAll('button').forEach(x => x.classList.toggle('is-on', x === b));
+                state[key] = b.dataset.v;
+                if (attr === 'filter') state.play = '';
+                apply();
+            });
+        });
+    }
+    segments('filter', shotFilter, applyShotFilter);
+    function setPlayer(id, name) {
+        shotFilter.p = id; shotFilter.play = '';
+        const chip = $('nm-player-chip');
+        if (chip) { chip.hidden = !id; chip.querySelector('span').textContent = name ? `${name}'s shots` : ''; }
+        applyShotFilter();
+    }
+    const chip = $('nm-player-chip');
+    if (chip) chip.addEventListener('click', () => setPlayer('', ''));
+
+    // ── Play-by-play filters; tap a shot play to light it up ─────────
+    const feedFilter = { q: '', side: '', scoring: false };
+    function applyFeedFilter() {
+        document.querySelectorAll('.nm-feed > li').forEach(li => {
+            const isHead = li.classList.contains('nm-feed-period');
+            const on = (!feedFilter.q || li.dataset.q === feedFilter.q)
+                && (isHead || !feedFilter.side || li.dataset.side === feedFilter.side)
+                && (isHead || !feedFilter.scoring || li.dataset.scoring === '1');
+            li.hidden = !on;
+        });
+    }
+    segments('feed', feedFilter, applyFeedFilter);
+    const scoringBox = document.querySelector('input[data-feed="scoring"]');
+    if (scoringBox) scoringBox.addEventListener('change', () => { feedFilter.scoring = scoringBox.checked; applyFeedFilter(); });
+    const feedBox = document.querySelector('.nm-feed-box');
+    if (feedBox) feedBox.addEventListener('click', ev => {
+        const li = ev.target.closest('.nm-play.has-shot');
+        if (!li) return;
+        const same = shotFilter.play === li.dataset.play;
+        document.querySelectorAll('.nm-play.is-picked').forEach(x => x.classList.remove('is-picked'));
+        shotFilter.play = same ? '' : li.dataset.play;
+        if (!same) li.classList.add('is-picked');
+        applyShotFilter();
+    });
+
+    // ── Box score: sort columns; a player row filters the shot chart ──
+    function wireBox() {
+        document.querySelectorAll('[data-nm-sortable]').forEach(table => {
+            if (table.dataset.wired) return;
+            table.dataset.wired = '1';
+            table.querySelectorAll('button[data-sort]').forEach((b, col) => {
+                b.addEventListener('click', () => {
+                    const desc = b.dataset.dir !== 'desc';
+                    table.querySelectorAll('button[data-sort]').forEach(x => { delete x.dataset.dir; x.closest('th').removeAttribute('aria-sort'); });
+                    b.dataset.dir = desc ? 'desc' : 'asc';
+                    b.closest('th').setAttribute('aria-sort', desc ? 'descending' : 'ascending');
+                    table.querySelectorAll('tbody').forEach(body => {
+                        const rows = [...body.querySelectorAll('tr.nm-bx-row')];
+                        rows.sort((a, z) => {
+                            const va = parseFloat(a.children[col + 1].dataset.v) || 0, vz = parseFloat(z.children[col + 1].dataset.v) || 0;
+                            return desc ? vz - va : va - vz;
+                        });
+                        rows.forEach(r => body.append(r));
+                    });
+                });
+            });
+            table.addEventListener('click', ev => {
+                if (ev.target.closest('a, button')) return;
+                const row = ev.target.closest('tr.nm-bx-row');
+                if (!row) return;
+                setPlayer(row.dataset.player, row.querySelector('.nm-bx-name span').firstChild.textContent.trim());
+                const target = document.querySelector('.nm-shots-col');
+                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+            table.addEventListener('keydown', ev => {
+                if (ev.key !== 'Enter' || !ev.target.matches('tr.nm-bx-row')) return;
+                ev.target.click();
+            });
+        });
+    }
+    wireBox();
+
     // ── Pre-game countdown ───────────────────────────────────────────
     function countdown() {
-        const el = $('js-countdown');
-        if (!el || !CFG.tipUtc) return;
+        const node = $('js-countdown');
+        if (!node || !CFG.tipUtc) return;
         const ms = new Date(CFG.tipUtc) - new Date();
-        if (ms <= 0) { el.textContent = 'Starting…'; return; }
-        const h = Math.floor(ms / 3.6e6), m = Math.floor(ms % 3.6e6 / 6e4), s = Math.floor(ms % 6e4 / 1e3);
-        el.textContent = `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+        if (ms <= 0) { node.textContent = 'Starting…'; return; }
+        const h = Math.floor(ms / 3.6e6), mm = Math.floor(ms % 3.6e6 / 6e4), s = Math.floor(ms % 6e4 / 1e3);
+        node.textContent = `${h}h ${String(mm).padStart(2, '0')}m ${String(s).padStart(2, '0')}s to tip-off`;
     }
 
     // ── Boot ─────────────────────────────────────────────────────────
+    let resizeTimer = null;
+    window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(draw, 150); });
     loadCurve();
-    poll();
-    if (status !== 'final') timer = setInterval(poll, CFG.poll);
+    if (status !== 'final') { poll(); timer = setInterval(poll, CFG.poll); }
     if (status === 'pre') { countdown(); setInterval(countdown, 1000); }
 })();
 </script>
-{% endif %}
+
 <script>
 (function () {
     const poll = document.querySelector("[data-nba-fan-vote]");
@@ -1192,5 +1018,5 @@
     });
 })();
 </script>
-
+{% endif %}
 {% endblock %}

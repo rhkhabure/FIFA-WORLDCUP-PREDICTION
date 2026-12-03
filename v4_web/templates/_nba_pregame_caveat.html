@@ -1,7 +1,16 @@
 {# Interim notice while the NBA pregame Elo model is under review.
    Controlled by NBA_PREGAME_CAVEAT in constants.py; remove it only when a
    corrected pregame model has passed the Phase 7 promotion gates. #}
-{% if nba_pregame_caveat and caveat_compact|default(false) %}
+{% if nba_pregame_caveat and caveat_chip|default(false) %}
+{# Chip for the match dashboard's "Our call" card (NBA match plan M3): one
+   line that opens to the same notice. #}
+<details class="nm-caveat-chip" role="note" data-testid="nba-pregame-caveat">
+    <summary><i class="ti ti-alert-triangle" aria-hidden="true"></i> Pre-game odds under review</summary>
+    <p>Elo is our rating of team strength and drives the pre-game odds. This season those odds have been
+    over-confident: favourites have won less often than the percentages suggest. Treat them as rough indicators
+    while the rating model is corrected. Live in-game probabilities come from a separate model.</p>
+</details>
+{% elif nba_pregame_caveat and caveat_compact|default(false) %}
 {# Compact form for the NBA hub (owner decision D5, 2026-12-03): the same
    notice as a slim note under the power rankings, with a chip on the
    "Our record" tile, instead of the full-width banner. #}

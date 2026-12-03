@@ -581,3 +581,23 @@ def corrected_replay_summary() -> dict:
         return {"played": 0}
     right = sum(1 for p, won in rows if (p >= 0.5) == bool(won))
     return {"played": len(rows), "right": right, "pct": round(100 * right / len(rows), 1)}
+
+
+def corrected_replay_for(game_id: str) -> dict | None:
+    """The corrected replay of one game hit by the home/away bug, or None.
+    Probability is for the true home team (the NBA.com/ESPN home side)."""
+    if _db is None:
+        return None
+    try:
+        row = _db.execute("SELECT true_home_team_id, true_away_team_id, logged_row_home_prob, corrected_home_prob, "
+                          "true_home_won FROM nba_corrected_replay WHERE game_id = ?", (str(game_id),)).fetchone()
+    except Exception:
+        return None
+    if not row:
+        return None
+    home_id, away_id, logged, corrected, home_won = row
+    return {"home_team_id": home_id, "away_team_id": away_id,
+            "logged_true_home_prob": round(1 - float(logged), 4),   # the logged row had the sides swapped
+            "home_prob": float(corrected), "away_prob": round(1 - float(corrected), 4),
+            "home_won": None if home_won is None else bool(home_won),
+            "right": None if home_won is None else (float(corrected) >= 0.5) == bool(home_won)}
