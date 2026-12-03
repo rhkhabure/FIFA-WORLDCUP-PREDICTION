@@ -564,3 +564,20 @@ def season_summary(since_utc: str) -> dict:
             "confident": len(confident), "confident_won": confident_won,
             "confident_pct": round(100 * confident_won / len(confident), 1) if confident else None,
             "confident_promised": round(100 * avg_conf, 1) if avg_conf else None}
+
+
+def corrected_replay_summary() -> dict:
+    """The labelled corrected replay (owner decision B, 2026-12-03): this
+    season's swapped-side forecasts recomputed with the right home team
+    (scripts/replay_nba_corrected.py). Picks right and games settled."""
+    if _db is None:
+        return {"played": 0}
+    try:
+        rows = _db.execute("SELECT corrected_home_prob, true_home_won FROM nba_corrected_replay "
+                           "WHERE true_home_won IS NOT NULL").fetchall()
+    except Exception:
+        return {"played": 0}
+    if not rows:
+        return {"played": 0}
+    right = sum(1 for p, won in rows if (p >= 0.5) == bool(won))
+    return {"played": len(rows), "right": right, "pct": round(100 * right / len(rows), 1)}

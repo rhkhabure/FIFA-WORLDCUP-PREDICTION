@@ -53,6 +53,7 @@
       {% if record.played %}
       <div class="hb-tile-num">{{ record.pct|round|int }}%</div>
       <p class="hb-tile-text">picks right in {{ record.played }} games · always-home {{ record.baseline|round|int }}% <b>({{ '%+d'|format(record.edge|round|int) }} pts)</b></p>
+      {% if replay and replay.played %}<p class="hb-tile-text" title="This season's forecasts recomputed with the correct home team (a home/away data bug was fixed on 3 Dec)">Corrected replay: <b>{{ replay.pct|round|int }}%</b> of {{ replay.played }}</p>{% endif %}
       {% if record.confident and nba_pregame_caveat %}
       <a class="nb-chip" href="#nb-calibration" title="Our pre-game Elo odds are over-confident this season">
         <i class="ti ti-alert-triangle" aria-hidden="true"></i>Calibration under review: 70%+ favourites won {{ record.confident_pct|round|int }}% (we said {{ record.confident_promised|round|int }}%)</a>

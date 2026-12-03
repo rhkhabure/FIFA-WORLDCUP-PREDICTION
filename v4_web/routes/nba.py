@@ -749,6 +749,7 @@ def _nba_hub_context() -> dict:
     standings = get_conference_standings()
     season_start = f"{now.year if now.month >= 10 else now.year - 1}-10-01"
     record = pred_log.season_summary(season_start)
+    replay = pred_log.corrected_replay_summary()
     live = [c for c in slate if c["status"] == "live"]
     pre = [c for c in slate if c["status"] == "pre"]
     try:
@@ -763,7 +764,7 @@ def _nba_hub_context() -> dict:
         "now_eat": now_eat.strftime("%A %d %B"),
         "live": live, "pre": pre, "slate": slate, "finals": final_cards, "finals_label": finals_label,
         "night": view.last_night(final_cards), "featured": featured, "top": top, "chart": chart,
-        "record": record, "race": race, "closest_race": min(race, key=lambda r: abs(r["gap"]), default=None),
+        "record": record, "replay": replay, "race": race, "closest_race": min(race, key=lambda r: abs(r["gap"]), default=None),
         "days_to_play_in": max(0, (play_in - now_eat).days),
         "power": view.power_rankings(standings, elo), "standings": standings,
         "leaders": espn_nba.leaders(block=False), "football": football,
