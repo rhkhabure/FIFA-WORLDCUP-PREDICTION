@@ -246,3 +246,27 @@ def across_europe(seasons: dict, limit: int = 5) -> dict:
 
 def position_text(row: dict | None) -> str | None:
     return f"{ordinal(row['position'])}" if row else None
+
+
+def football_today(now: datetime | None = None) -> dict:
+    """Matches today (EAT) across the five leagues with our strongest pick,
+    for the NBA hub's "Football today" tile. Uses the cached scoreboards."""
+    import espn_scoreboard
+    from predictions import get_all_predictions
+
+    now = now or datetime.now(timezone.utc)
+    day = now.astimezone(EAT)
+    start = day.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    end = start + timedelta(days=1)
+    events = {}
+    for league in LEAGUES:
+        try:
+            events[league] = espn_scoreboard.window(league, start, end, block=False) or []
+        except Exception:
+            events[league] = []
+    rows = all_events(events, get_all_predictions())
+    picked = [r for r in rows if r["probs"]]
+    best = max(picked, key=lambda r: r["top"], default=None)
+    return {"count": len(rows), "live": sum(1 for r in rows if r["state"] == "in"),
+            "first": min((r["time"] for r in rows if r["state"] == "pre"), default=None),
+            "favourite": best}

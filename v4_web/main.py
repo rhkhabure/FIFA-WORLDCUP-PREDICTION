@@ -260,6 +260,13 @@ def warm_page_caches() -> float:
         get_tomorrow_scoreboard()
     except Exception as exc:
         print(f"[keep-warm] NBA scoreboard warm failed: {exc}")
+    try:
+        # The NBA hub (standings, ESPN extras, leaders): cold is ~5 s of
+        # NBA.com stats calls, so no visitor should pay for it.
+        from routes.nba import _nba_hub_context
+        _nba_hub_context()
+    except Exception as exc:
+        print(f"[keep-warm] NBA hub warm failed: {exc}")
     return time.perf_counter() - started
 
 
@@ -523,6 +530,12 @@ templates.env.globals["asset_version"] = asset_version
 templates.env.globals["public_base_url"] = get_env(
     "PUBLIC_BASE_URL", "https://melios-dira-odds.onrender.com"
 ).rstrip("/")
+
+# The NBA router renders the same base.html with its own environment: share
+# the globals base.html uses (asset_version broke NBA pages when it was missing).
+import routes.nba as _nba_routes  # noqa: E402
+for _name in ("current_season_label", "asset_version", "public_base_url"):
+    _nba_routes.templates.env.globals.setdefault(_name, templates.env.globals[_name])
 
 
 @app.middleware("http")

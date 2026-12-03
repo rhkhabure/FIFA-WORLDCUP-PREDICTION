@@ -1,0 +1,20 @@
+{% if live %}
+<span hidden data-poll-seconds="30"></span>
+<div class="hb-live-grid">
+  {% for c in live %}
+  <a class="hb-live" href="/nba/match?game_id={{ c.game_id }}">
+    <div class="hb-live-head"><span class="hb-pulse" aria-hidden="true"></span>{{ c.status_text }}</div>
+    <div class="hb-live-score">
+      <span>{{ c.away_tricode }}</span><strong>{{ c.away_score }}–{{ c.home_score }}</strong><span>{{ c.home_tricode }}</span>
+    </div>
+    {% set hp = c.live_prob if c.live_prob is defined and c.live_prob is not none else c.home_pct %}
+    <div class="nb-bar"><span style="width:{{ 100 - hp }}%;background:{{ c.away_colour }}">{{ 100 - hp }}%</span><span style="width:{{ hp }}%;background:{{ c.home_colour }}">{{ hp }}%</span></div>
+    <div class="hb-live-probs"><span>{% if c.live_prob is defined and c.live_prob is not none %}Live win chance{% else %}Pre-game odds{% endif %}</span>
+      {% if c.top_scorer %}<span>{{ c.top_scorer.short }} {{ c.top_scorer.value }} pts</span>{% endif %}</div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<span hidden data-poll-seconds="300"></span>
+<p class="hb-quiet">No games live right now.</p>
+{% endif %}

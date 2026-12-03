@@ -125,3 +125,33 @@ def playoff_race(standings: dict) -> list[dict]:
                 gap = ((a["wins"] - b["wins"]) + (b["losses"] - a["losses"])) / 2
                 out.append({"conference": conf, "label": label, "above": a, "below": b, "gap": gap})
     return out
+
+
+_NBA_IDS: dict | None = None
+
+
+def nba_player_id(name: str | None) -> int | None:
+    """NBA.com player id for an ESPN player name (the NBA player pages use
+    NBA.com ids). Uses nba_api's offline active-player list; accent- and
+    punctuation-insensitive."""
+    global _NBA_IDS
+    from espn_players import name_key
+
+    if not name:
+        return None
+    if _NBA_IDS is None:
+        try:
+            from nba_api.stats.static import players
+            _NBA_IDS = {name_key(p["full_name"]): p["id"] for p in players.get_active_players()}
+        except Exception:
+            _NBA_IDS = {}
+    key = name_key(name)
+    found = _NBA_IDS.get(key)
+    if found is None and key.endswith((" jr", " sr", " ii", " iii")):
+        found = _NBA_IDS.get(key.rsplit(" ", 1)[0])
+    return found
+
+
+def player_href(name: str | None) -> str | None:
+    pid = nba_player_id(name)
+    return f"/nba/player/{pid}" if pid else None

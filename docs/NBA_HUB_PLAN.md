@@ -95,3 +95,54 @@ Each step is committed separately. No prediction, logging or Elo code changes.
   tile.
 - **D6: only if ESPN's leaders feed proves reliable.** It is tested in N1,
   and left out if it is not.
+
+## 9. Progress (2026-12-03)
+
+**N1 done** (`espn_nba.py`, `nba_hub_view.py`, `nba_predictions.season_summary`).
+- ESPN scoreboard (records, quarter scores, game leaders), summary
+  (injuries, season series, shots with court coordinates) and leaders.
+- **The leaders feed passed the reliability check** (3 of 3 calls, about
+  1.3 s, consistent content), so the leaders strip is included (D6).
+- ESPN shot y is measured from the rim; the chart shifts it by 5.25 ft to
+  draw a true half court.
+
+**N2 + N3 done** (`nba_hub.html`, `partials/nba_hub_live.html`, `.nb-*`
+styles):
+- the five tiles and the live strip (polled every 30 s);
+- game of the night (Elo), with records, injuries and the season series;
+- slate cards;
+- last night with our calls, the biggest upset and 30-point nights;
+- Night in shots (court chart);
+- Elo power rankings, league leaders, and East/West standings side by side.
+- **Decision D5:** the yellow banner became a compact
+  `_nba_pregame_caveat.html` mode (the include stays, so the existing
+  safeguard test still applies) plus a chip on the "Our record" tile. Both
+  follow `NBA_PREGAME_CAVEAT`.
+- **Player links:** ESPN player names are mapped to NBA.com ids with
+  nba_api's offline player list.
+
+**Bugs found and fixed along the way:**
+1. **NBA home/away swap (`bc7dddf`).** The ScoreboardV3 parser assumed
+   LineScore lists the away team first; NBA.com lists the home team first.
+   - Sides now come from `gameCode` (`20261202/MEMDET` = MEM at DET).
+   - **Audit (read-only): all 193 NBA predictions logged this season were
+     stored with home and away swapped**, so home-court advantage went to
+     the away team. This may explain much of the over-confidence the
+     calibration chip reports.
+   - Logged rows are unchanged; they are immutable by design.
+   - `log_result` and `_apply_saved_pregame` now orient by team id, so old
+     rows are still scored and shown for the team they were made for.
+   - **Owner decision needed:** how to treat this season's NBA evaluation
+     and Elo history.
+2. **`/nba` returned 422.** The old hub's `@router.get("")` decorator was
+   left on a helper after the rewrite. It is moved back, and a test now
+   guards that no private helper is registered as a route.
+3. **NBA pages and `asset_version`.** The NBA router's template
+   environment now shares main's globals, and `base.html` guards the call.
+
+**Checks:**
+- **Speed:** warm 55 ms. Cold about 5 s (NBA.com stats calls), now covered
+  by the keep-warm loop.
+- **Phone audit** of `/nba`, `/nba/teams` and `/nba/history`: 0 overflow,
+  0 clipped, 0 CSP violations, 1–2 small targets (the footer).
+- **Tests:** 453 pass, 1 skipped.

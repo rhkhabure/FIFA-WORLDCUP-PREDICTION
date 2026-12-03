@@ -1,791 +1,290 @@
 {% extends "base.html" %}
-{#
-  nba_hub.html — /nba
-  Context (routes/nba.py → nba_hub):
-    live_games, upcoming_games, final_games, all_games  — enriched game dicts
-  model_info  — {loaded, ...}
-  playoff_target, season_status
-  Game dict keys used:
-    game_id, status, status_text, tip_off_eat,
-    home_team_id/away_team_id, home_tricode/away_tricode,
-    home_full/away_full, home_colour/away_colour,
-    home_score/away_score, home_win_prob/away_win_prob (0–1),
-    home_elo/away_elo
-#}
+{# nba_hub.html — /nba (NBA hub plan N2/N3). Context: routes/nba.py → _nba_hub_context. #}
 
-{% macro logo(team_id, tricode, colour, size=34) -%}
-<span class="nba-logo" style="width:{{ size }}px;height:{{ size }}px;background:{{ colour }}">
-    <img src="{{ url_for('static', path='logos/nba/' ~ team_id ~ '.svg') }}"
-         alt="{{ tricode }}" loading="lazy"
-         onerror="this.remove()">
-    <span class="nba-logo-fallback">{{ tricode }}</span>
+{% macro logo(team_id, code, colour, size=40) -%}
+<span class="nb-logo" style="--tc:{{ colour or '#64748b' }};width:{{ size }}px;height:{{ size }}px">
+  <img src="{{ url_for('static', path='logos/nba/' ~ team_id ~ '.svg') }}" alt="" aria-hidden="true" loading="lazy" onerror="this.remove()">
 </span>
 {%- endmacro %}
 
-{% macro prob_bar(g, height=9) -%}
-{% set hp = (g.home_win_prob * 100) | round(0) | int %}
-<div class="prob-track" style="height:{{ height }}px">
-    <div class="prob-away" style="width:{{ 100 - hp }}%;background:{{ g.away_colour }}"></div>
-    <div class="prob-home" style="width:{{ hp }}%;background:{{ g.home_colour }}"></div>
-</div>
-{%- endmacro %}
-
-{% macro schedule_team_side(team_id, tricode, colour, score, side, playing) -%}
-<div class="team-side {{ side }}">
-    {% set displayed_score = score if playing else '—' %}
-    {% if side == 'team-side-right' %}
-    <span class="team-score">{{ displayed_score }}</span>
-    {% endif %}
-    {{ logo(team_id, tricode, colour, 22) }}
-    <span class="t-name" style="color:color-mix(in srgb, {{ colour }} 55%, var(--text-primary))">{{ tricode }}</span>
-    {% if side == 'team-side-left' %}
-    <span class="team-score">{{ displayed_score }}</span>
-    {% endif %}
+{% macro probbar(c) -%}
+<div class="nb-bar" role="img" aria-label="Our pre-game forecast: {{ c.home_tricode }} {{ c.home_pct }}%, {{ c.away_tricode }} {{ c.away_pct }}%">
+  <span style="width:{{ c.away_pct }}%;background:{{ c.away_colour }}">{{ c.away_pct }}%</span><span style="width:{{ c.home_pct }}%;background:{{ c.home_colour }}">{{ c.home_pct }}%</span>
 </div>
 {%- endmacro %}
 
 {% block content %}
-<style>
-    .nba-card {
-        background: var(--surface, #fff);
-        border: 1.5px solid var(--border, #e2e8f0);
-        border-radius: 12px;
-        text-decoration: none; color: inherit; display: block;
-        transition: border-color 0.12s, transform 0.12s;
-    }
-    .nba-card:hover { border-color: var(--league-primary); transform: translateY(-1px); }
+<main class="hb-page nb-page">
 
-    .nba-logo {
-        border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-        position: relative; overflow: hidden; flex-shrink: 0;
-    }
-    .nba-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
-                    background: #fff; padding: 3px; z-index: 1; }
-    .nba-logo-fallback { font-family: var(--font-mono); font-size: 9px; font-weight: 800; color: #0f172a; }
-    .nba-hub .ui-section-heading {
-        position: relative; display: flex; align-items: center; gap: 10px;
-        margin-top: 6px; padding: 12px 16px 10px; border-radius: 10px;
-        color: var(--text-primary); font-size: 15px; font-weight: 950;
-        letter-spacing: .06em; text-transform: uppercase;
-        background: linear-gradient(100deg, color-mix(in srgb, var(--league-primary) 16%, var(--surface)), var(--surface));
-        border-left: 6px solid var(--league-primary);
-        box-shadow: 5px 5px 0 color-mix(in srgb, var(--league-primary) 22%, transparent);
-    }
-    .nba-hub .ui-section-heading::after {
-        content: ""; height: 3px; flex: 1; border-radius: 99px;
-        background: linear-gradient(90deg, var(--league-primary), transparent);
-        opacity: .7;
-    }
-    .nba-hub .ui-section-heading .ui-data-meta { font-size: 9px; letter-spacing: 0; text-transform: none; }
-
-    .prob-track { display: flex; border-radius: 99px; overflow: hidden; background: var(--border, #e2e8f0); }
-    .prob-track > div { transition: width 0.6s cubic-bezier(.4,0,.2,1); }
-
-    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #C8102E; display: inline-block;
-                animation: pulse 1.6s ease-in-out infinite; }
-    @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: 0.3 } }
-
-    .live-strip { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
-    .live-strip .nba-card { min-width: 250px; flex-shrink: 0; scroll-snap-align: start; border-color: #C8102E; }
-
-    .sched-row { display: grid; grid-template-columns: 72px minmax(0,1fr) minmax(160px,.9fr) minmax(0,1fr) 28px;
-                 align-items: center; gap: 10px; padding: 10px 14px; overflow: hidden; }
-    .sched-row .time { font-family: var(--font-mono); font-size: 11px;
-                       color: var(--text-muted, #64748b); white-space: nowrap; overflow: hidden; }
-    .sched-row .team-side { display: flex; align-items: center; gap: 6px;
-                            min-width: 0; overflow: hidden; }
-    .sched-row .team-side-right { justify-content: flex-end; }
-    .sched-row .team-side .t-name { font-size: 12px; font-weight: 700; flex-shrink: 1;
-                                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sched-row .team-score { font-family: var(--font-mono); font-size: 13px;
-                             font-weight: 700; white-space: nowrap; flex-shrink: 0; }
-    .sched-row .prob-col { min-width: 0; }
-    .pick { font-family: var(--font-mono); font-size: 10px; font-weight: 700; margin-top: 4px;
-            display: flex; justify-content: space-between; }
-    .res-ok  { color: #15803d; font-size: 16px; }
-    .res-bad { color: #C8102E; font-size: 16px; }
-    .res-complete { color: var(--text-muted, #94a3b8); font-size: 16px; }
-    .prob-placeholder { display: block; min-height: 23px; }
-    .countdown-value {
-        font-family: var(--font-mono);
-        font-size: clamp(18px, 3vw, 26px);
-        letter-spacing: -0.04em;
-    }
-
-    .standings-card {
-        background: var(--surface, #fff);
-        border: 1.5px solid var(--border, #e2e8f0);
-        border-radius: 12px;
-        overflow: hidden;
-    }
-    .standings-scroll { overflow-x: auto; }
-    .standings-table {
-        width: 100%; min-width: 720px; border-collapse: collapse;
-        font-family: var(--font-mono); font-size: 11px;
-    }
-    .standings-table th {
-        background: var(--surface-2, #f8f8f4);
-        color: var(--text-muted, #64748b);
-        font-size: 9px; font-weight: 700; letter-spacing: .08em;
-        text-align: center; text-transform: uppercase; white-space: nowrap;
-    }
-    .standings-table th, .standings-table td { padding: 11px 12px; }
-    .standings-table th:first-child, .standings-table td:first-child {
-        padding-left: 16px; text-align: left;
-    }
-    .standings-table th:nth-child(2), .standings-table td:nth-child(2) {
-        text-align: left;
-    }
-    .standings-table tbody tr { border-top: 1px solid var(--border, #e2e8f0); }
-    .standings-table tbody tr:hover { background: var(--surface-2, #f8f8f4); }
-    .standings-rank { color: var(--text-muted, #64748b); width: 28px; }
-    .standings-team {
-        display: flex; align-items: center; gap: 8px; min-width: 180px;
-        color: inherit; text-decoration: none; font-family: var(--font-sans);
-        font-size: 12px; font-weight: 700;
-    }
-    .standings-team img {
-        width: 24px; height: 24px; object-fit: contain; background: #fff;
-        border-radius: 50%; flex-shrink: 0;
-    }
-    .standings-team small {
-        color: var(--text-muted, #64748b); font-family: var(--font-mono);
-        font-size: 9px; font-weight: 600; margin-left: auto;
-    }
-    .standings-number { text-align: center; white-space: nowrap; }
-    .standings-streak { font-weight: 800; text-align: center; }
-    .standings-streak.win { color: var(--win-green, #15803d); }
-    .standings-streak.loss { color: var(--loss-red, #C8102E); }
-    .schedule-list { display: flex; flex-direction: column; gap: 8px; overflow-x: auto; }
-    .hub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .hub-panel { position: relative; padding: 16px; overflow: hidden;
-                 background: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--league-primary) 12%, transparent), transparent 42%), var(--surface, #fff); }
-    .hub-panel::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px;
-                         background: linear-gradient(90deg, var(--league-primary), var(--league-secondary, #f59e0b), transparent); }
-    .hub-panel-title { font-family: var(--font-mono); font-size: 12px; font-weight: 950;
-                       letter-spacing: .1em; text-transform: uppercase; color: var(--league-primary);
-                       text-shadow: 1px 1px 0 color-mix(in srgb, var(--league-primary) 18%, transparent); }
-    .featured-matchup { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-                        gap: 14px; margin-top: 14px; text-align: center; }
-    .featured-team { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-    .featured-team-name { font-size: 13px; font-weight: 800; }
-    .featured-prob { font-family: var(--font-mono); font-size: 20px; font-weight: 900; }
-    .insight-list { display: grid; gap: 10px; margin-top: 12px; }
-    .insight-row { display: flex; justify-content: space-between; align-items: center; gap: 12px;
-                   font-size: 12px; }
-    .insight-row strong { font-family: var(--font-mono); }
-    .picture-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .picture-column { min-width: 0; }
-    .picture-heading { display: flex; justify-content: space-between; align-items: center;
-                       margin-bottom: 8px; font-size: 12px; font-weight: 800; }
-    .picture-band { border: 1px solid var(--border, #e2e8f0); border-radius: 8px; overflow: hidden;
-                    margin-bottom: 8px; }
-    .picture-band-label { padding: 6px 9px; font-family: var(--font-mono); font-size: 9px;
-                          font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
-                          background: var(--surface-2, #f8f8f4); color: var(--text-muted, #64748b); }
-    .picture-team { display: flex; align-items: center; gap: 7px; padding: 6px 9px;
-                    font-size: 11px; border-top: 1px solid var(--border, #e2e8f0); }
-    .picture-team:first-of-type { border-top: 0; }
-    .picture-team small { margin-left: auto; color: var(--text-muted, #64748b); font-family: var(--font-mono); }
-    .result-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; }
-    .result-card { min-width: 170px; padding: 11px 13px; }
-    .result-team { display: flex; align-items: center; gap: 7px; }
-    .result-team .nba-logo { width: 24px !important; height: 24px !important; }
-    .streak-card { display: grid; gap: 12px; margin-top: 12px; }
-    .streak-feature { display: flex; align-items: center; gap: 12px; padding: 11px;
-                      border-radius: 10px; background: var(--surface-2, #f8f8f4);
-                      border: 1px solid var(--border, #e2e8f0); }
-    .streak-emblem { display: grid; place-items: center; width: 42px; height: 42px;
-                     border-radius: 12px; color: #fff; font-size: 23px; flex: 0 0 auto; }
-    .streak-emblem.win { background: linear-gradient(145deg, #f59e0b, #dc2626); }
-    .streak-emblem.loss { background: linear-gradient(145deg, #64748b, #1e293b); }
-    .streak-team { display: flex; align-items: center; gap: 7px; font-weight: 900; }
-    .streak-team .nba-logo { width: 25px !important; height: 25px !important; }
-    .streak-label { color: var(--text-muted, #64748b); font-size: 11px; margin-top: 3px; }
-    .streak-dots { display: flex; gap: 4px; margin-left: auto; }
-    .streak-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--surface); }
-    .streak-dot.win { background: #f59e0b; }
-    .streak-dot.loss { background: #64748b; }
-
-    @media (max-width: 760px) {
-        .hub-grid, .picture-columns { grid-template-columns: 1fr; }
-        .featured-matchup { gap: 8px; }
-        .sched-row { grid-template-columns: 44px minmax(0,1fr) minmax(76px,.9fr) minmax(0,1fr) 20px;
-                     gap: 5px; padding: 8px; }
-        .sched-row .team-side { gap: 3px; }
-        .sched-row .team-side .t-name { font-size: 12px; }
-        .sched-row .team-score { font-size: 12px; }
-        .sched-row .prob-col .pick { justify-content: center; font-size: 11px; }
-        .sched-row .prob-col .pick span:last-child { display: none; }
-    }
-    /* Phase 8 M: no 560 px minimum on phones; with readable text sizes the
-       whole row (both teams, bar, result) fits from 360 px wide. */
-</style>
-
-<div class="ui-stack nba-hub">
-
-    <!-- ── Summary tiles ─────────────────────────────────────────── -->
-    <div class="ui-stat-grid">
-        <div class="ui-stat-card">
-            <div class="ui-stat-value">{{ all_games | length }}</div>
-            <div class="ui-stat-label">{{ 'Games tomorrow' if showing_tomorrow else 'Games today' }}</div>
-        </div>
-        <div class="ui-stat-card">
-            <div class="ui-stat-value" style="color:#C8102E">{{ live_games | length }}</div>
-            <div class="ui-stat-label">Live now</div>
-        </div>
-        <div class="ui-stat-card">
-            <div class="ui-stat-value countdown-value" data-countdown-target="{{ playoff_target }}">
-                <span data-countdown-value>—</span>
-            </div>
-            <div class="ui-stat-label">Playoff countdown</div>
-            <div class="ui-data-meta">Projected first-round start</div>
-        </div>
-        <div class="ui-stat-card">
-            <div class="ui-stat-value">{{ season_status }}</div>
-            <div class="ui-stat-label">Season status</div>
-        </div>
+  <header class="hb-header">
+    <div>
+      <h1 class="hb-title">NBA hub</h1>
+      <p class="hb-sub">{{ now_eat }} · all times EAT · pre-game odds from our Elo model, live odds from our live model</p>
     </div>
-    <div class="ui-data-meta" id="nba-data-status" role="status">
-        Schedule and standings loaded <time id="nba-loaded-at">—</time> · EAT (UTC+3)
+    {% if pre %}
+    <a class="hb-next nb-next" href="/nba/match?game_id={{ pre[0].game_id }}">
+      <span class="hb-next-label">Next tip-off</span>
+      <strong>{{ pre[0].away_tricode }} @ {{ pre[0].home_tricode }}</strong>
+      <span>{{ pre[0].tip_off_eat }}</span>
+    </a>
+    {% endif %}
+  </header>
+
+  <!-- Five loud headline tiles -->
+  <section class="hb-tiles" aria-label="The NBA at a glance">
+    <div class="hb-tile hb-tile-live">
+      <div class="hb-tile-top"><i class="ti ti-broadcast" aria-hidden="true"></i>Live now</div>
+      <div class="hb-tile-num">{{ live|length }}</div>
+      {% if live %}
+      <ul class="hb-tile-list">{% for g in live[:3] %}<li>{{ g.away_tricode }} <b>{{ g.away_score }}–{{ g.home_score }}</b> {{ g.home_tricode }} <small>{{ g.status_text }}</small></li>{% endfor %}</ul>
+      {% elif pre %}
+      <p class="hb-tile-text">Next: {{ pre[0].away_tricode }} @ {{ pre[0].home_tricode }}</p>
+      <p class="hb-tile-count" data-countdown-target="{{ pre[0].game_time_utc }}"><span data-countdown-value>—</span> to tip-off</p>
+      {% else %}<p class="hb-tile-text">No games in the next 24 hours</p>{% endif %}
     </div>
+    <div class="hb-tile nb-tile-tonight">
+      <div class="hb-tile-top"><i class="ti ti-ball-basketball" aria-hidden="true"></i>Tonight</div>
+      <div class="hb-tile-num">{{ pre|length + live|length }}</div>
+      {% if first_tip %}<p class="hb-tile-text">games · tip-offs {{ first_tip }} – {{ last_tip }}</p>{% endif %}
+      {% if strongest %}<p class="hb-tile-text">Strongest pick: <b>{{ strongest.pick_code }}</b> {{ strongest.pick_prob }}%</p>{% endif %}
+    </div>
+    <div class="hb-tile hb-tile-season">
+      <div class="hb-tile-top"><i class="ti ti-target-arrow" aria-hidden="true"></i>Our record</div>
+      {% if record.played %}
+      <div class="hb-tile-num">{{ record.pct|round|int }}%</div>
+      <p class="hb-tile-text">picks right in {{ record.played }} games · always-home {{ record.baseline|round|int }}% <b>({{ '%+d'|format(record.edge|round|int) }} pts)</b></p>
+      {% if record.confident and nba_pregame_caveat %}
+      <a class="nb-chip" href="#nb-calibration" title="Our pre-game Elo odds are over-confident this season">
+        <i class="ti ti-alert-triangle" aria-hidden="true"></i>Calibration under review: 70%+ favourites won {{ record.confident_pct|round|int }}% (we said {{ record.confident_promised|round|int }}%)</a>
+      {% endif %}
+      {% else %}<div class="hb-tile-num">—</div><p class="hb-tile-text">No settled picks yet this season</p>{% endif %}
+    </div>
+    <div class="hb-tile hb-tile-today">
+      <div class="hb-tile-top"><i class="ti ti-trophy" aria-hidden="true"></i>Playoff race</div>
+      <div class="hb-tile-num">{{ days_to_play_in }}<small class="nb-unit">days</small></div>
+      <p class="hb-tile-text">to the play-in</p>
+      {% if closest_race %}{% set r = closest_race %}
+      <p class="hb-tile-text">Tightest: <b>{{ r.above.tricode }}</b> v <b>{{ r.below.tricode }}</b> on the {{ r.conference }} {{ r.label|lower }} ({{ r.gap }} GB)</p>
+      {% endif %}
+    </div>
+    <a class="hb-tile hb-tile-week" href="/">
+      <div class="hb-tile-top"><i class="ti ti-ball-football" aria-hidden="true"></i>Football today</div>
+      {% if football %}
+      <div class="hb-tile-num">{{ football.count }}</div>
+      <p class="hb-tile-text">matches in the five leagues{% if football.live %} · {{ football.live }} live{% endif %}{% if football.first %} · next {{ football.first }}{% endif %}</p>
+      {% if football.favourite %}<p class="hb-tile-text">Strongest pick: <b>{{ football.favourite.pick_label }}</b> {{ football.favourite.top|round|int }}%</p>{% endif %}
+      {% else %}<div class="hb-tile-num">–</div><p class="hb-tile-text">Football hub</p>{% endif %}
+      <span class="hb-tile-go">Football side <i class="ti ti-arrow-right" aria-hidden="true"></i></span>
+    </a>
+  </section>
 
-    <!-- ── Slate summary and featured matchup ───────────────────── -->
-    {% if all_games %}
-    <section class="hub-grid">
-        <div class="nba-card hub-panel">
-            <div class="hub-panel-title">Tonight's slate</div>
-            <div style="font-size:24px;font-weight:900;margin-top:8px">{{ all_games|length }} games</div>
-            <div class="ui-data-meta" style="margin-top:5px">
-                {% if hub_insights.first_tip %}First tip {{ hub_insights.first_tip }}{% endif %}
-                {% if hub_insights.last_tip %} · Last tip {{ hub_insights.last_tip }}{% endif %}
-            </div>
-            <div class="insight-list">
-                <div class="insight-row"><span>Live</span><strong>{{ live_games|length }}</strong></div>
-                <div class="insight-row"><span>Upcoming</span><strong>{{ upcoming_games|length }}</strong></div>
-                <div class="insight-row"><span>Final</span><strong>{{ final_games|length }}</strong></div>
-            </div>
+  {% if live %}
+  <section aria-labelledby="nb-live-title">
+    <h2 id="nb-live-title" class="hb-h2"><span class="hb-pulse" aria-hidden="true"></span>Live now</h2>
+    <div data-poll-src="/nba/hub/live" data-poll-seconds="30" aria-live="polite">{% include "partials/nba_hub_live.html" %}</div>
+  </section>
+  {% endif %}
+
+  <div class="nb-row">
+    <!-- Game of the night -->
+    {% if featured %}{% set f = featured %}
+    <section class="nb-feature" style="--h:{{ f.home_colour }};--a:{{ f.away_colour }}" aria-labelledby="nb-gotn">
+      <div class="hb-feature-head"><h2 id="nb-gotn">Game of the night</h2><span class="nb-when">{{ f.tip_off_eat }}{% if f.status == 'live' %} · LIVE{% endif %}</span></div>
+      <a class="nb-matchup" href="/nba/match?game_id={{ f.game_id }}">
+        {% for side in ("away", "home") %}
+        <div class="nb-side nb-side-{{ side }}">
+          {{ logo(f[side ~ '_team_id'], f[side ~ '_tricode'], f[side ~ '_colour'], 84) }}
+          <strong>{{ f[side ~ '_full'] }}</strong>
+          <span>{% if f.espn %}{{ f.espn[side].record }}{% if side == 'home' %} · home {{ f.espn.home.home_record }}{% else %} · road {{ f.espn.away.road_record }}{% endif %}{% endif %}</span>
+          <span class="nb-elo">Elo {{ f[side ~ '_elo'] }}</span>
         </div>
+        {% if side == "away" %}<div class="nb-at">@</div>{% endif %}
+        {% endfor %}
+      </a>
+      <div class="hb-bigbar">
+        <span class="nb-bb" style="width:{{ f.away_pct }}%;background:{{ f.away_colour }}">{{ f.away_tricode }} {{ f.away_pct }}%</span><span class="nb-bb" style="width:{{ f.home_pct }}%;background:{{ f.home_colour }}">{{ f.home_tricode }} {{ f.home_pct }}%</span>
+      </div>
+      <div class="nb-feature-facts">
+        {% if f.series %}<span><i class="ti ti-history" aria-hidden="true"></i>{{ f.series }}</span>{% endif %}
+        {% for code, rows in (f.injuries or {}).items() if rows %}
+        <span><i class="ti ti-first-aid-kit" aria-hidden="true"></i><b>{{ code }}</b> out/doubtful: {{ rows[:3]|map(attribute='name')|join(', ') }}{% if rows|length > 3 %} +{{ rows|length - 3 }}{% endif %}</span>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
 
-        {% set featured = hub_insights.featured_game %}
-        {% if featured %}
-        <a href="/nba/match?game_id={{ featured.game_id }}" class="nba-card hub-panel">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-                <div class="hub-panel-title">Featured matchup</div>
-                <span class="ui-data-meta">{{ featured.status_text if featured.status == 'live' else featured.tip_off_eat or 'TBD' }}</span>
+    <!-- Tonight's slate -->
+    <section class="pp-card nb-slate" aria-labelledby="nb-slate">
+      <h2 id="nb-slate" class="pp-section-title"><i class="ti ti-calendar-event" aria-hidden="true"></i>Tonight's slate <span class="pp-log-count">{{ slate|length }}</span></h2>
+      {% if slate %}
+      <div class="nb-cards">
+        {% for c in slate %}
+        <a class="nb-card" href="/nba/match?game_id={{ c.game_id }}" style="--h:{{ c.home_colour }};--a:{{ c.away_colour }}">
+          <div class="nb-card-top"><span>{{ c.tip_off_eat }}</span>{% if c.status == 'live' %}<b class="nb-livetag">LIVE {{ c.status_text }}</b>{% endif %}</div>
+          <div class="nb-card-teams">
+            {% for side in ("away", "home") %}
+            <div class="nb-card-team">
+              {{ logo(c[side ~ '_team_id'], c[side ~ '_tricode'], c[side ~ '_colour'], 34) }}
+              <strong>{{ c[side ~ '_tricode'] }}</strong>
+              <small>{% if c.espn %}{{ c.espn[side].record }}{% endif %}</small>
+              {% if c.status == 'live' %}<b class="nb-score">{{ c[side ~ '_score'] }}</b>{% endif %}
             </div>
-            <div class="featured-matchup">
-                <div class="featured-team">
-                    {{ logo(featured.away_team_id, featured.away_tricode, featured.away_colour, 42) }}
-                    <span class="featured-team-name">{{ featured.away_tricode }}</span>
-                    <span class="featured-prob" style="color:{{ featured.away_colour }}">{{ (featured.away_win_prob * 100)|round(0)|int }}%</span>
-                </div>
-                <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted,#64748b)">VS</span>
-                <div class="featured-team">
-                    {{ logo(featured.home_team_id, featured.home_tricode, featured.home_colour, 42) }}
-                    <span class="featured-team-name">{{ featured.home_tricode }}</span>
-                    <span class="featured-prob" style="color:{{ featured.home_colour }}">{{ (featured.home_win_prob * 100)|round(0)|int }}%</span>
-                </div>
-            </div>
-            <div class="ui-data-meta" style="text-align:center;margin-top:10px">Closest projected matchup · view game details</div>
+            {% endfor %}
+          </div>
+          {{ probbar(c) }}
+          <div class="nb-card-pick">Our pick: <b>{{ c.pick_code }}</b> {{ c.pick_prob }}%{% if not c.pregame_verified %} <small>(estimate)</small>{% endif %}</div>
         </a>
-        {% endif %}
+        {% endfor %}
+      </div>
+      {% else %}<p class="pp-empty">No games in the next 24 hours.</p>{% endif %}
     </section>
-    {% endif %}
+  </div>
 
-    {% if not model_info.loaded %}
-    <div class="ui-state ui-state-warning" role="status">
-        <i class="ti ti-alert-triangle ui-state-icon" aria-hidden="true"></i>
-        <div>
-            <div class="ui-state-title">NBA model unavailable</div>
-            <div class="ui-state-description">
-                Showing Elo-only probabilities. Check <code>v4_web/nba/model/</code>.
-            </div>
-        </div>
+  <!-- Last night -->
+  {% if finals %}
+  <section class="pp-card" aria-labelledby="nb-last">
+    <h2 id="nb-last" class="pp-section-title"><i class="ti ti-list-check" aria-hidden="true"></i>{{ finals_label }}: results and our calls
+      {% if night.called %}<span class="hb-score-chip">{{ night.right }}/{{ night.called }} right</span>{% endif %}</h2>
+    {% if night.upset %}{% set u = night.upset %}
+    <a class="hb-upset" href="/nba/match?game_id={{ u.game_id }}"><span class="hb-upset-tag">Biggest upset</span>
+      <strong>{{ u.away_tricode }} {{ u.away_score }}–{{ u.home_score }} {{ u.home_tricode }}</strong>
+      <span>{{ u[u.winner ~ '_tricode'] }} won; we gave them {{ 100 - u.pick_prob }}%</span></a>
+    {% endif %}
+    {% if night.performances %}
+    <div class="nb-perfs">
+      {% for p in night.performances %}
+      {% set ph = player_href(p.name) %}<a class="nb-perf" {% if ph %}href="{{ ph }}"{% endif %}>
+        {% if p.headshot %}<img src="{{ p.headshot }}" alt="" aria-hidden="true" loading="lazy">{% endif %}
+        <span><strong>{{ p.name }}</strong><small>{{ p.team }} v {{ p.opp }}</small></span>
+        <b>{{ p.value }}<small>pts</small></b>
+      </a>
+      {% endfor %}
     </div>
     {% endif %}
-
-    {% include "_nba_pregame_caveat.html" %}
-
-    <!-- ── Live strip ─────────────────────────────────────────────── -->
-    {% if live_games %}
-    <section>
-        <div class="ui-section-heading">
-            <span class="live-dot"></span> Live now
-            <span class="ui-data-meta" id="live-refresh-status">Updates every 20 seconds</span>
-        </div>
-        <div class="live-strip">
-            {% for g in live_games %}
-            <a href="/nba/match?game_id={{ g.game_id }}" class="nba-card live-card"
-               data-game-id="{{ g.game_id }}"
-               data-pregame-verified="{{ 'true' if g.pregame_verified else 'false' }}"
-               style="padding:12px 14px">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                    <span style="font-family:var(--font-mono);font-size:10px;font-weight:700;color:#C8102E">
-                        <span class="live-dot" style="width:6px;height:6px"></span>
-                        <span class="js-status">{{ g.status_text }}</span>
-                    </span>
-                    <span style="font-family:var(--font-mono);font-size:9px;color:var(--text-muted,#64748b)">
-                        upd. <span class="js-updated">—</span>
-                    </span>
-                </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                    <div style="display:flex;flex-direction:column;align-items:center;gap:4px;width:56px">
-                        {{ logo(g.away_team_id, g.away_tricode, g.away_colour) }}
-                        <span style="font-size:11px;font-weight:800">{{ g.away_tricode }}</span>
-                    </div>
-                    <div style="font-size:24px;font-weight:900;font-family:var(--font-mono);letter-spacing:-1px">
-                        <span class="js-away-score">{{ g.away_score }}</span>
-                        <span style="color:var(--text-muted,#94a3b8);font-weight:400">–</span>
-                        <span class="js-home-score">{{ g.home_score }}</span>
-                    </div>
-                    <div style="display:flex;flex-direction:column;align-items:center;gap:4px;width:56px">
-                        {{ logo(g.home_team_id, g.home_tricode, g.home_colour) }}
-                        <span style="font-size:11px;font-weight:800">{{ g.home_tricode }}</span>
-                    </div>
-                </div>
-                <div style="margin-top:12px">
-                    <div class="prob-track" style="height:10px">
-                        <div class="js-away-bar" style="width:{{ (g.away_win_prob*100)|round(0) }}%;background:{{ g.away_colour }}"></div>
-                        <div class="js-home-bar" style="width:{{ (g.home_win_prob*100)|round(0) }}%;background:{{ g.home_colour }}"></div>
-                    </div>
-                    <div class="pick">
-                        <span style="color:color-mix(in srgb, {{ g.away_colour }} 55%, var(--text-primary))">{{ g.away_tricode }} <span class="js-away-pct">{{ (g.away_win_prob*100)|round(0)|int }}</span>%</span>
-                        <span style="color:var(--text-muted,#94a3b8);font-weight:400" class="js-source">
-                            {{ 'saved pregame' if g.pregame_verified else 'live model' }}
-                        </span>
-                        <span style="color:color-mix(in srgb, {{ g.home_colour }} 55%, var(--text-primary))">{{ g.home_tricode }} <span class="js-home-pct">{{ (g.home_win_prob*100)|round(0)|int }}</span>%</span>
-                    </div>
-                </div>
-            </a>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-
-    <!-- ── Full schedule ─────────────────────────────────────────── -->
-    <section>
-        {% if showing_tomorrow %}
-        <div class="ui-state ui-state-info" role="status">
-            <i class="ti ti-calendar-event ui-state-icon" aria-hidden="true"></i>
-            <div>
-                <div class="ui-state-title">No games today</div>
-                <div class="ui-state-description">
-                    Showing tomorrow's schedule — {{ hub_date }} · tip-off times in EAT (UTC+3)
-                </div>
-            </div>
-        </div>
-        {% endif %}
-        <div class="ui-section-heading">
-            {{ hub_date }} schedule · times EAT (UTC+3)
-        </div>
-
-        {% if not all_games %}
-        <div class="ui-card ui-empty">
-            <i class="ti ti-ball-basketball" style="font-size:32px;color:var(--league-primary)" aria-hidden="true"></i>
-            <div class="ui-empty-title">No games scheduled</div>
-            <div class="ui-empty-description">
-                {% if showing_tomorrow %}
-                    Neither today nor tomorrow has NBA games on schedule yet —
-                    normal during preseason off-days. Check back soon.
-                {% else %}
-                    The scoreboard refreshes every 2 minutes. Check back on the next game day.
-                {% endif %}
-            </div>
-        </div>
-        {% else %}
-        <div class="schedule-list">
-            {% for g in live_games + upcoming_games + final_games %}
-            {% set fav_home = g.home_win_prob >= 0.5 %}
-            {% set fav_pct  = ((g.home_win_prob if fav_home else g.away_win_prob) * 100) | round(0) | int %}
-            {% set fav_tri  = g.home_tricode if fav_home else g.away_tricode %}
-            {% set fav_col  = g.home_colour if fav_home else g.away_colour %}
-            {% set left_home = g.home_conference == 'West' and g.away_conference == 'East' %}
-            {% set left_id = g.home_team_id if left_home else g.away_team_id %}
-            {% set left_tri = g.home_tricode if left_home else g.away_tricode %}
-            {% set left_colour = g.home_colour if left_home else g.away_colour %}
-            {% set left_score = g.home_score if left_home else g.away_score %}
-            {% set right_id = g.away_team_id if left_home else g.home_team_id %}
-            {% set right_tri = g.away_tricode if left_home else g.home_tricode %}
-            {% set right_colour = g.away_colour if left_home else g.home_colour %}
-            {% set right_score = g.away_score if left_home else g.home_score %}
-            {% set playing = g.status in ('live', 'final') %}
-            <a href="/nba/match?game_id={{ g.game_id }}"
-               class="nba-card sched-row {{ 'final-row' if g.status == 'final' else '' }}"
-               style="{% if g.status == 'live' %}border-color:#C8102E{% endif %}">
-
-                <div class="time">
-                    {% if g.status == 'live' %}
-                        <span style="color:#C8102E;font-weight:700">LIVE</span>
-                    {% elif g.status == 'final' %}
-                        FINAL
-                    {% elif g.tip_off_eat %}
-                        {{ g.tip_off_eat }}
-                    {% elif g.status_text and g.status_text != '0' %}
-                        {{ g.status_text }}
-                    {% else %}
-                        TBD
-                    {% endif %}
-                </div>
-
-                {{ schedule_team_side(left_id, left_tri, left_colour, left_score, 'team-side-left', playing) }}
-
-                <div class="prob-col">
-                    {% if g.pregame_verified %}
-                        {{ prob_bar(g, 9) }}
-                        <div class="pick">
-                            <span style="color:color-mix(in srgb, {{ fav_col }} 55%, var(--text-primary))">{{ fav_tri }} {{ fav_pct }}%</span>
-                            <span title="Saved at {{ g.pregame_logged_at }} UTC · {{ g.pregame_model_version }}"
-                                  style="color:var(--text-muted,#94a3b8);font-weight:400">Saved pregame</span>
-                        </div>
-                    {% else %}
-                        <span class="prob-placeholder" aria-hidden="true"></span>
-                    {% endif %}
-                </div>
-
-                {{ schedule_team_side(right_id, right_tri, right_colour, right_score, 'team-side-right', playing) }}
-
-                <div style="text-align:center">
-                    {% if g.status == 'final' %}
-                        {% if g.pregame_verified and g.pregame_correct == 1 %}
-                            <i class="ti ti-circle-check res-ok" title="Prediction correct" aria-label="Prediction correct"></i>
-                        {% elif g.pregame_verified and g.pregame_correct == 0 %}
-                            <i class="ti ti-circle-x res-bad" title="Prediction wrong" aria-label="Prediction wrong"></i>
-                        {% else %}
-                            <i class="ti ti-circle-check res-complete" title="Game finished"
-                               aria-label="Game finished"></i>
-                        {% endif %}
-                    {% else %}
-                        <i class="ti ti-chevron-right" style="color:var(--text-muted,#94a3b8)" aria-hidden="true"></i>
-                    {% endif %}
-                </div>
-            </a>
-            {% endfor %}
-        </div>
-
-        {% if final_games %}
-        {% set ns = namespace(ok=0, played=0) %}
-        {% for g in final_games %}
-            {% if g.pregame_verified and g.pregame_correct is not none %}
-                {% set ns.played = ns.played + 1 %}
-                {% if g.pregame_correct == 1 %}{% set ns.ok = ns.ok + 1 %}{% endif %}
-            {% endif %}
-        {% endfor %}
-        {% if ns.played %}
-        <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted,#64748b);margin-top:10px;text-align:right">
-            Today: {{ ns.ok }} / {{ ns.played }} verified pregame picks correct
-        </div>
-        {% endif %}
-        {% endif %}
-        {% endif %}
-    </section>
-
-    {% if tomorrow_games %}
-    <section>
-        <div class="ui-section-heading">Tomorrow's schedule · times EAT (UTC+3)</div>
-        <div class="schedule-list">
-            {% for g in tomorrow_games %}
-            {% set fav_home = g.home_win_prob >= 0.5 %}
-            {% set fav_pct = ((g.home_win_prob if fav_home else g.away_win_prob) * 100) | round(0) | int %}
-            {% set fav_tri = g.home_tricode if fav_home else g.away_tricode %}
-            {% set fav_col = g.home_colour if fav_home else g.away_colour %}
-            {% set left_home = g.home_conference == 'West' and g.away_conference == 'East' %}
-            {% set left_id = g.home_team_id if left_home else g.away_team_id %}
-            {% set left_tri = g.home_tricode if left_home else g.away_tricode %}
-            {% set left_colour = g.home_colour if left_home else g.away_colour %}
-            {% set left_score = g.home_score if left_home else g.away_score %}
-            {% set right_id = g.away_team_id if left_home else g.home_team_id %}
-            {% set right_tri = g.away_tricode if left_home else g.home_tricode %}
-            {% set right_colour = g.away_colour if left_home else g.home_colour %}
-            {% set right_score = g.away_score if left_home else g.home_score %}
-            <a href="/nba/match?game_id={{ g.game_id }}" class="nba-card sched-row">
-                <div class="time">{{ g.tip_off_eat or 'TBD' }}</div>
-                {{ schedule_team_side(left_id, left_tri, left_colour, left_score, 'team-side-left', false) }}
-                <div class="prob-col">
-                    {% if g.pregame_verified %}
-                        {{ prob_bar(g, 9) }}
-                        <div class="pick">
-                            <span style="color:color-mix(in srgb, {{ fav_col }} 55%, var(--text-primary))">{{ fav_tri }} {{ fav_pct }}%</span>
-                            <span title="Saved at {{ g.pregame_logged_at }} UTC · {{ g.pregame_model_version }}"
-                                  style="color:var(--text-muted,#94a3b8);font-weight:400">Saved pregame</span>
-                        </div>
-                    {% else %}
-                        <span class="prob-placeholder" aria-hidden="true"></span>
-                    {% endif %}
-                </div>
-                {{ schedule_team_side(right_id, right_tri, right_colour, right_score, 'team-side-right', false) }}
-                <div style="text-align:center">
-                    <i class="ti ti-chevron-right" style="color:var(--text-muted,#94a3b8)" aria-hidden="true"></i>
-                </div>
-            </a>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-
-    <!-- ── Recent results ───────────────────────────────────────── -->
-    {% if final_games %}
-    <section>
-        <div class="ui-section-heading">Recent results</div>
-        <div class="result-strip">
-            {% for g in final_games %}
-            <a href="/nba/match?game_id={{ g.game_id }}" class="nba-card result-card">
-                <div style="display:flex;justify-content:space-between;gap:8px;font-family:var(--font-mono);font-size:9px;color:var(--text-muted,#64748b)">
-                    <span>FINAL</span><span>{{ g.away_tricode }} · {{ g.home_tricode }}</span>
-                </div>
-                <div style="display:flex;justify-content:space-between;margin-top:9px;font-size:12px">
-                    <span class="result-team">{{ logo(g.away_team_id, g.away_tricode, g.away_colour, 24) }}{{ g.away_tricode }}</span>
-                    <strong>{{ g.away_score }}</strong>
-                </div>
-                <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:12px">
-                    <span class="result-team">{{ logo(g.home_team_id, g.home_tricode, g.home_colour, 24) }}{{ g.home_tricode }}</span>
-                    <strong>{{ g.home_score }}</strong>
-                </div>
-            </a>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-
-    <!-- ── Playoff picture and streaks ──────────────────────────── -->
-    {% if standings_available %}
-    <section class="hub-grid">
-        <div class="nba-card hub-panel">
-            <div class="hub-panel-title">Playoff picture</div>
-            <div class="picture-columns" style="margin-top:12px">
-                {% for conference in ('East', 'West') %}
-                <div class="picture-column">
-                    <div class="picture-heading"><span>{{ conference }}</span><span class="ui-data-meta">Top 10</span></div>
-                    {% for label, rows in (('Playoff', hub_insights.playoff_picture[conference].playoff), ('Play-in', hub_insights.playoff_picture[conference].play_in)) %}
-                    <div class="picture-band">
-                        <div class="picture-band-label">{{ label }}</div>
-                        {% for row in rows %}
-                        <div class="picture-team">
-                            {{ logo(row.team_id, row.tricode, '#ffffff', 22) }}
-                            <span>{{ row.rank }}. {{ row.tricode }}</span>
-                            <small>{{ row.wins }}-{{ row.losses }}</small>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% endfor %}
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-
-        <div class="nba-card hub-panel">
-            <div class="hub-panel-title">Form & streaks</div>
-            <div class="streak-card">
-                {% if hub_insights.hottest_team %}
-                {% set hot = hub_insights.hottest_team %}
-                <div class="insight-row">
-                    <div class="streak-feature" style="flex:1">
-                        <div class="streak-emblem win" aria-hidden="true"><i class="ti ti-flame"></i></div>
-                        <div>
-                            <div class="streak-team">
-                                {{ logo(hot.team_id, hot.tricode, '#ffffff', 25) }}
-                                {{ hot.tricode }}
-                            </div>
-                            <div class="streak-label">{{ hot.streak[1:]|int }}-game winning streak</div>
-                        </div>
-                        <div class="streak-dots" aria-label="{{ hot.streak[1:]|int }} wins in a row">
-                            {% for _ in range([hot.streak[1:]|int, 8]|min) %}<span class="streak-dot win"></span>{% endfor %}
-                        </div>
-                    </div>
-                </div>
-                {% endif %}
-                {% if hub_insights.coldest_team %}
-                {% set cold = hub_insights.coldest_team %}
-                <div class="insight-row">
-                    <div class="streak-feature" style="flex:1">
-                        <div class="streak-emblem loss" aria-hidden="true"><i class="ti ti-snowflake"></i></div>
-                        <div>
-                            <div class="streak-team">
-                                {{ logo(cold.team_id, cold.tricode, '#ffffff', 25) }}
-                                {{ cold.tricode }}
-                            </div>
-                            <div class="streak-label">{{ cold.streak[1:]|int }}-game losing streak</div>
-                        </div>
-                        <div class="streak-dots" aria-label="{{ cold.streak[1:]|int }} losses in a row">
-                            {% for _ in range([cold.streak[1:]|int, 8]|min) %}<span class="streak-dot loss"></span>{% endfor %}
-                        </div>
-                    </div>
-                </div>
-                {% endif %}
-                {% set watch = hub_insights.upset_watch %}
-                {% if watch %}
-                {% set favourite_home = watch.home_win_prob >= watch.away_win_prob %}
-                <div class="insight-row">
-                    <span>Strongest favourite</span>
-                    <strong>{{ watch.home_tricode if favourite_home else watch.away_tricode }} {{ ((watch.home_win_prob if favourite_home else watch.away_win_prob) * 100)|round(0)|int }}%</strong>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-    </section>
-    {% endif %}
-
-    <!-- ── Standings ──────────────────────────────────────────────── -->
-    {% if standings_available %}
-    <section>
-        <div class="ui-section-heading">
-            <span>Conference standings</span>
-            <div style="display:flex;gap:8px;margin-left:auto">
-                <button type="button" onclick="switchConf('East', this)" class="ui-button conf-btn active"
-                        aria-pressed="true">East</button>
-                <button type="button" onclick="switchConf('West', this)" class="ui-button conf-btn"
-                        aria-pressed="false">West</button>
-            </div>
-        </div>
-        {% for conference in ('East', 'West') %}
-        <div id="{{ conference|lower }}-standings" class="standings-card"
-             {% if conference != 'East' %}hidden{% endif %}>
-            <div class="standings-scroll">
-                <table class="standings-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">#</th>
-                            <th scope="col">Team</th>
-                            <th scope="col">W</th>
-                            <th scope="col">L</th>
-                            <th scope="col">PCT</th>
-                            <th scope="col">GB</th>
-                            <th scope="col">CONF</th>
-                            <th scope="col">DIV</th>
-                            <th scope="col">STRK</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in standings[conference] %}
-                        <tr>
-                            <td class="standings-rank">{{ row.rank }}</td>
-                            <td>
-                                <a href="/nba/team/{{ row.team_id }}" class="standings-team">
-                                    <img src="{{ url_for('static', path='logos/nba/' ~ row.team_id ~ '.svg') }}"
-                                         alt="" loading="lazy"
-                                         onerror="this.style.display='none'">
-                                    <span>{{ row.team }}</span>
-                                    <small>{{ row.tricode }}</small>
-                                </a>
-                            </td>
-                            <td class="standings-number">{{ row.wins }}</td>
-                            <td class="standings-number">{{ row.losses }}</td>
-                            <td class="standings-number">{{ "%.3f"|format(row.win_pct) }}</td>
-                            <td class="standings-number">{{ row.games_behind if row.games_behind not in (0, '0', None) else '—' }}</td>
-                            <td class="standings-number">{{ row.conference_record }}</td>
-                            <td class="standings-number">{{ row.division_record }}</td>
-                            <td class="standings-streak {{ 'win' if row.streak.startswith('W') else 'loss' if row.streak.startswith('L') else '' }}">
-                                {{ row.streak }}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        {% endfor %}
-    </section>
-    {% else %}
-    <section>
-        <div class="ui-section-heading">Conference standings</div>
-        <div class="ui-state ui-state-error" role="status">
-            <i class="ti ti-table-off ui-state-icon" aria-hidden="true"></i>
-            <div>
-                <div class="ui-state-title">Standings unavailable</div>
-                <div class="ui-state-description">
-                    Conference standings could not be loaded right now. Please try again later.
-                </div>
-            </div>
-        </div>
-    </section>
-    {% endif %}
-
-    <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted,#94a3b8);text-align:center">
-        Pregame odds = Elo with +100 home advantage · Live odds = WinProbNet V3 (16 features, T={{ "%.3f"|format(model_info.temperature) if model_info.temperature else "—" }})
+    <div class="nb-finals">
+      {% for c in finals %}
+      <a class="nb-final" href="/nba/match?game_id={{ c.game_id }}">
+        <span class="hb-call hb-call-{{ 'right' if c.right else 'wrong' if c.right is not none else 'none' }}">{{ '✓' if c.right else '✗' if c.right is not none else '·' }}</span>
+        <table class="nb-line" aria-label="Score by quarter">
+          {% for side in ("away", "home") %}
+          <tr class="{% if c.winner == side %}nb-won{% endif %}">
+            <th>{{ logo(c[side ~ '_team_id'], c[side ~ '_tricode'], c[side ~ '_colour'], 22) }} {{ c[side ~ '_tricode'] }}</th>
+            {% if c.espn %}{% for q in c.espn[side].quarters %}<td>{{ q }}</td>{% endfor %}{% endif %}
+            <td class="nb-tot">{{ c[side ~ '_score'] }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+        <span class="nb-final-foot">{% if c.top_scorer %}{{ c.top_scorer.short }} {{ c.top_scorer.value }} pts · {% endif %}our pick {{ c.pick_code }} {{ c.pick_prob }}%</span>
+      </a>
+      {% endfor %}
     </div>
-</div>
+  </section>
+  {% endif %}
 
-<script>
-// ── Live card polling — /nba/live/{game_id} every 20s ─────────────
-(function () {
-    const dataStatus = document.getElementById('nba-data-status');
-    const loadedAt = document.getElementById('nba-loaded-at');
-    const liveStatus = document.getElementById('live-refresh-status');
-    const eatTime = () => new Date().toLocaleTimeString('en-GB', {
-        hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Nairobi'
-    });
-    if (loadedAt) loadedAt.textContent = eatTime();
+  <!-- Night in shots -->
+  {% if chart and top %}
+  <section class="nb-shots" style="--tc:{{ top.colour or '#c8102e' }}" aria-labelledby="nb-shots">
+    <div class="nb-shots-text">
+      <h2 id="nb-shots" class="hb-h2">Night in shots</h2>
+      <p class="nb-shots-name">{% set th = player_href(top.name) %}{% if th %}<a href="{{ th }}">{{ top.name }}</a>{% else %}{{ top.name }}{% endif %}</p>
+      <p class="nb-shots-line">{{ top.value }} points · {{ top.team }} v {{ top.opp }}</p>
+      <dl class="nb-shots-stats">
+        <div><dt>Field goals</dt><dd>{{ chart.made }}/{{ chart.attempts }}</dd></div>
+        <div><dt>Threes</dt><dd>{{ chart.threes_made }}/{{ chart.threes }}</dd></div>
+        <div><dt>FG%</dt><dd>{{ (100 * chart.made / chart.attempts)|round|int }}%</dd></div>
+      </dl>
+      <p class="pp-note">Every shot from the field, placed where it was taken (ESPN play-by-play). Filled: made; hollow: missed. Free throws not shown.</p>
+    </div>
+    <figure class="nb-court">
+      <svg viewBox="-1 -1 52 49" role="img" aria-label="Shot chart: {{ chart.made }} made of {{ chart.attempts }} shots">
+        <rect x="0" y="0" width="50" height="47" class="nb-floor"/>
+        <rect x="17" y="0" width="16" height="19" class="nb-paint"/>
+        <circle cx="25" cy="19" r="6" class="nb-ln"/>
+        <path d="M3,0 L3,14 A23.75,23.75 0 0 0 47,14 L47,0" class="nb-ln nb-three"/>
+        <path d="M21,5.25 A4,4 0 0 0 29,5.25" class="nb-ln"/>
+        <line x1="22" y1="4" x2="28" y2="4" class="nb-ln nb-board"/>
+        <circle cx="25" cy="5.25" r="0.75" class="nb-rim"/>
+        <path d="M19,47 A6,6 0 0 1 31,47" class="nb-ln"/>
+        {% for p in chart.points %}
+        {% if p.made %}<circle cx="{{ p.x }}" cy="{{ p.y }}" r="0.75" class="nb-made"><title>{{ p.title }}</title></circle>
+        {% else %}<circle cx="{{ p.x }}" cy="{{ p.y }}" r="0.6" class="nb-miss"><title>{{ p.title }}</title></circle>{% endif %}
+        {% endfor %}
+      </svg>
+    </figure>
+  </section>
+  {% endif %}
 
-    const cards = document.querySelectorAll('.live-card[data-game-id]');
-    if (!cards.length) {
-        // No live games: reload every 2 min so games that tip off appear in the strip
-        {% if upcoming_games or tomorrow_games %}setTimeout(() => location.reload(), 120000);{% endif %}
-        return;
-    }
+  <div class="nb-row">
+    <!-- Power rankings -->
+    <section class="pp-card" aria-labelledby="nb-power">
+      <h2 id="nb-power" class="pp-section-title"><i class="ti ti-chart-bar" aria-hidden="true"></i>Power rankings · our Elo</h2>
+      <ol class="nb-power">
+        {% for r in power %}
+        <li>
+          <span class="nb-rank">{{ r.power }}</span>
+          {{ logo(r.team_id, r.tricode, none, 24) }}
+          <a href="/nba/team/{{ r.team_id }}">{{ r.city }} {{ r.team }}</a>
+          <span class="nb-elo-bar"><span style="width:{{ r.width }}%"></span></span>
+          <b>{{ r.elo }}</b>
+          <small>{{ r.wins }}-{{ r.losses }} · {{ r.streak }}</small>
+        </li>
+        {% endfor %}
+      </ol>
+      <p class="pp-note">Elo is our rating of team strength, updated after every result.</p>
+      {% with caveat_compact = true %}
+{% include "_nba_pregame_caveat.html" %}
+      {% endwith %}
+    </section>
 
-    async function pollCard(card) {
-        const id = card.dataset.gameId;
-        try {
-            const r = await fetch(`/nba/live/${id}`);
-            if (!r.ok) return;
-            const d = await r.json();
-            const hp = Math.round(d.home_win_prob * 100);
-            const q  = sel => card.querySelector(sel);
+    <!-- League leaders -->
+    <section class="pp-card" aria-labelledby="nb-leaders">
+      <h2 id="nb-leaders" class="pp-section-title"><i class="ti ti-trophy" aria-hidden="true"></i>League leaders</h2>
+      {% if leaders %}
+      <div class="nb-leaders">
+        {% for cat in leaders %}
+        <div class="nb-leader-cat">
+          <h3 class="pp-sub">{{ cat.label }}</h3>
+          <ol>
+            {% for r in cat.rows %}
+            <li>{% if loop.first and r.headshot %}<img src="{{ r.headshot }}" alt="" aria-hidden="true" loading="lazy">{% endif %}
+              {% set rh = player_href(r.name) %}{% if rh %}<a href="{{ rh }}">{{ r.name }}</a>{% else %}<span>{{ r.name }}</span>{% endif %}<small>{{ r.team or '' }}</small><b>{{ r.value }}</b></li>
+            {% endfor %}
+          </ol>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="pp-note">Per-game averages, qualified players (ESPN).</p>
+      {% else %}<p class="pp-empty">Leaders load on the next visit.</p>{% endif %}
+    </section>
+  </div>
 
-            q('.js-home-score').textContent = d.home_score;
-            q('.js-away-score').textContent = d.away_score;
-            q('.js-status').textContent     = d.status === 'final' ? 'Final' : d.status_text;
-            q('.js-home-bar').style.width   = hp + '%';
-            q('.js-away-bar').style.width   = (100 - hp) + '%';
-            q('.js-home-pct').textContent   = hp;
-            q('.js-away-pct').textContent   = 100 - hp;
-            q('.js-source').textContent = d.source === 'neural_net'
-                ? 'live model'
-                : card.dataset.pregameVerified === 'true'
-                    ? 'saved pregame'
-                    : 'live model';
-            q('.js-updated').textContent    = new Date().toLocaleTimeString('en-GB',
-                { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Nairobi' });
-            if (liveStatus) {
-                liveStatus.textContent = `Last checked ${eatTime()} EAT`;
-                liveStatus.dataset.state = '';
-            }
+  <!-- Standings side by side -->
+  <section class="nb-standings" aria-label="Conference standings">
+    {% for conf in ("East", "West") %}
+    <div class="pp-card">
+      <h2 class="pp-section-title"><i class="ti ti-list-numbers" aria-hidden="true"></i>{{ conf }}ern Conference</h2>
+      <div class="pp-table-wrap">
+        <table class="pp-table nb-table">
+          <thead><tr><th>#</th><th>Team</th><th>W</th><th>L</th><th>PCT</th><th>GB</th><th>Conf</th><th>Strk</th></tr></thead>
+          <tbody>
+            {% for r in standings[conf] %}
+            <tr class="{% if r.rank <= 6 %}nb-in{% elif r.rank <= 10 %}nb-playin{% endif %}">
+              <td class="nb-pos">{{ r.rank }}</td>
+              <td><a class="pp-table-team" href="/nba/team/{{ r.team_id }}">{{ logo(r.team_id, r.tricode, none, 22) }}{{ r.city }} {{ r.team }}</a></td>
+              <td>{{ r.wins }}</td><td>{{ r.losses }}</td><td>{{ '%.3f'|format(r.win_pct)|replace('0.', '.', 1) }}</td>
+              <td>{{ r.games_behind if r.games_behind else '–' }}</td><td>{{ r.conference_record }}</td>
+              <td class="{% if (r.streak or '').startswith('W') %}nb-w{% else %}nb-l{% endif %}">{{ r.streak }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="nb-zones"><span class="nb-z-in">1–6 playoffs</span><span class="nb-z-pi">7–10 play-in</span></p>
+    </div>
+    {% endfor %}
+  </section>
 
-            if (d.status === 'final') {
-                card.style.borderColor = 'var(--border)';
-                card.dataset.done = '1';
-            }
-        } catch (e) {
-            if (liveStatus) {
-                liveStatus.textContent = 'Live update unavailable · showing last known score';
-                liveStatus.dataset.state = 'stale';
-            }
-            if (dataStatus) dataStatus.dataset.state = 'stale';
-        }
-    }
-
-    function pollAll() {
-        cards.forEach(c => { if (!c.dataset.done) pollCard(c); });
-    }
-    pollAll();
-    setInterval(pollAll, 20000);
-})();
-</script>
-
-<script>
-function switchConf(conf, btn) {
-    document.getElementById('east-standings').hidden = conf !== 'East';
-    document.getElementById('west-standings').hidden = conf !== 'West';
-    
-    document.querySelectorAll('.conf-btn').forEach(b => {
-        b.classList.remove('active');
-        b.setAttribute('aria-pressed', 'false');
-    });
-    if (btn) {
-        btn.classList.add('active');
-        btn.setAttribute('aria-pressed', 'true');
-    }
-}
-</script>
-
+  <p class="pp-sources">Schedule, scores and standings: NBA.com. Records, quarter scores, leaders, injuries and shots: ESPN. Odds and Elo: Melios Dira models. Page built {{ updated }}. <a href="/data-sources">About our data</a></p>
+</main>
+<script src="{{ url_for('static', path='deferred.js') }}?v=20261202-2" defer></script>
 {% endblock %}

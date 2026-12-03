@@ -1,7 +1,17 @@
 {# Interim notice while the NBA pregame Elo model is under review.
    Controlled by NBA_PREGAME_CAVEAT in constants.py; remove it only when a
    corrected pregame model has passed the Phase 7 promotion gates. #}
-{% if nba_pregame_caveat %}
+{% if nba_pregame_caveat and caveat_compact|default(false) %}
+{# Compact form for the NBA hub (owner decision D5, 2026-12-03): the same
+   notice as a slim note under the power rankings, with a chip on the
+   "Our record" tile, instead of the full-width banner. #}
+<p class="nb-caveat" role="note" data-testid="nba-pregame-caveat" id="nb-calibration">
+    <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+    <span><b>Pregame odds under review.</b> Elo is our rating of team strength and drives the pregame odds. This season
+    those odds have been over-confident: favourites have won less often than the percentages suggest. Treat them as
+    rough indicators while the rating model is corrected. Live in-game probabilities come from a separate model.</span>
+</p>
+{% elif nba_pregame_caveat %}
 <div class="ui-state ui-state-warning" role="note" data-testid="nba-pregame-caveat">
     <i class="ti ti-alert-triangle ui-state-icon" aria-hidden="true"></i>
     <div>

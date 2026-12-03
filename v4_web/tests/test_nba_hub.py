@@ -129,3 +129,76 @@ class SeasonSummaryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RouteTests(unittest.TestCase):
+    def test_nba_and_nba_slash_both_reach_the_hub(self):
+        from routes import nba as nba_routes
+        hubs = [r for r in nba_routes.router.routes if getattr(r, "endpoint", None) is nba_routes.nba_hub]
+        self.assertEqual(sorted(r.path for r in hubs), ["", "/"])
+        helpers = [r for r in nba_routes.router.routes if getattr(r, "name", "").startswith("_")]
+        self.assertEqual(helpers, [])   # no private helper may be registered as a route
+
+
+class ScoreboardV3SidesTests(unittest.TestCase):
+    """The 2026-12-03 bug: LineScore listed the home team first and the
+    parser assumed away first, swapping home and away."""
+
+    def board(self, rows):
+        import pandas as pd
+
+        class Frame:
+            def __init__(self, df):
+                self.df = df
+
+            def get_data_frame(self):
+                return self.df
+        header = pd.DataFrame([{"gameId": "1", "gameCode": "20261202/MEMDET", "gameStatus": 3, "gameStatusText": "Final",
+                                "period": 4, "gameClock": "", "gameTimeUTC": "2026-12-03T00:00:00Z"}])
+        return type("Board", (), {"game_header": Frame(header), "line_score": Frame(pd.DataFrame(rows))})()
+
+    def test_sides_come_from_the_game_code_not_row_order(self):
+        from nba_api_client import _parse_scoreboardv3
+        det = {"gameId": "1", "teamId": 1610612765, "teamTricode": "DET", "teamName": "Pistons", "teamCity": "Detroit", "score": 97}
+        mem = {"gameId": "1", "teamId": 1610612763, "teamTricode": "MEM", "teamName": "Grizzlies", "teamCity": "Memphis", "score": 89}
+        for order in ([det, mem], [mem, det]):
+            game = _parse_scoreboardv3(self.board(order))[0]
+            self.assertEqual((game["home_tricode"], game["away_tricode"]), ("DET", "MEM"))
+            self.assertEqual((game["home_score"], game["away_score"]), (97, 89))
+
+
+class LogResultOrientationTests(unittest.TestCase):
+    def test_scores_follow_the_logged_rows_teams(self):
+        import nba_predictions
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE predictions (id INTEGER PRIMARY KEY, league TEXT, game_id TEXT, home_team_id INTEGER, "
+                     "away_team_id INTEGER, home_win_prob REAL, away_win_prob REAL, pregame_logged_at TEXT, "
+                     "game_time_utc TEXT, home_score INTEGER, away_score INTEGER, correct INTEGER, brier REAL)")
+        # Logged the old (swapped) way: MEM (763) as home with 67%.
+        conn.execute("INSERT INTO predictions (league, game_id, home_team_id, away_team_id, home_win_prob, away_win_prob, "
+                     "pregame_logged_at, game_time_utc) VALUES ('nba', 'g1', 763, 765, 0.67, 0.33, "
+                     "'2026-12-02T20:00:00+00:00', '2026-12-03T00:00:00+00:00')")
+        old = nba_predictions._db
+        nba_predictions._db = conn
+        try:
+            # Correct scoreboard: DET (765) home 97, MEM 89.
+            self.assertTrue(nba_predictions.log_result("g1", 97, 89, home_team_id=765))
+        finally:
+            nba_predictions._db = old
+        hs, as_, correct = conn.execute("SELECT home_score, away_score, correct FROM predictions").fetchone()
+        self.assertEqual((hs, as_), (89, 97))      # stored in the row's orientation: MEM 89, DET 97
+        self.assertEqual(correct, 0)               # we backed MEM, MEM lost
+
+
+class SavedPickOrientationTests(unittest.TestCase):
+    def test_saved_pick_follows_team_identity(self):
+        from unittest import mock
+        from routes import nba as nba_routes
+        saved = {"home_team_id": 763, "away_team_id": 765, "home_win_prob": 0.67, "away_win_prob": 0.33,
+                 "pregame_logged_at": "x", "correct": 0}
+        with mock.patch.object(nba_routes.pred_log, "get_prediction", return_value=saved), \
+                mock.patch.object(nba_routes.pred_log, "is_verified_pregame", return_value=True):
+            game = nba_routes._apply_saved_pregame({"game_id": "g", "home_team_id": 765, "away_team_id": 763})
+            same = nba_routes._apply_saved_pregame({"game_id": "g", "home_team_id": 763, "away_team_id": 765})
+        self.assertEqual((game["home_win_prob"], game["away_win_prob"]), (0.33, 0.67))   # MEM (away) keeps its 67%
+        self.assertEqual((same["home_win_prob"], same["away_win_prob"]), (0.67, 0.33))

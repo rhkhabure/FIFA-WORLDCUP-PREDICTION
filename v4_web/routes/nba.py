@@ -89,6 +89,14 @@ templates = Jinja2Templates(
 )
 templates.env.globals["nba_pregame_caveat"] = NBA_PREGAME_CAVEAT
 
+
+def _player_href(name):
+    from nba_hub_view import player_href
+    return player_href(name)
+
+
+templates.env.globals["player_href"] = _player_href
+
 # ── Module-level refs (set by nba_setup() from main.py lifespan) ─────────────
 _model: NBAModel | None = None
 _db    = None   # predictions SQLite connection (same as football, league='nba')
@@ -202,8 +210,16 @@ def _apply_saved_pregame(game: dict) -> dict:
     verified = pred_log.is_verified_pregame(prediction)
     if verified:
         home_prob = float(prediction["home_win_prob"])
+        away_prob = float(prediction["away_win_prob"])
+        # Rows logged before 2026-12-03 have home and away swapped (the
+        # ScoreboardV3 row-order bug): orient the saved pick by team id so it
+        # is shown for the team it was made for.
+        if (prediction.get("home_team_id") is not None and game.get("home_team_id") is not None
+                and str(prediction["home_team_id"]) == str(game.get("away_team_id"))
+                and str(prediction["home_team_id"]) != str(game.get("home_team_id"))):
+            home_prob, away_prob = away_prob, home_prob
         game["home_win_prob"] = home_prob
-        game["away_win_prob"] = float(prediction["away_win_prob"])
+        game["away_win_prob"] = away_prob
         game["pregame_model_version"] = prediction.get("model_version")
     game["pregame_verified"] = verified
     game["pregame_logged_at"] = (
@@ -649,87 +665,152 @@ def _build_game_flow(actions: list[dict], home_team_id: int) -> dict:
 # PAGE ROUTES
 # ─────────────────────────────────────────────────────────────────────────────
 
-@router.get("", response_class=HTMLResponse)
-@router.get("/", response_class=HTMLResponse)
-async def nba_hub(request: Request):
-    """
-    /nba — today's games hub.
-    Shows live game strip + full day schedule with pregame win probabilities.
-    """
-    today_games_raw = get_today_scoreboard()
-    tomorrow_games_raw = get_tomorrow_scoreboard()
-    showing_tomorrow = not today_games_raw
+def _past_game(game: dict) -> dict:
+    """A finished game for the hub: our saved pre-game pick if there is one,
+    else the model's estimate, without logging anything (it is past)."""
+    ht, at = nba_team(game.get("home_team_id")), nba_team(game.get("away_team_id"))
+    pregame = {"home_win_prob": 0.5, "away_win_prob": 0.5}
+    if _model and _model.loaded and game.get("home_team_id") and game.get("away_team_id"):
+        pregame = _model.predict_pregame(game["home_team_id"], game["away_team_id"])
+    return _apply_saved_pregame({
+        **game, "home_colour": ht.get("primary", "#6b7280"), "away_colour": at.get("primary", "#6b7280"),
+        "home_full": f"{ht.get('city', '')} {ht.get('name', '')}".strip(),
+        "away_full": f"{at.get('city', '')} {at.get('name', '')}".strip(),
+        "home_win_prob": pregame["home_win_prob"], "away_win_prob": pregame["away_win_prob"],
+        "tip_off_eat": to_eat(game.get("game_time_utc", "")),
+    })
 
-    # Off-day fallback: keep the primary schedule useful when today is empty.
-    games_raw = today_games_raw or tomorrow_games_raw
 
-    games = [_enrich_game(g) for g in games_raw]
-    next_day_games = (
-        [] if showing_tomorrow
-        else [_enrich_game(g) for g in tomorrow_games_raw]
-    )
-    live  = [g for g in games if g["status"] == "live"]
-    pre   = [g for g in games if g["status"] == "pre"]
-    final = [g for g in games if g["status"] == "final"]
+def _espn_for(games: list[dict]) -> dict:
+    """ESPN extras per NBA.com game id (matched by tricodes and US date)."""
+    import espn_nba
 
-    results_changed = False
-    for game in final:
-        if game.get("home_score") is not None and game.get("away_score") is not None:
-            results_changed = pred_log.log_result(
-                str(game["game_id"]),
-                int(game["home_score"]),
-                int(game["away_score"]),
-            ) or results_changed
+    by_date: dict[str, list] = {}
+    out = {}
+    for g in games:
+        date = espn_nba.us_date(g.get("game_time_utc"))
+        if not date:
+            continue
+        if date not in by_date:
+            try:
+                by_date[date] = espn_nba.scoreboard(date) or []
+            except Exception:
+                by_date[date] = []
+        found = espn_nba.match(g, by_date[date])
+        if found:
+            out[str(g.get("game_id"))] = found
+    return out
+
+
+def _nba_hub_context() -> dict:
+    """Everything the redesigned NBA hub shows (NBA hub plan N2/N3)."""
+    import espn_nba
+    import hub_view
+    import nba_hub_view as view
+
+    now = datetime.now(timezone.utc)
+    today_raw, tomorrow_raw = get_today_scoreboard(), get_tomorrow_scoreboard()
+    today = [_enrich_game(g) for g in today_raw]
+    tomorrow = [_enrich_game(g) for g in tomorrow_raw]
+    # Log results for finished games, as the old hub did (keeps Elo current).
+    changed = False
+    for game in today:
+        if game["status"] == "final" and game.get("home_score") is not None:
+            changed = pred_log.log_result(str(game["game_id"]), int(game["home_score"]),
+                                          int(game["away_score"]), game.get("home_team_id")) or changed
             game.update(_apply_saved_pregame(game))
-    if results_changed:
+    if changed:
         try:
             _refresh_nba_elo()
         except Exception:
             log.exception("NBA Elo result update failed after hub result logging")
+    finals = [g for g in today if g["status"] == "final"]
+    finals_label = "Last night"
+    if not finals:
+        finals = [_past_game(g) for g in get_yesterday_scoreboard() if g.get("status") == "final"]
+        finals_label = "Previous game day"
+    upcoming = [g for g in today + tomorrow if g["status"] in ("pre", "live")]
+    espn = _espn_for(upcoming + finals)
+    slate = [view.card(g, espn.get(str(g["game_id"]))) for g in upcoming]
+    final_cards = [view.card(g, espn.get(str(g["game_id"]))) for g in finals]
+    elo = (lambda tid: _model.get_elo(tid)) if _model else (lambda tid: 1500.0)
 
-    d = datetime.now(EAT).date() + (timedelta(days=1) if showing_tomorrow else timedelta())
-    hub_date = d.strftime("%A %b ") + str(d.day)
+    featured = view.game_of_the_night(slate, elo)
+    if featured and featured.get("espn"):
+        extra = espn_nba.summary(featured["espn"]["id"], block=False)
+        featured["injuries"] = (extra or {}).get("injuries", {})
+        featured["series"] = (extra or {}).get("series")
+    top = view.top_scorer(final_cards)
+    chart = None
+    if top and top.get("event"):
+        extra = espn_nba.summary(top["event"])
+        chart = view.shot_chart((extra or {}).get("shots", []), top["id"]) if extra else None
+
+    standings = get_conference_standings()
+    season_start = f"{now.year if now.month >= 10 else now.year - 1}-10-01"
+    record = pred_log.season_summary(season_start)
+    live = [c for c in slate if c["status"] == "live"]
+    pre = [c for c in slate if c["status"] == "pre"]
+    try:
+        football = hub_view.football_today(now)
+    except Exception:
+        football = None
     now_eat = datetime.now(EAT)
-    season_start = now_eat.year if now_eat.month >= 10 else now_eat.year - 1
-    playoff_start = datetime(season_start + 1, 4, 17, tzinfo=EAT)
-    regular_season_end = datetime(season_start + 1, 4, 11, tzinfo=EAT)
-    play_in_end = datetime(season_start + 1, 4, 16, tzinfo=EAT)
-    if now_eat < regular_season_end:
-        season_status = "Regular season"
-    elif now_eat < playoff_start:
-        season_status = "Play-in tournament"
-    elif now_eat < datetime(season_start + 1, 6, 30, tzinfo=EAT):
-        season_status = "Playoffs"
-    else:
-        season_status = "Off-season"
+    season_start_year = now_eat.year if now_eat.month >= 10 else now_eat.year - 1
+    play_in = datetime(season_start_year + 1, 4, 14, tzinfo=EAT)
+    race = view.playoff_race(standings)
+    return {
+        "now_eat": now_eat.strftime("%A %d %B"),
+        "live": live, "pre": pre, "slate": slate, "finals": final_cards, "finals_label": finals_label,
+        "night": view.last_night(final_cards), "featured": featured, "top": top, "chart": chart,
+        "record": record, "race": race, "closest_race": min(race, key=lambda r: abs(r["gap"]), default=None),
+        "days_to_play_in": max(0, (play_in - now_eat).days),
+        "power": view.power_rankings(standings, elo), "standings": standings,
+        "leaders": espn_nba.leaders(block=False), "football": football,
+        "first_tip": pre[0]["tip_off_eat"] if pre else None, "last_tip": pre[-1]["tip_off_eat"] if pre else None,
+        "strongest": max(pre, key=lambda c: c["pick_prob"], default=None),
+        "model_info": _model.info() if _model else {},
+        "updated": now_eat.strftime("%d %b %Y, %H:%M EAT"),
+    }
 
-    standings = await run_in_threadpool(get_conference_standings)
-    hub_insights = _build_hub_insights(games, standings)
 
+@router.get("", response_class=HTMLResponse)
+@router.get("/", response_class=HTMLResponse)
+async def nba_hub(request: Request):
+    """/nba — the NBA hub (NBA hub plan): tiles, live strip, game of the
+    night, tonight's slate, last night, night in shots, power rankings,
+    standings and league leaders."""
+    ctx = await run_in_threadpool(_nba_hub_context)
     return templates.TemplateResponse(
-        request=request,
-        name="nba_hub.html",
-        context={
-            "live_games":     live,
-            "upcoming_games": pre,
-            "final_games":    final,
-            "tomorrow_games": next_day_games,
-            "all_games":      games,
-            "showing_tomorrow": showing_tomorrow,
-            "model_info":     _model.info() if _model else {},
-            "sport":          "nba",
-            "topbar_title":   "NBA · Today",
-            "live_count":     len(live),
-            "title":          "NBA Hub",
-            "standings":      standings,
-            "standings_available": bool(
-                standings and any(standings.get(conf) for conf in ("East", "West"))
-            ),
-            "playoff_target": playoff_start.isoformat(),
-            "season_status": season_status,
-            "hub_insights": hub_insights,
-        },
+        request=request, name="nba_hub.html",
+        context={"request": request, "sport": "nba", "topbar_title": "NBA · Today", "title": "NBA Hub",
+                 "live_count": len(ctx["live"]), **ctx},
     )
+
+
+@router.get("/hub/live", response_class=HTMLResponse)
+async def nba_hub_live(request: Request):
+    """The hub's live strip, polled every 30 s while games are live."""
+    import nba_hub_view as view
+
+    games = [_enrich_game(g) for g in await run_in_threadpool(get_today_scoreboard)]
+    games += [_enrich_game(g) for g in await run_in_threadpool(get_tomorrow_scoreboard)]
+    live_games = [g for g in games if g["status"] == "live"]
+    espn = await run_in_threadpool(_espn_for, live_games)
+    cards = [view.card(g, espn.get(str(g["game_id"]))) for g in live_games]
+    for c in cards:
+        try:
+            # Same inputs as the match page's live poll (feature Elo, playoff flag).
+            inputs = _model.live_inputs(str(c["game_id"]), c["home_team_id"], c["away_team_id"]) if _model else None
+            snap = (build_live_snapshot(str(c["game_id"]), home_elo=inputs["home_elo"], away_elo=inputs["away_elo"],
+                                        is_playoffs=inputs["is_playoffs"]) if inputs else None)
+            c["live_prob"] = (round(100 * _model.predict_live(snap)["home_win_prob"])
+                              if snap and _model.loaded else None)
+        except Exception:
+            c["live_prob"] = None
+    return templates.TemplateResponse(request=request, name="partials/nba_hub_live.html",
+                                      context={"request": request, "live": cards},
+                                      headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/match", response_class=HTMLResponse)
@@ -781,6 +862,7 @@ async def nba_match(
             str(game_id),
             int(game["home_score"]),
             int(game["away_score"]),
+            game.get("home_team_id"),
         )
         enriched = _apply_saved_pregame(enriched)
     ht_id    = game.get("home_team_id")
@@ -1543,7 +1625,7 @@ async def nba_live_poll(game_id: str, game_date: str = ""):
 
     # When a game goes final, fill in the result
     if game_status == "final":
-        if pred_log.log_result(game_id, home_score, away_score):
+        if pred_log.log_result(game_id, home_score, away_score, ht_id):
             try:
                 _refresh_nba_elo()
             except Exception:
