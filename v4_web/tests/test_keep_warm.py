@@ -14,9 +14,10 @@ class KeepWarmTests(unittest.TestCase):
     def test_warm_renders_home_and_la_liga_caches(self):
         with mock.patch.object(main, "hub") as hub, \
                 mock.patch("bbs.get_today_matches") as today, \
-                mock.patch("bbs.get_upcoming_fixtures") as upcoming,                 mock.patch("nba_api_client.get_today_scoreboard") as nba_today,                 mock.patch("nba_api_client.get_tomorrow_scoreboard"):
+                mock.patch("bbs.get_upcoming_fixtures") as upcoming,                 mock.patch("nba_api_client.get_today_scoreboard") as nba_today,                 mock.patch("nba_api_client.get_tomorrow_scoreboard"),                 mock.patch("routes.nba._nba_hub_context") as nba_hub:
             main.warm_page_caches()
         nba_today.assert_called_once()
+        nba_hub.assert_called_once()        # the NBA hub is kept warm too (NBA hub plan N4)
         self.assertEqual(hub.call_count, 1)
         self.assertEqual(hub.call_args[0][0].url.path, "/")
         today.assert_called_once_with("laliga")
@@ -24,7 +25,7 @@ class KeepWarmTests(unittest.TestCase):
 
     def test_failures_do_not_raise(self):
         with mock.patch.object(main, "hub", side_effect=RuntimeError("provider down")), \
-                mock.patch("bbs.get_today_matches", side_effect=RuntimeError("x")):
+                mock.patch("bbs.get_today_matches", side_effect=RuntimeError("x")),                 mock.patch("nba_api_client.get_today_scoreboard", side_effect=RuntimeError("x")),                 mock.patch("routes.nba._nba_hub_context", side_effect=RuntimeError("nba down")):
             self.assertGreaterEqual(main.warm_page_caches(), 0)
 
 
