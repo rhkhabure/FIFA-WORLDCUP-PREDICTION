@@ -96,3 +96,21 @@ Every club as a bold colour card in table order. Each card has the crest, positi
 - **Small screens:** a country map is hard to use at 360 px. The club wall is the main view there, and the map is a tap-to-explore extra.
 - **Territories are illustrative:** nearest-stadium areas are not fan bases. The page says so in one line.
 - **Coordinates:** a wrong Wikidata match would put a club in the wrong place, so the script's output is reviewed before it is committed.
+
+## 8. Owner decisions (2026-12-03), replacing parts of section 2
+
+- **D1, no territories.** Some clubs are only 2–4 km apart, so their areas
+  can't be seen without zooming. Clubs are shown as crests at their
+  stadiums, and crowded cities become clusters that open into city insets
+  (as in the La Liga map).
+- **D2: yes, all six lenses.** On the crest markers:
+  - Clubs: club colours.
+  - Table: position heat ring and points.
+  - Form: W/D/L strip.
+  - Our model: attack and defence ranks.
+  - Luck: over/under xG badge.
+  - This round: fixture arcs with our forecast.
+- **D3: yes, coordinates from Wikipedia/Wikidata,** using the club's home
+  stadium. Fetched by a one-off script and reviewed before committing.
+- **D4: yes, retire `teams.html`, `teams_laliga.html` and
+  `teams_seriea.html`** once the new map covers all five leagues.
