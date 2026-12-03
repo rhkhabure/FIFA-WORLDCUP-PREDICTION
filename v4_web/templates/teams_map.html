@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block content %}
+{% set m = map %}
+<main class="tm-page" data-lens="clubs">
+
+  <header class="tm-header">
+    <div>
+      <div class="pp-kicker"><i class="ti ti-map-2" aria-hidden="true"></i>{{ league_name }} · {{ season_label }} · {{ m.country }}</div>
+      <h1 class="tm-title">{{ league_name }} map</h1>
+      <p class="tm-sub">{{ m.count }} clubs at their stadiums. Pick a lens to recolour the map; tap a club for its card.</p>
+    </div>
+    <nav class="tm-leagues" aria-label="Other leagues">
+      {% for key, name in leagues %}<a href="/teams/{{ key }}" {% if key == league %}aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+    </nav>
+  </header>
+
+  <div class="tm-lenses" role="group" aria-label="Map lens">
+    {% for key, label in m.lenses %}
+    <button type="button" class="tm-lens tm-lens-{{ key }}" data-lens="{{ key }}" aria-pressed="{{ 'true' if key == 'clubs' else 'false' }}">{{ label }}{% if key == 'round' and m.round_label %} <small>from {{ m.round_label }}</small>{% endif %}</button>
+    {% endfor %}
+  </div>
+
+  {% if m.facts %}
+  <section class="tm-facts" aria-label="Fun facts">
+    {% for f in m.facts %}
+    <div class="tm-fact tm-fact-{{ loop.index }}"><span>{{ f.label }}</span><b>{{ f.value }}</b><small>{{ f.text }}</small></div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <div class="tm-stage">
+    <section class="tm-map-card" aria-label="{{ league_name }} club map">
+      <div class="tm-zoom">
+        <button type="button" data-zoom="1.4" aria-label="Zoom in"><i class="ti ti-plus" aria-hidden="true"></i></button>
+        <button type="button" data-zoom="0.7" aria-label="Zoom out"><i class="ti ti-minus" aria-hidden="true"></i></button>
+        <button type="button" data-zoom="0" aria-label="Fit the whole map"><i class="ti ti-arrows-maximize" aria-hidden="true"></i></button>
+      </div>
+      <svg class="tm-svg" viewBox="0 0 {{ m.width }} {{ m.height }}" data-full="0 0 {{ m.width }} {{ m.height }}" role="img"
+           aria-label="Map of {{ m.country }} with each {{ league_name }} club at its stadium">
+        <defs>
+          {% for c in m.mapped %}<clipPath id="crest-{{ c.id }}"><circle cx="{{ c.cx }}" cy="{{ c.cy }}" r="{{ m.crest / 2 - 3 }}"/></clipPath>{% endfor %}
+          <marker id="tm-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="tm-arrowhead"/></marker>
+        </defs>
+        <path d="{{ m.outline }}" class="tm-land"/>
+        <g class="tm-leaders">
+          {% for c in m.mapped if c.cluster is not none %}
+          <line x1="{{ c.x }}" y1="{{ c.y }}" x2="{{ c.cx }}" y2="{{ c.cy }}"/><circle cx="{{ c.x }}" cy="{{ c.y }}" r="2.2"/>
+          {% endfor %}
+        </g>
+        <g class="tm-arcs">
+          {% for a in m.arcs %}
+          <path d="{{ a.path }}" class="tm-arc tm-arc-{{ a.pick or 'none' }}" style="stroke-width:{{ a.width }}" marker-end="url(#tm-arrow)">
+            <title>{{ a.away }} at {{ a.home }} · {{ a.when }} · {{ a.km }} km{% if a.pick_label %} · our pick {{ a.pick_label }} {{ a.top|round|int }}%{% endif %}</title>
+          </path>
+          {% endfor %}
+        </g>
+        {% for c in m.mapped %}
+        <a href="{{ c.href }}" class="tm-club" data-club="{{ c.id }}" aria-label="{{ c.name }}{% if c.position %}, {{ c.position }} in the table{% endif %}"
+           style="--c-clubs:{{ c.colour }};--c-table:{{ c.heat }};--c-form:{{ c.form_heat }};--c-model:{{ c.model_heat }};--c-luck:{{ c.luck_heat }};--c-round:{{ c.colour }}">
+          <circle cx="{{ c.cx }}" cy="{{ c.cy }}" r="{{ m.crest / 2 }}" class="tm-ring"/>
+          <circle cx="{{ c.cx }}" cy="{{ c.cy }}" r="{{ m.crest / 2 - 3 }}" class="tm-disc"/>
+          {% if c.logo %}<image href="{{ c.logo }}" x="{{ c.cx - m.crest / 2 + 4 }}" y="{{ c.cy - m.crest / 2 + 4 }}" width="{{ m.crest - 8 }}" height="{{ m.crest - 8 }}" clip-path="url(#crest-{{ c.id }})"/>{% endif %}
+          <g class="tm-badge" transform="translate({{ c.cx }} {{ c.cy + m.crest / 2 + 9 }})">
+            <rect x="-31" y="-9" width="62" height="18" rx="9"/>
+            <text class="lv lv-clubs">{{ c.short }}</text>
+            <text class="lv lv-table">{{ c.position or '–' }} · {{ c.points if c.points is not none else '–' }}p</text>
+            <text class="lv lv-form">{{ c.form|join('') or '–' }}</text>
+            <text class="lv lv-model">A{{ c.attack_rank or '–' }} D{{ c.defence_rank or '–' }}</text>
+            <text class="lv lv-luck">{% if c.luck is not none %}{{ '%+.1f'|format(c.luck) }}{% else %}–{% endif %}</text>
+            <text class="lv lv-round">{% if c.next %}{{ 'v' if c.next.venue == 'H' else '@' }} {{ c.next.opponent.abbr or c.next.opponent.short[:3] }}{% else %}–{% endif %}</text>
+          </g>
+          <title>{{ c.name }}{% if c.stadium %} · {{ c.stadium }}{% endif %}</title>
+        </a>
+        {% endfor %}
+      </svg>
+      <p class="tm-legend">
+        <span class="lg lg-clubs">Ring: club colour. Clubs that share a city fan out around it, with a line to each stadium.</span>
+        <span class="lg lg-table">Ring: league position, green at the top to red at the bottom. Badge: position · points.</span>
+        <span class="lg lg-form">Ring: points from the last 5 matches, best in green. Badge: last 5 results, oldest first.</span>
+        <span class="lg lg-model">Ring: our model's attack rank. Badge: A = attack rank, D = defence rank (1 = best).</span>
+        <span class="lg lg-luck">Ring and badge: goal difference minus xG difference. Green: results ahead of performance; red: behind.</span>
+        <span class="lg lg-round">Arrows run from the away stadium to the home stadium; thicker = more confident pick. Green home win, grey draw, amber away win.</span>
+      </p>
+      {% if m.missing %}<p class="pp-note">Not on the map yet (no stadium location): {{ m.missing|join(', ') }}.</p>{% endif %}
+    </section>
+
+    <aside class="tm-side" aria-live="polite">
+      <div class="tm-panel" data-panel="none">
+        <h2 class="pp-section-title"><i class="ti ti-hand-click" aria-hidden="true"></i>Tap a club</h2>
+        <p class="pp-model-text">Every crest opens a card here: table position, form, next match with our forecast, top scorer and stadium.</p>
+        {% if m.arcs %}
+        <h3 class="pp-sub">This round · from {{ m.round_label }}</h3>
+        <ul class="tm-round">
+          {% for a in m.arcs %}
+          <li><a href="{{ a.link or ('/match?league=' ~ league) }}">
+            <span><b>{{ a.home }}</b> v {{ a.away }}<small>{{ a.when }} · {{ a.km }} km trip</small></span>
+            {% if a.pick_label %}<em class="tm-pick tm-pick-{{ a.pick }}">{{ a.pick_label }} {{ a.top|round|int }}%</em>{% endif %}
+          </a></li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+      {% for c in m.clubs %}
+      <div class="tm-panel" data-panel="{{ c.id }}" hidden style="--c:{{ c.colour }}">
+        <div class="tm-panel-head">
+          {% if c.logo %}<img src="{{ c.logo }}" alt="" aria-hidden="true">{% endif %}
+          <div><h2>{{ c.name }}</h2><p>{% if c.stadium %}{{ c.stadium }}{% endif %}{% if c.city %} · {{ c.city }}{% endif %}</p></div>
+        </div>
+        <dl class="tm-panel-stats">
+          <div><dt>Position</dt><dd>{{ c.position or '–' }}</dd></div>
+          <div><dt>Points</dt><dd>{{ c.points if c.points is not none else '–' }}</dd></div>
+          <div><dt>Goal diff.</dt><dd>{% if c.gd is not none %}{{ '%+d'|format(c.gd) }}{% else %}–{% endif %}</dd></div>
+          <div><dt>Luck</dt><dd>{% if c.luck is not none %}{{ '%+.1f'|format(c.luck) }}{% else %}–{% endif %}</dd></div>
+          <div><dt>Attack</dt><dd>{% if c.attack_rank %}{{ c.attack_rank }}/{{ c.rated_count }}{% else %}–{% endif %}</dd></div>
+          <div><dt>Defence</dt><dd>{% if c.defence_rank %}{{ c.defence_rank }}/{{ c.rated_count }}{% else %}–{% endif %}</dd></div>
+        </dl>
+        {% if c.form %}<p class="tm-form">{% for r in c.form %}<span class="pp-result pp-res-{{ r|lower }}">{{ r }}</span>{% endfor %}</p>{% endif %}
+        {% if c.next %}
+        <a class="tm-next" href="{{ c.next.link or c.href }}">
+          <span class="tm-next-label">Next · {{ c.next.when }}</span>
+          <strong>{{ 'v' if c.next.venue == 'H' else '@' }} {{ c.next.opponent.name }}</strong>
+          {% if c.next.probs %}{% set p = c.next.probs %}
+          <span class="pp-probbar"><span class="pp-prob-home" style="width:{{ p.home }}%"></span><span class="pp-prob-draw" style="width:{{ p.draw }}%"></span><span class="pp-prob-away" style="width:{{ p.away }}%"></span></span>
+          <span class="tm-next-pick">Our pick: <b>{{ c.next.pick_label }}</b> {{ c.next.top|round|int }}%</span>
+          {% endif %}
+        </a>
+        {% endif %}
+        {% if c.top_scorer %}<p class="tm-scorer"><i class="ti ti-ball-football" aria-hidden="true"></i>Top scorer: <b>{{ c.top_scorer.name }}</b> · {{ c.top_scorer.value }}</p>{% endif %}
+        <a class="pp-link" href="{{ c.href }}">{{ c.name }} team page <i class="ti ti-chevron-right" aria-hidden="true"></i></a>
+      </div>
+      {% endfor %}
+    </aside>
+  </div>
+
+  <!-- Club wall -->
+  <section aria-labelledby="tm-wall">
+    <h2 id="tm-wall" class="hb-h2">Every club</h2>
+    <div class="tm-wall">
+      {% for c in m.clubs %}
+      <a class="tm-card" href="{{ c.href }}" style="--c:{{ c.colour }};--h:{{ c.heat }}">
+        <span class="tm-card-pos">{{ c.position or '–' }}</span>
+        {% if c.logo %}<img src="{{ c.logo }}" alt="" aria-hidden="true">{% endif %}
+        <strong>{{ c.name }}</strong>
+        <span class="tm-card-meta">{{ c.points if c.points is not none else '–' }} pts{% if c.city %} · {{ c.city }}{% endif %}</span>
+        {% if c.form %}<span class="tm-card-form">{% for r in c.form %}<i class="pp-result pp-res-{{ r|lower }}">{{ r }}</i>{% endfor %}</span>{% endif %}
+        {% if c.next %}<span class="tm-card-next">{{ 'v' if c.next.venue == 'H' else '@' }} {{ c.next.opponent.short }}{% if c.next.pick_label %} · {{ c.next.pick_label }} {{ c.next.top|round|int }}%{% endif %}</span>{% endif %}
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <p class="pp-sources">Outline: Natural Earth (public domain). Stadium locations: Wikipedia (CC BY-SA). Clubs, tables and fixtures: ESPN. Forecasts, ranks and xG: Melios Dira models. Page built {{ updated }}. <a href="/data-sources">About our data</a></p>
+</main>
+<script>
+(() => {
+  const page = document.querySelector('.tm-page');
+  const svg = document.querySelector('.tm-svg');
+  const full = svg.dataset.full.split(' ').map(Number);
+  let view = full.slice();
+  const apply = () => svg.setAttribute('viewBox', view.join(' '));
+  for (const b of document.querySelectorAll('.tm-lens')) b.addEventListener('click', () => {
+    for (const x of document.querySelectorAll('.tm-lens')) x.setAttribute('aria-pressed', x === b);
+    page.dataset.lens = b.dataset.lens;
+  });
+  const panels = [...document.querySelectorAll('.tm-panel')];
+  const show = id => panels.forEach(p => p.hidden = p.dataset.panel !== id);
+  for (const c of document.querySelectorAll('.tm-club')) {
+    c.addEventListener('mouseenter', () => show(c.dataset.club));
+    c.addEventListener('focus', () => show(c.dataset.club));
+    c.addEventListener('click', e => {
+      if (matchMedia('(hover: none)').matches && document.querySelector(`.tm-panel[data-panel="${c.dataset.club}"]`).hidden) {
+        e.preventDefault(); show(c.dataset.club);           // first tap on touch: show the card
+        document.querySelector('.tm-side').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+      }
+    });
+  }
+  const zoom = (factor, cx, cy) => {
+    if (!factor) { view = full.slice(); return apply(); }
+    const w = Math.min(full[2], Math.max(full[2] / 8, view[2] / factor));
+    const h = w * full[3] / full[2];
+    cx = cx ?? view[0] + view[2] / 2; cy = cy ?? view[1] + view[3] / 2;
+    view = [cx - (cx - view[0]) * w / view[2], cy - (cy - view[1]) * h / view[3], w, h];
+    apply();
+  };
+  for (const b of document.querySelectorAll('[data-zoom]')) b.addEventListener('click', () => zoom(Number(b.dataset.zoom)));
+  const toSvg = e => { const r = svg.getBoundingClientRect(); return [view[0] + (e.clientX - r.left) / r.width * view[2], view[1] + (e.clientY - r.top) / r.height * view[3]]; };
+  svg.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = toSvg(e); zoom(e.deltaY < 0 ? 1.25 : 0.8, x, y); }, {passive: false});
+  let drag = null;
+  svg.addEventListener('pointerdown', e => { if (e.target.closest('.tm-club')) return; drag = [e.clientX, e.clientY, view[0], view[1]]; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointermove', e => {
+    if (!drag) return; const r = svg.getBoundingClientRect();
+    view[0] = drag[2] - (e.clientX - drag[0]) / r.width * view[2]; view[1] = drag[3] - (e.clientY - drag[1]) / r.height * view[3]; apply();
+  });
+  svg.addEventListener('pointerup', () => drag = null);
+})();
+</script>
+{% endblock %}

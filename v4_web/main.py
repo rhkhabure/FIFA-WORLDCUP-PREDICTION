@@ -503,7 +503,7 @@ app.include_router(match_router)
 app.include_router(nba_router, prefix="/nba")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
-from club_locations import LALIGA_CLUBS, PL_CLUBS, current_clubs, current_season_label
+from club_locations import current_season_label
 templates.env.globals["current_season_label"] = current_season_label
 templates.env.globals["public_base_url"] = get_env(
     "PUBLIC_BASE_URL", "https://melios-dira-odds.onrender.com"
@@ -922,12 +922,8 @@ for _league_key, _context in LEAGUE_CONTEXTS.items():
     _quick, _all = _team_navigation(_league_key)
     _context["team_nav_quick"] = _quick
     _context["team_nav_all"] = _all
-    _context["team_map_href"] = (
-        "/teams/laliga" if _league_key == "laliga"
-        else "/teams/seriea" if _league_key == "seriea"
-        else None if _league_key == "bundesliga"
-        else "/teams"
-    )
+    # Every league has its own map now (team map plan).
+    _context["team_map_href"] = f"/teams/{_league_key}"
 
 
 def _set_current_league_roster(league_key: str, team_names: set[str]) -> None:
@@ -1074,142 +1070,55 @@ def crest_proxy(team_name: str):
                      headers={"Cache-Control": "public, max-age=604800"})
 
 
+MAP_LEAGUES = (("pl", "Premier League"), ("laliga", "La Liga"), ("bundesliga", "Bundesliga"),
+               ("seriea", "Serie A"), ("ligue1", "Ligue 1"))
+
+
+def _team_map_context(league: str) -> dict:
+    """The league map (team map plan): clubs at their stadiums, lenses,
+    fixture arcs, club panel and club wall, all from cached data."""
+    import espn_players
+    import espn_scoreboard
+    import espn_teams
+    import hub_view
+    import team_map_view
+    import team_season
+    from espn_lineups import ESPN_SLUGS
+    from espn_summary_archive import season_of
+
+    now = datetime.now(timezone.utc)
+    season = season_of(now.isoformat())
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        teams = pool.submit(espn_players.league_teams, league)
+        table = pool.submit(espn_teams.standings, league)
+        data = pool.submit(team_season.league_season, ESPN_SLUGS[league], season)
+        board = pool.submit(espn_scoreboard.window, league, now - timedelta(days=1), now + timedelta(days=12))
+        teams, table, data, board = teams.result(), table.result(), data.result(), board.result()
+    events = hub_view.all_events({league: board or []}, get_all_predictions())
+    name = MATCH_LEAGUES[league]["name"]
+    return {
+        "league": league, "league_name": name, "leagues": MAP_LEAGUES,
+        "season_label": f"{season}/{(season + 1) % 100:02d}",
+        "map": team_map_view.build(league, name, teams or [], (table or {}).get("rows") or [], data, events,
+                                   priors_db.get(MATCH_LEAGUES[league]["priors"], {}), TEAM_NAME_ALIASES),
+        "updated": now.astimezone(EAT).strftime("%d %b %Y, %H:%M EAT"),
+    }
+
+
 @app.get("/teams", response_class=HTMLResponse)
 def teams_hub(request: Request):
-    """Teams hub — England map with all PL clubs plotted."""
-    team_colours = {
-        name: get_theme_for_team(name)["primary"]
-        for name in _CREST_IDS
-    }
-    return templates.TemplateResponse(
-        request=request, name="teams.html",
-        context={
-            "request"      : request,
-            "team_colours" : team_colours,
-            "clubs"        : current_clubs("pl", PL_CLUBS),
-            "season_label" : current_season_label(),
-            **league_ctx("pl"),
-        }
-    )
+    """The Premier League map (the original team-map address)."""
+    return teams_map(request, "pl")
 
 
-@app.get("/teams/laliga", response_class=HTMLResponse)
-def teams_laliga(request: Request):
-    """Spain map — all La Liga clubs with zoom tiers."""
-    return templates.TemplateResponse(
-        request=request, name="teams_laliga.html",
-        context={
-            "clubs": current_clubs("laliga", LALIGA_CLUBS),
-            "season_label": current_season_label(),
-            "request": request,
-            **league_ctx("laliga"),
-        }
-    )
-
-
-@app.get("/teams/seriea", response_class=HTMLResponse)
-def teams_seriea(request: Request):
-    """Stadium-location map and alphabetical Serie A club directory."""
-    locations = {
-        "AC Milan": ("Milan", "San Siro", 45.4781, 9.1240, -12, -12),
-        "Atalanta": ("Bergamo", "Gewiss Stadium", 45.7091, 9.6808, 18, -8),
-        "Bari": ("Bari", "Stadio San Nicola", 41.0840, 16.8400, 0, 0),
-        "Bologna": ("Bologna", "Stadio Renato Dall'Ara", 44.4925, 11.3096, 0, 0),
-        "Cagliari": ("Cagliari", "Unipol Domus", 39.1994, 9.1367, 0, 0),
-        "Como": ("Como", "Stadio Giuseppe Sinigaglia", 45.8080, 9.0852, -14, -12),
-        "Cremonese": ("Cremona", "Stadio Giovanni Zini", 45.1362, 10.0320, 0, 0),
-        "Empoli": ("Empoli", "Stadio Carlo Castellani", 43.7262, 10.9470, 0, 0),
-        "Fiorentina": ("Florence", "Stadio Artemio Franchi", 43.7808, 11.2820, 0, -15),
-        "Frosinone": ("Frosinone", "Stadio Benito Stirpe", 41.6459, 13.3480, 0, 0),
-        "Genoa": ("Genoa", "Stadio Luigi Ferraris", 44.4162, 8.9524, -12, -12),
-        "Inter": ("Milan", "San Siro", 45.4781, 9.1240, 12, 12),
-        "Juventus": ("Turin", "Allianz Stadium", 45.1096, 7.6413, -12, -12),
-        "Lazio": ("Rome", "Stadio Olimpico", 41.9339, 12.4547, -12, -12),
-        "Lecce": ("Lecce", "Stadio Via del Mare", 40.3515, 18.2084, 0, 0),
-        "Monza": ("Monza", "U-Power Stadium", 45.5869, 9.2012, 12, -14),
-        "Napoli": ("Naples", "Stadio Diego Armando Maradona", 40.8279, 14.1930, 0, 0),
-        "Palermo": ("Palermo", "Stadio Renzo Barbera", 38.1260, 13.3500, 0, 0),
-        "Parma": ("Parma", "Stadio Ennio Tardini", 44.7832, 10.3390, 0, 0),
-        "Parma Calcio 1913": ("Parma", "Stadio Ennio Tardini", 44.7832, 10.3390, 0, 0),
-        "Pisa": ("Pisa", "Arena Garibaldi", 43.7270, 10.3950, 0, 0),
-        "Roma": ("Rome", "Stadio Olimpico", 41.9339, 12.4547, 12, 12),
-        "Salernitana": ("Salerno", "Stadio Arechi", 40.6242, 14.8290, 0, 0),
-        "Sampdoria": ("Genoa", "Stadio Luigi Ferraris", 44.4162, 8.9524, 12, 12),
-        "Sassuolo": ("Reggio Emilia", "MAPEI Stadium", 44.7157, 10.6500, 0, 18),
-        "Spezia": ("La Spezia", "Stadio Alberto Picco", 44.1080, 9.8600, 0, 0),
-        "Torino": ("Turin", "Stadio Olimpico Grande Torino", 45.0417, 7.6500, 12, 12),
-        "Udinese": ("Udine", "Bluenergy Stadium", 46.0819, 13.1990, 0, 0),
-        "Venezia": ("Venice", "Stadio Pier Luigi Penzo", 45.4340, 12.3388, 0, 0),
-        "Verona": ("Verona", "Stadio Marcantonio Bentegodi", 45.4352, 10.9686, 0, 0),
-    }
-    priors = priors_db.get(MATCH_LEAGUES["seriea"]["priors"], {}).get("teams", {})
-    team_names = set(priors)
-    team_crests = {}
-    now = datetime.now(timezone.utc)
-    current_season = now.year if now.month >= 7 else now.year - 1
-    try:
-        season_teams = get_competition_teams_fd("SA", current_season)
-        team_crests = {
-            team["name"]: team.get("crest", "")
-            for team in season_teams
-            if team.get("name") and team.get("crest")
-        }
-        if len(season_teams) >= 18:
-            team_names = {team["name"] for team in season_teams}
-            _set_current_league_roster("seriea", team_names)
-    except Exception as e:
-        print(f"[seriea map] team crest fetch error: {e}")
-    try:
-        fixtures = get_upcoming_fixtures_fd("SA", max_fixtures=50)
-        current_names = {
-            TEAM_NAME_ALIASES.get(fixture[side], fixture[side])
-            for fixture in fixtures
-            for side in ("home", "away")
-            if fixture.get(side)
-        }
-        if len(current_names) >= 18:
-            team_names = current_names
-            _set_current_league_roster("seriea", current_names)
-    except Exception as e:
-        print(f"[seriea map] current team fetch error: {e}")
-
-    team_list = []
-    for index, name in enumerate(sorted(team_names, key=str.casefold), start=1):
-        location = locations.get(name)
-        point = None
-        if location:
-            city, stadium, latitude, longitude, offset_x, offset_y = location
-            x = round(30 + (longitude - 6.0) * 39, 1)
-            y = round(25 + (47.8 - latitude) * 54, 1)
-            point = {
-                "x": x,
-                "y": y,
-                "pin_x": round(x + offset_x, 1),
-                "pin_y": round(y + offset_y, 1),
-                "leader": bool(offset_x or offset_y),
-                "city": city,
-                "stadium": stadium,
-            }
-        team_list.append({
-            "name": name,
-            "index": index,
-            "point": point,
-            "map_key": f"club-{index}",
-            "crest": team_crests.get(name) or get_crest_url(name),
-            "colour": get_theme_for_team(name).get("primary", "#2563EB"),
-            "href": f"/league-team?league=seriea&team={quote(name)}",
-        })
-
-    return templates.TemplateResponse(
-        request=request,
-        name="teams_seriea.html",
-        context={
-            "request": request,
-            **league_ctx("seriea"),
-            "teams": team_list,
-            "mapped_count": sum(team["point"] is not None for team in team_list),
-        },
-    )
+@app.get("/teams/{league}", response_class=HTMLResponse)
+def teams_map(request: Request, league: str):
+    """League map for any of the five leagues (team map plan)."""
+    league = (league or "").lower()
+    if league not in dict(MAP_LEAGUES):
+        raise HTTPException(status_code=404, detail="League not found")
+    return templates.TemplateResponse(request=request, name="teams_map.html",
+                                      context={"request": request, **league_ctx(league), **_team_map_context(league)})
 
 
 @app.get("/league-team", response_class=HTMLResponse)

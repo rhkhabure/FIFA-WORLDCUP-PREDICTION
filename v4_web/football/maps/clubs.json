@@ -1,0 +1,780 @@
+{
+ "bundesliga": {
+  "10388": {
+   "city": "Spiesen-Elversberg",
+   "lat": 49.3186,
+   "lon": 7.1217,
+   "name": "SV Elversberg",
+   "stadium": "Waldstadion an der Kaiserlinde",
+   "wikipedia": "SV Elversberg"
+  },
+  "11420": {
+   "city": "Leipzig",
+   "lat": 51.3458,
+   "lon": 12.3483,
+   "name": "RB Leipzig",
+   "stadium": "Red Bull Arena (Leipzig)",
+   "wikipedia": "RB Leipzig"
+  },
+  "122": {
+   "city": "Cologne",
+   "lat": 50.9336,
+   "lon": 6.875,
+   "name": "FC Cologne",
+   "stadium": "RheinEnergieStadion",
+   "wikipedia": "1. FC Köln"
+  },
+  "124": {
+   "city": "Dortmund",
+   "lat": 51.4925,
+   "lon": 7.4517,
+   "name": "Borussia Dortmund",
+   "stadium": "Westfalenstadion",
+   "wikipedia": "Borussia Dortmund"
+  },
+  "125": {
+   "city": "Frankfurt",
+   "lat": 50.0681,
+   "lon": 8.6458,
+   "name": "Eintracht Frankfurt",
+   "stadium": "Waldstadion (Frankfurt)",
+   "wikipedia": "Eintracht Frankfurt"
+  },
+  "126": {
+   "city": "Freiburg",
+   "lat": 48.0216,
+   "lon": 7.8297,
+   "name": "SC Freiburg",
+   "stadium": "Europa-Park Stadion",
+   "wikipedia": "SC Freiburg"
+  },
+  "127": {
+   "city": "Hamburg",
+   "lat": 53.5872,
+   "lon": 9.8986,
+   "name": "Hamburg SV",
+   "stadium": "Volksparkstadion",
+   "wikipedia": "Hamburger SV"
+  },
+  "131": {
+   "city": "Leverkusen",
+   "lat": 51.0383,
+   "lon": 7.0022,
+   "name": "Bayer Leverkusen",
+   "stadium": "BayArena",
+   "wikipedia": "Bayer 04 Leverkusen"
+  },
+  "132": {
+   "city": "Munich",
+   "lat": 48.2188,
+   "lon": 11.6248,
+   "name": "Bayern Munich",
+   "stadium": "Allianz Arena",
+   "wikipedia": "FC Bayern Munich"
+  },
+  "133": {
+   "city": "Gelsenkirchen",
+   "lat": 51.5544,
+   "lon": 7.0675,
+   "name": "Schalke 04",
+   "stadium": "Arena AufSchalke",
+   "wikipedia": "FC Schalke 04"
+  },
+  "134": {
+   "city": "Stuttgart",
+   "lat": 48.7922,
+   "lon": 9.2319,
+   "name": "VfB Stuttgart",
+   "stadium": "MHPArena",
+   "wikipedia": "VfB Stuttgart"
+  },
+  "137": {
+   "city": "Bremen",
+   "lat": 53.0664,
+   "lon": 8.8375,
+   "name": "Werder Bremen",
+   "stadium": "Weserstadion",
+   "wikipedia": "SV Werder Bremen"
+  },
+  "268": {
+   "city": "Mönchengladbach",
+   "lat": 51.1747,
+   "lon": 6.3856,
+   "name": "Borussia Mönchengladbach",
+   "stadium": "Borussia-Park",
+   "wikipedia": "Borussia Mönchengladbach"
+  },
+  "2950": {
+   "city": "Mainz",
+   "lat": 49.9842,
+   "lon": 8.2242,
+   "name": "Mainz",
+   "stadium": "Mewa Arena",
+   "wikipedia": "1. FSV Mainz 05"
+  },
+  "3307": {
+   "city": "Paderborn",
+   "lat": 51.7308,
+   "lon": 8.7111,
+   "name": "SC Paderborn 07",
+   "stadium": "Home Deluxe Arena",
+   "wikipedia": "SC Paderborn 07"
+  },
+  "3841": {
+   "city": "Augsburg",
+   "lat": 48.3231,
+   "lon": 10.8861,
+   "name": "FC Augsburg",
+   "stadium": "Augsburg Arena",
+   "wikipedia": "FC Augsburg"
+  },
+  "598": {
+   "city": "Berlin",
+   "lat": 52.4572,
+   "lon": 13.5681,
+   "name": "1. FC Union Berlin",
+   "stadium": "Stadion An der Alten Försterei",
+   "wikipedia": "1. FC Union Berlin"
+  },
+  "7911": {
+   "city": "Sinsheim",
+   "lat": 49.2381,
+   "lon": 8.8875,
+   "name": "TSG Hoffenheim",
+   "stadium": "Rhein-Neckar-Arena",
+   "wikipedia": "TSG 1899 Hoffenheim"
+  }
+ },
+ "laliga": {
+  "101": {
+   "city": "Madrid",
+   "lat": 40.3919,
+   "lon": -3.6589,
+   "name": "Rayo Vallecano",
+   "stadium": "Vallecas Stadium",
+   "wikipedia": "Rayo Vallecano"
+  },
+  "102": {
+   "city": "Villarreal",
+   "lat": 39.9442,
+   "lon": -0.1036,
+   "name": "Villarreal",
+   "stadium": "Estadio de la Cerámica",
+   "wikipedia": "Villarreal CF"
+  },
+  "1068": {
+   "city": "Madrid",
+   "lat": 40.4361,
+   "lon": -3.5994,
+   "name": "Atlético Madrid",
+   "stadium": "Metropolitano Stadium",
+   "wikipedia": "Atlético Madrid"
+  },
+  "1538": {
+   "city": "Valencia",
+   "lat": 39.4947,
+   "lon": -0.3642,
+   "name": "Levante",
+   "stadium": "Estadi Ciutat de València",
+   "wikipedia": "Levante UD"
+  },
+  "243": {
+   "city": "Seville",
+   "lat": 37.384,
+   "lon": -5.9705,
+   "name": "Sevilla",
+   "stadium": "Ramón Sánchez-Pizjuán Stadium",
+   "wikipedia": "Sevilla FC"
+  },
+  "244": {
+   "city": "Seville",
+   "lat": 37.4172,
+   "lon": -6.0046,
+   "name": "Real Betis",
+   "stadium": "Estadio de La Cartuja",
+   "wikipedia": "Real Betis"
+  },
+  "2922": {
+   "city": "Getafe",
+   "lat": 40.3256,
+   "lon": -3.7147,
+   "name": "Getafe",
+   "stadium": "Estadio Coliseum",
+   "wikipedia": "Getafe CF"
+  },
+  "3751": {
+   "city": "Elche",
+   "lat": 38.2669,
+   "lon": -0.6633,
+   "name": "Elche",
+   "stadium": "Estadio Martínez Valero",
+   "wikipedia": "Elche CF"
+  },
+  "83": {
+   "city": "Barcelona",
+   "lat": 41.3808,
+   "lon": 2.1228,
+   "name": "Barcelona",
+   "stadium": "Camp Nou",
+   "wikipedia": "FC Barcelona"
+  },
+  "85": {
+   "city": "Vigo",
+   "lat": 42.2118,
+   "lon": -8.7397,
+   "name": "Celta Vigo",
+   "stadium": "Balaídos Stadium",
+   "wikipedia": "RC Celta de Vigo"
+  },
+  "86": {
+   "city": "Madrid",
+   "lat": 40.4531,
+   "lon": -3.6883,
+   "name": "Real Madrid",
+   "stadium": "Bernabéu (stadium)",
+   "wikipedia": "Real Madrid CF"
+  },
+  "87": {
+   "city": "Santander",
+   "lat": 43.4764,
+   "lon": -3.7933,
+   "name": "Racing Santander",
+   "stadium": "Campos de Sport de El Sardinero",
+   "wikipedia": "Racing de Santander"
+  },
+  "88": {
+   "city": "Barcelona",
+   "lat": 41.3478,
+   "lon": 2.0756,
+   "name": "Espanyol",
+   "stadium": "RCDE Stadium",
+   "wikipedia": "RCD Espanyol"
+  },
+  "89": {
+   "city": "San Sebastián",
+   "lat": 43.3014,
+   "lon": -1.9736,
+   "name": "Real Sociedad",
+   "stadium": "Anoeta Stadium",
+   "wikipedia": "Real Sociedad"
+  },
+  "90": {
+   "city": "A Coruña",
+   "lat": 43.3687,
+   "lon": -8.4175,
+   "name": "Deportivo",
+   "stadium": "Estadio Riazor",
+   "wikipedia": "Deportivo de A Coruña"
+  },
+  "93": {
+   "city": "Bilbao",
+   "lat": 43.2643,
+   "lon": -2.9504,
+   "name": "Athletic Club",
+   "stadium": "San Mamés Stadium (2013)",
+   "wikipedia": "Athletic Bilbao"
+  },
+  "94": {
+   "city": "Valencia",
+   "lat": 39.4747,
+   "lon": -0.3583,
+   "name": "Valencia",
+   "stadium": "Mestalla Stadium",
+   "wikipedia": "Valencia CF"
+  },
+  "96": {
+   "city": "Vitoria-Gasteiz",
+   "lat": 42.8372,
+   "lon": -2.6881,
+   "name": "Alavés",
+   "stadium": "Mendizorrotza Stadium",
+   "wikipedia": "Deportivo Alavés"
+  },
+  "97": {
+   "city": "Pamplona",
+   "lat": 42.7967,
+   "lon": -1.6369,
+   "name": "Osasuna",
+   "stadium": "El Sadar Stadium",
+   "wikipedia": "CA Osasuna"
+  },
+  "99": {
+   "city": "Málaga",
+   "lat": 36.7342,
+   "lon": -4.4266,
+   "name": "Málaga",
+   "stadium": "Estadio La Rosaleda",
+   "wikipedia": "Málaga CF"
+  }
+ },
+ "ligue1": {
+  "160": {
+   "city": "Paris",
+   "lat": 48.8414,
+   "lon": 2.253,
+   "name": "Paris Saint-Germain",
+   "stadium": "Parc des Princes",
+   "wikipedia": "Paris Saint-Germain FC"
+  },
+  "166": {
+   "city": "Lille",
+   "lat": 50.6119,
+   "lon": 3.1304,
+   "name": "Lille",
+   "stadium": "Stade Pierre-Mauroy",
+   "wikipedia": "Lille OSC"
+  },
+  "167": {
+   "city": "Lyon",
+   "lat": 45.7652,
+   "lon": 4.9821,
+   "name": "Lyon",
+   "stadium": "Parc Olympique Lyonnais",
+   "wikipedia": "Olympique Lyonnais"
+  },
+  "169": {
+   "city": "Rennes",
+   "lat": 48.1075,
+   "lon": -1.7128,
+   "name": "Stade Rennais",
+   "stadium": "Roazhon Park",
+   "wikipedia": "Stade Rennais FC"
+  },
+  "170": {
+   "city": "Troyes",
+   "lat": 48.3076,
+   "lon": 4.0985,
+   "name": "Troyes",
+   "stadium": "Stade de l'Aube",
+   "wikipedia": "ES Troyes AC"
+  },
+  "172": {
+   "city": "Auxerre",
+   "lat": 47.7868,
+   "lon": 3.5887,
+   "name": "AJ Auxerre",
+   "stadium": "Stade de l'Abbé-Deschamps",
+   "wikipedia": "AJ Auxerre"
+  },
+  "174": {
+   "city": "Monaco",
+   "lat": 43.7275,
+   "lon": 7.4156,
+   "name": "AS Monaco",
+   "stadium": "Stade Louis II",
+   "wikipedia": "AS Monaco FC"
+  },
+  "175": {
+   "city": "Lens",
+   "lat": 50.4328,
+   "lon": 2.815,
+   "name": "Lens",
+   "stadium": "Stade Bollaert-Delelis",
+   "wikipedia": "RC Lens"
+  },
+  "176": {
+   "city": "Marseille",
+   "lat": 43.2697,
+   "lon": 5.3958,
+   "name": "Marseille",
+   "stadium": "Stade Vélodrome",
+   "wikipedia": "Olympique de Marseille"
+  },
+  "179": {
+   "city": "Toulouse",
+   "lat": 43.5831,
+   "lon": 1.4342,
+   "name": "Toulouse",
+   "stadium": "Stadium de Toulouse",
+   "wikipedia": "Toulouse FC"
+  },
+  "180": {
+   "city": "Strasbourg",
+   "lat": 48.56,
+   "lon": 7.755,
+   "name": "Strasbourg",
+   "stadium": "Stade de la Meinau",
+   "wikipedia": "RC Strasbourg Alsace"
+  },
+  "2502": {
+   "city": "Nice",
+   "lat": 43.7053,
+   "lon": 7.1925,
+   "name": "Nice",
+   "stadium": "Allianz Riviera",
+   "wikipedia": "OGC Nice"
+  },
+  "2697": {
+   "city": "Le Mans",
+   "lat": 47.959,
+   "lon": 0.2234,
+   "name": "Le Mans",
+   "stadium": "Stade Marie-Marvingt",
+   "wikipedia": "Le Mans FC"
+  },
+  "273": {
+   "city": "Lorient",
+   "lat": 47.7489,
+   "lon": -3.3694,
+   "name": "Lorient",
+   "stadium": "Stade du Moustoir",
+   "wikipedia": "FC Lorient"
+  },
+  "3236": {
+   "city": "Le Havre",
+   "lat": 49.4989,
+   "lon": 0.1697,
+   "name": "Le Havre AC",
+   "stadium": "Stade Océane",
+   "wikipedia": "Le Havre AC"
+  },
+  "6851": {
+   "city": "Paris",
+   "lat": 48.8431,
+   "lon": 2.2528,
+   "name": "Paris FC",
+   "stadium": "Stade Jean-Bouin (Paris)",
+   "wikipedia": "Paris FC"
+  },
+  "6997": {
+   "city": "Brest",
+   "lat": 48.4029,
+   "lon": -4.4617,
+   "name": "Brest",
+   "stadium": "Stade Francis-Le Blé",
+   "wikipedia": "Stade Brestois 29"
+  },
+  "7868": {
+   "city": "Angers",
+   "lat": 47.4605,
+   "lon": -0.5307,
+   "name": "Angers",
+   "stadium": "Stade Raymond Kopa",
+   "wikipedia": "Angers SCO"
+  }
+ },
+ "pl": {
+  "306": {
+   "city": "Hull",
+   "lat": 53.7461,
+   "lon": -0.3678,
+   "name": "Hull City",
+   "stadium": "MKM Stadium",
+   "wikipedia": "Hull City A.F.C."
+  },
+  "331": {
+   "city": "Brighton",
+   "lat": 50.8618,
+   "lon": -0.0833,
+   "name": "Brighton & Hove Albion",
+   "stadium": "Falmer Stadium",
+   "wikipedia": "Brighton & Hove Albion F.C."
+  },
+  "337": {
+   "city": "London",
+   "lat": 51.4908,
+   "lon": -0.2886,
+   "name": "Brentford",
+   "stadium": "Brentford Community Stadium",
+   "wikipedia": "Brentford F.C."
+  },
+  "349": {
+   "city": "Bournemouth",
+   "lat": 50.7353,
+   "lon": -1.8383,
+   "name": "AFC Bournemouth",
+   "stadium": "Dean Court",
+   "wikipedia": "AFC Bournemouth"
+  },
+  "357": {
+   "city": "Leeds",
+   "lat": 53.7778,
+   "lon": -1.5722,
+   "name": "Leeds United",
+   "stadium": "Elland Road",
+   "wikipedia": "Leeds United F.C."
+  },
+  "359": {
+   "city": "London",
+   "lat": 51.555,
+   "lon": -0.1083,
+   "name": "Arsenal",
+   "stadium": "Emirates Stadium",
+   "wikipedia": "Arsenal F.C."
+  },
+  "360": {
+   "city": "Manchester",
+   "lat": 53.4631,
+   "lon": -2.2914,
+   "name": "Manchester United",
+   "stadium": "Old Trafford",
+   "wikipedia": "Manchester United F.C."
+  },
+  "361": {
+   "city": "Newcastle upon Tyne",
+   "lat": 54.9756,
+   "lon": -1.6217,
+   "name": "Newcastle United",
+   "stadium": "St James' Park",
+   "wikipedia": "Newcastle United F.C."
+  },
+  "362": {
+   "city": "Birmingham",
+   "lat": 52.5092,
+   "lon": -1.8847,
+   "name": "Aston Villa",
+   "stadium": "Villa Park",
+   "wikipedia": "Aston Villa F.C."
+  },
+  "363": {
+   "city": "London",
+   "lat": 51.4817,
+   "lon": -0.1911,
+   "name": "Chelsea",
+   "stadium": "Stamford Bridge (stadium)",
+   "wikipedia": "Chelsea F.C."
+  },
+  "364": {
+   "city": "Liverpool",
+   "lat": 53.4308,
+   "lon": -2.9608,
+   "name": "Liverpool",
+   "stadium": "Anfield",
+   "wikipedia": "Liverpool F.C."
+  },
+  "366": {
+   "city": "Sunderland",
+   "lat": 54.9144,
+   "lon": -1.3882,
+   "name": "Sunderland",
+   "stadium": "Stadium of Light",
+   "wikipedia": "Sunderland A.F.C."
+  },
+  "367": {
+   "city": "London",
+   "lat": 51.6044,
+   "lon": -0.0664,
+   "name": "Tottenham Hotspur",
+   "stadium": "Tottenham Hotspur Stadium",
+   "wikipedia": "Tottenham Hotspur F.C."
+  },
+  "368": {
+   "city": "Liverpool",
+   "lat": 53.4251,
+   "lon": -3.0028,
+   "name": "Everton",
+   "stadium": "Hill Dickinson Stadium",
+   "wikipedia": "Everton F.C."
+  },
+  "370": {
+   "city": "London",
+   "lat": 51.475,
+   "lon": -0.2217,
+   "name": "Fulham",
+   "stadium": "Craven Cottage",
+   "wikipedia": "Fulham F.C."
+  },
+  "373": {
+   "city": "Ipswich",
+   "lat": 52.055,
+   "lon": 1.1453,
+   "name": "Ipswich Town",
+   "stadium": "Portman Road",
+   "wikipedia": "Ipswich Town F.C."
+  },
+  "382": {
+   "city": "Manchester",
+   "lat": 53.4831,
+   "lon": -2.2004,
+   "name": "Manchester City",
+   "stadium": "Etihad Stadium",
+   "wikipedia": "Manchester City F.C."
+  },
+  "384": {
+   "city": "London",
+   "lat": 51.3983,
+   "lon": -0.0856,
+   "name": "Crystal Palace",
+   "stadium": "Selhurst Park",
+   "wikipedia": "Crystal Palace F.C."
+  },
+  "388": {
+   "city": "Coventry",
+   "lat": 52.4481,
+   "lon": -1.4956,
+   "name": "Coventry City",
+   "stadium": "Coventry Building Society Arena",
+   "wikipedia": "Coventry City F.C."
+  },
+  "393": {
+   "city": "Nottingham",
+   "lat": 52.94,
+   "lon": -1.1328,
+   "name": "Nottingham Forest",
+   "stadium": "City Ground",
+   "wikipedia": "Nottingham Forest F.C."
+  }
+ },
+ "seriea": {
+  "103": {
+   "city": "Milan",
+   "lat": 45.4781,
+   "lon": 9.1239,
+   "name": "AC Milan",
+   "stadium": "San Siro",
+   "wikipedia": "AC Milan"
+  },
+  "104": {
+   "city": "Rome",
+   "lat": 41.9339,
+   "lon": 12.4547,
+   "name": "AS Roma",
+   "stadium": "Stadio Olimpico",
+   "wikipedia": "AS Roma"
+  },
+  "105": {
+   "city": "Bergamo",
+   "lat": 45.7089,
+   "lon": 9.6808,
+   "name": "Atalanta",
+   "stadium": "Stadio di Bergamo",
+   "wikipedia": "Atalanta BC"
+  },
+  "107": {
+   "city": "Bologna",
+   "lat": 44.4922,
+   "lon": 11.3097,
+   "name": "Bologna",
+   "stadium": "Stadio Renato Dall'Ara",
+   "wikipedia": "Bologna FC 1909"
+  },
+  "109": {
+   "city": "Florence",
+   "lat": 43.7808,
+   "lon": 11.2822,
+   "name": "Fiorentina",
+   "stadium": "Stadio Artemio Franchi",
+   "wikipedia": "ACF Fiorentina"
+  },
+  "110": {
+   "city": "Milan",
+   "lat": 45.4781,
+   "lon": 9.1239,
+   "name": "Internazionale",
+   "stadium": "San Siro",
+   "wikipedia": "Inter Milan"
+  },
+  "111": {
+   "city": "Turin",
+   "lat": 45.1094,
+   "lon": 7.6411,
+   "name": "Juventus",
+   "stadium": "Juventus Stadium",
+   "wikipedia": "Juventus FC"
+  },
+  "112": {
+   "city": "Rome",
+   "lat": 41.9339,
+   "lon": 12.4547,
+   "name": "Lazio",
+   "stadium": "Stadio Olimpico",
+   "wikipedia": "SS Lazio"
+  },
+  "113": {
+   "city": "Lecce",
+   "lat": 40.3653,
+   "lon": 18.2089,
+   "name": "Lecce",
+   "stadium": "Stadio Via del mare",
+   "wikipedia": "US Lecce"
+  },
+  "114": {
+   "city": "Naples",
+   "lat": 40.828,
+   "lon": 14.193,
+   "name": "Napoli",
+   "stadium": "Stadio Diego Armando Maradona",
+   "wikipedia": "SSC Napoli"
+  },
+  "115": {
+   "city": "Parma",
+   "lat": 44.795,
+   "lon": 10.3383,
+   "name": "Parma",
+   "stadium": "Stadio Ennio Tardini",
+   "wikipedia": "Parma Calcio 1913"
+  },
+  "118": {
+   "city": "Udine",
+   "lat": 46.0816,
+   "lon": 13.2001,
+   "name": "Udinese",
+   "stadium": "Stadio Friuli",
+   "wikipedia": "Udinese Calcio"
+  },
+  "17530": {
+   "city": "Venice",
+   "lat": 45.4278,
+   "lon": 12.3636,
+   "name": "Venezia",
+   "stadium": "Stadio Pier Luigi Penzo",
+   "wikipedia": "Venezia FC"
+  },
+  "239": {
+   "city": "Turin",
+   "lat": 45.0417,
+   "lon": 7.65,
+   "name": "Torino",
+   "stadium": "Stadio Olimpico Grande Torino",
+   "wikipedia": "Torino FC"
+  },
+  "2572": {
+   "city": "Como",
+   "lat": 45.8139,
+   "lon": 9.0722,
+   "name": "Como",
+   "stadium": "Stadio Giuseppe Sinigaglia",
+   "wikipedia": "Como 1907"
+  },
+  "2925": {
+   "city": "Cagliari",
+   "lat": 39.2,
+   "lon": 9.1375,
+   "name": "Cagliari",
+   "stadium": "Unipol Domus",
+   "wikipedia": "Cagliari Calcio"
+  },
+  "3263": {
+   "city": "Genoa",
+   "lat": 44.4164,
+   "lon": 8.9525,
+   "name": "Genoa",
+   "stadium": "Stadio Luigi Ferraris",
+   "wikipedia": "Genoa CFC"
+  },
+  "3997": {
+   "city": "Reggio Emilia",
+   "lat": 44.7147,
+   "lon": 10.6497,
+   "name": "Sassuolo",
+   "stadium": "Mapei Stadium – Città del Tricolore",
+   "wikipedia": "US Sassuolo Calcio"
+  },
+  "4007": {
+   "city": "Monza",
+   "lat": 45.5828,
+   "lon": 9.3081,
+   "name": "Monza",
+   "stadium": "Stadio Brianteo",
+   "wikipedia": "AC Monza"
+  },
+  "4057": {
+   "city": "Frosinone",
+   "lat": 41.6342,
+   "lon": 13.3219,
+   "name": "Frosinone",
+   "stadium": "Stadio Benito Stirpe",
+   "wikipedia": "Frosinone Calcio"
+  }
+ }
+}

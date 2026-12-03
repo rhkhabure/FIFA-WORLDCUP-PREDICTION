@@ -114,3 +114,49 @@ Every club as a bold colour card in table order. Each card has the crest, positi
   stadium. Fetched by a one-off script and reviewed before committing.
 - **D4: yes, retire `teams.html`, `teams_laliga.html` and
   `teams_seriea.html`** once the new map covers all five leagues.
+
+## 9. Progress (2026-12-03)
+
+**M1–M3 built. One template for all five leagues; old maps retired.**
+- **Outlines:** Natural Earth 1:50m map units (`scripts/build_map_outlines.py`),
+  5–9 KB per country in `v4_web/football/maps/`. France keeps its mainland
+  and Corsica only.
+- **Stadiums:** `scripts/build_club_locations_wikipedia.py` reads each club's
+  infobox ground and the stadium article's coordinates and location.
+  - Wikidata's query service was rate-limited to 1 request a minute during
+    an outage, so Wikipedia is used directly. The owner named either source.
+  - All 96 clubs are resolved and each was reviewed by hand. Six wrong
+    search matches were fixed with named overrides (Inter, VfB Stuttgart,
+    Athletic, Hamburg, Cologne, Elversberg); 29 city names were corrected.
+  - One coordinate (Parc des Princes) was entered by hand: its article has
+    none that can be read automatically.
+- **Geometry** (`league_map.py`):
+  - each country is fitted into a 1000 × 1000 box, so crests are the same
+    size everywhere;
+  - clubs whose crests would touch fan out in a ring with leader lines (the
+    London 6, Madrid 3, Manchester, Milan, Rome, Turin);
+  - a relaxation pass separates neighbouring towns. A test checks that no
+    two crests overlap in any league.
+- **Lenses:** all six, done with CSS variables, so a lens switch needs no
+  reload:
+  - Clubs, Table (position heat), Form (last 5), Our model (attack and
+    defence ranks), Luck (goal difference − xG difference);
+  - This round: fixture arcs coloured by our pick, thickness by confidence,
+    with travel distance.
+- **Also built:**
+  - club panel on hover or tap;
+  - fun-facts strip (longest trip, football capital, closest neighbours,
+    furthest apart, riding their luck);
+  - club wall in table order.
+- **Routes:** `/teams/{league}` for all five, with `/teams` as the Premier
+  League map. The nav now links Bundesliga and Ligue 1, which had no map or
+  the wrong one.
+- **Retired:** `teams.html`, `teams_laliga.html`, `teams_seriea.html` and the
+  `PL_CLUBS` / `LALIGA_CLUBS` tables.
+
+**Checks:**
+- **Speed:** warm 40–85 ms.
+- **Phone audit:** 0 overflow, 0 clipped, 0 CSP violations. On phones the
+  crests themselves are small tap targets; the club wall underneath is the
+  phone view.
+- **Tests:** 439 pass, 1 skipped.
