@@ -98,3 +98,38 @@ Each step is committed separately. No prediction, logging or monitoring code cha
 - **Quiet days:** midweek with no matches, "Live now" and "Today" collapse to one line, and the week's forecasts lead instead.
 - **ESPN outages:** the logged predictions still list the week's fixtures with our forecasts. The tables show the last cached copy.
 - **Small samples:** every accuracy figure shows its number of matches. Leagues with fewer than 20 settled forecasts say "too few matches to judge yet" instead of a percentage.
+
+## 8. Owner decisions (2026-12-03) — these replace parts of sections 2 and 6
+
+- **D1, tiles stay loud and get fuller (maximalism, not minimalism).** The
+  bright coloured league cards and the four headline tiles are both kept,
+  with more information in each, instead of being removed or toned down.
+  - **Headline tiles:**
+    - **Live now:** the number of live matches, then each live score and
+      minute. With nothing live, the next kickoff and a countdown.
+    - **Today:** the number of matches today, the leagues playing, and the
+      strongest favourite of the day.
+    - **This week:** fixtures in the next 7 days, how many we have forecast,
+      and the closest call.
+    - **Our season:** overall accuracy and the number of matches, against
+      the "always home" baseline.
+  - **League cards** keep their colours and sizes, with no empty areas:
+    - the leader and their gap;
+    - our accuracy (with the number of matches, and "too few to judge" under
+      20) and the baseline;
+    - the next matchday;
+    - the top scorer and the model's top-rated attack;
+    - a mini top-3 table;
+    - the latest result we called right or wrong;
+    - the season countdown, kept as a line rather than the headline.
+  - The Premier League card stays large and fills its height with a mini
+    top-6 table and the next round's fixtures with our odds.
+- **D2: yes.** The match of the day is picked by the two clubs' league
+  positions, with arrows for each league's top fixture.
+- **D3, replaced: no "How we did" section.** Instead a **results
+  highlights** section: the games from the latest round (weekend or
+  midweek) across the five leagues, each with the score and whether our
+  pre-match pick was right ✓ or wrong ✗. Per-league accuracy lives in the
+  league cards.
+- **D4: yes.** An "NBA tonight" tile: number of games, tip-off times and the
+  strongest favourite, linking to the basketball side.
