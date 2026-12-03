@@ -1594,8 +1594,22 @@ body.app-shell {
 .pp-sources { color: var(--text-muted, #62625b); font-size: 12px; line-height: 1.6; margin: 0; }
 .pp-empty-page h1 { font-size: 26px; margin: 0 0 8px; }
 
+/* Shooting and expected goals (plan F4) */
+.pp-xg { align-items: start; display: grid; gap: 18px; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.pp-tiles-xg { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-bottom: 12px; }
+.pp-shotmap { margin: 0; }
+.pp-shotmap svg { display: block; height: auto; max-height: 420px; width: 100%; }
+.pp-shotmap figcaption { color: var(--text-muted, #62625b); font-size: 12px; margin-top: 6px; }
+.pp-pitch { fill: color-mix(in srgb, #15803d 9%, var(--surface, #fff)); stroke: var(--border-strong, #94a3b8); stroke-width: .3; }
+.pp-pitch-line { fill: none; stroke: var(--border-strong, #94a3b8); stroke-width: .3; }
+.pp-pitch-spot { fill: var(--border-strong, #94a3b8); }
+.pp-pitch-goal { fill: none; stroke: var(--text-primary, #0f172a); stroke-width: .4; }
+.pp-shot { fill: color-mix(in srgb, var(--league-vivid, #6b2d96) 14%, transparent);
+           stroke: var(--league-vivid, #6b2d96); stroke-width: .3; }
+.pp-shot-goal { fill: var(--league-vivid, #6b2d96); fill-opacity: .9; stroke: var(--surface, #fff); }
+
 @media (max-width: 860px) {
-    .pp-hero, .pp-two { grid-template-columns: minmax(0, 1fr); }
+    .pp-hero, .pp-two, .pp-xg { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
     .pp-identity { align-items: flex-start; }

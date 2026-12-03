@@ -197,6 +197,49 @@
     </div>
   </div>
 
+  <!-- 8. Shooting and expected goals (Melios Dira xG) -->
+  {% if xg %}
+  <section class="pp-card" aria-labelledby="pp-xg">
+    <h2 id="pp-xg" class="pp-section-title"><i class="ti ti-target-arrow" aria-hidden="true"></i>Shooting and expected goals</h2>
+    {% if xg.empty %}
+    <p class="pp-empty">No shots or chances created in {{ league_display }} matches this season yet.</p>
+    {% else %}
+    <div class="pp-xg">
+      <div>
+        <div class="pp-tiles pp-tiles-xg">
+          {% for tile in xg.tiles %}
+          <div class="pp-tile">
+            <div class="pp-tile-label">{{ tile.label }}</div>
+            <div class="pp-tile-value">{{ tile.value }}</div>
+            <div class="pp-tile-note">{{ tile.note }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        <p class="pp-model-text">{{ xg.verdict }}</p>
+      </div>
+      {% if xg.points %}
+      <figure class="pp-shotmap">
+        <svg viewBox="-2 -3 72 40" role="img" aria-label="Shot map: {{ xg.mapped }} shots, goal at the top; larger circles are better chances, filled circles are goals">
+          <rect x="0" y="0" width="68" height="36" class="pp-pitch"/>
+          <rect x="13.84" y="0" width="40.32" height="16.5" class="pp-pitch-line"/>
+          <rect x="24.84" y="0" width="18.32" height="5.5" class="pp-pitch-line"/>
+          <path d="M26.69 16.5 A9.15 9.15 0 0 0 41.31 16.5" class="pp-pitch-line"/>
+          <circle cx="34" cy="11" r="0.35" class="pp-pitch-spot"/>
+          <rect x="30.34" y="-1.6" width="7.32" height="1.6" class="pp-pitch-goal"/>
+          {% for p in xg.points %}
+          <circle cx="{{ p.x }}" cy="{{ p.y }}" r="{{ p.r }}" class="pp-shot{% if p.goal %} pp-shot-goal{% endif %}"><title>{{ p.title }}</title></circle>
+          {% endfor %}
+        </svg>
+        <figcaption>{{ xg.mapped }} of {{ xg.shots }} shots have a position. Circle size is the chance's xG; filled circles are goals. Shots from beyond 35 m sit on the bottom edge.</figcaption>
+      </figure>
+      {% endif %}
+    </div>
+    {% endif %}
+    <p class="pp-note">Melios Dira xG model, built from ESPN shot descriptions and positions ({{ league_display }}, this season, {{ xg.matches_scored }} matches scored).
+      xG excludes penalties unless stated. <a href="/about#xg">How it was built</a></p>
+  </section>
+  {% endif %}
+
   <!-- Full season match log -->
   {% if match_log and match_log.rows|length > 0 %}
   <section class="pp-card" aria-labelledby="pp-log">

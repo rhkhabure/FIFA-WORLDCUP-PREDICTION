@@ -1,6 +1,6 @@
 # K2 backtest: lineup absences and forecast quality
 
-Generated 2026-12-03 02:31. Matches with enough history: 5195 (train 2937, test 1708 = 2025/26, current season 550).
+Generated 2026-12-03 07:55. Matches with enough history: 5195 (train 2937, test 1708 = 2025/26, current season 550).
 
 Caveat on B: the hand-written table was written in 2025/26, knowing which players mattered by then, so B's scores on earlier seasons are flattered by hindsight. B only covers the Premier League; elsewhere it equals A.
 

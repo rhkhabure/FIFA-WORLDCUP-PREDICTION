@@ -3,8 +3,8 @@
 {% set info_kicker = "About" %}
 {% set info_title = "Melios Dira Odds" %}
 {% set info_summary = "An independent football and NBA dashboard that shows model-based win probabilities before and during games, and keeps an honest record of how those probabilities turned out." %}
-{% set info_updated = "2 December 2026" %}
-{% set info_toc = [("what", "What the site does"), ("who", "Who runs it"), ("how", "How the predictions work"),
+{% set info_updated = "3 December 2026" %}
+{% set info_toc = [("what", "What the site does"), ("who", "Who runs it"), ("how", "How the predictions work"), ("xg", "Our expected goals (xG)"),
                    ("checks", "How we check ourselves"), ("not", "What this site is not"), ("contact", "Get in touch")] %}
 
 {% block info_body %}
@@ -52,6 +52,29 @@
     </ul>
     <p>The technical details, equations and test results are documented in the project's
        <a href="https://github.com/rhkhabure/FIFA-WORLDCUP-PREDICTION" rel="noopener">public repository</a>.</p>
+</section>
+
+<section class="info-section" id="xg">
+    <h2><i class="ti ti-target-arrow" aria-hidden="true"></i>Our expected goals (xG)</h2>
+    <p>Football player pages show expected goals from our own model, the <strong>Melios Dira xG model</strong>.
+       xG is the chance that a shot becomes a goal, judged from where and how it was taken; a player's xG is
+       the sum over their shots.</p>
+    <ul>
+        <li><strong>What it reads:</strong> ESPN's description and pitch position of every shot: distance and
+            angle to goal, the zone, header or foot, direct free kick, and how the chance was made (cross,
+            through ball, corner, fast break and so on). Penalties count at the rate they were scored in past
+            matches (about 0.79).</li>
+        <li><strong>How it was built:</strong> a logistic regression fitted on about 84,000 non-penalty shots
+            from the 2023/24 and 2024/25 seasons in the five leagues.</li>
+        <li><strong>How it was checked:</strong> on 2025/26, a season it never saw, it had to be better than
+            a flat conversion rate, match the real scoring rate within each band of chances, agree match by
+            match with the published Understat xG (correlation 0.88), and come out no further from the real
+            goal totals than Understat did in every league. It passed all four. It is not used in any
+            match forecast.</li>
+        <li><strong>xA</strong> (expected assists) is the xG of the shots a player set up.</li>
+    </ul>
+    <p>Like every xG model it cannot see everything (defenders in the way, the keeper's position), so it is
+       best read over many shots, not one.</p>
 </section>
 
 <section class="info-section" id="checks">

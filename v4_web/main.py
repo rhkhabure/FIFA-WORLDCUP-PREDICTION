@@ -272,6 +272,31 @@ async def keep_warm_loop() -> None:
         await asyncio.sleep(KEEP_WARM_SECONDS)
 
 
+XG_REFRESH_SECONDS = 6 * 60 * 60
+
+
+def refresh_xg() -> tuple[int, int]:
+    """Archive the last few days' finished league matches from ESPN and
+    score any new ones with the Melios Dira xG model (player page plan F4)."""
+    import football_xg
+
+    archived = football_xg.refresh_recent()
+    scored = football_xg.update()
+    return archived, scored
+
+
+async def xg_loop() -> None:
+    await asyncio.sleep(90)
+    while True:
+        try:
+            archived, scored = await asyncio.to_thread(refresh_xg)
+            if archived or scored:
+                print(f"[xg] archived {archived} new matches, scored {scored}")
+        except Exception as exc:
+            print(f"[xg] refresh failed: {exc!r}")
+        await asyncio.sleep(XG_REFRESH_SECONDS)
+
+
 @asynccontextmanager
 async def lifespan(app):
     """Initialize critical state, then run cache warming and jobs in background."""
@@ -432,6 +457,9 @@ async def lifespan(app):
     if get_env("KEEP_WARM_ENABLED", "1") != "0":
         capture_tasks.append(asyncio.create_task(keep_warm_loop(), name="keep-warm"))
         print(f"[startup] Keep-warm loop scheduled (every {KEEP_WARM_SECONDS} s)")
+    if get_env("XG_JOB_ENABLED", "1") != "0":
+        capture_tasks.append(asyncio.create_task(xg_loop(), name="xg-refresh"))
+        print("[startup] xG refresh scheduled (every 6 h)")
     print(
         "[startup] application ready in "
         f"{time.perf_counter() - startup_started:.2f}s"
@@ -1925,8 +1953,24 @@ def _football_player_context(athlete_id: str, league: str, team_id: str | None) 
                                  priors_db.get(MATCH_LEAGUES[league]["priors"], {}),
                                  TEAM_NAME_ALIASES, current_clubs, league_name),
         "used_thesportsdb": bool(tsdb),
+        "xg": view.xg_view(_football_player_xg(athlete_id, league), goalkeeper),
         "updated": datetime.now(EAT).strftime("%d %b %Y, %H:%M EAT"),
     }
+
+
+def _football_player_xg(athlete_id: str, league: str) -> dict | None:
+    """This season's Melios Dira xG for a player, read from the local shot
+    table (no provider call); None when the model or table is missing."""
+    try:
+        import football_xg
+        from espn_lineups import ESPN_SLUGS
+        from espn_summary_archive import season_of
+
+        season = season_of(datetime.now(timezone.utc).isoformat())
+        return football_xg.player_season(athlete_id, season, ESPN_SLUGS.get(league))
+    except Exception as exc:
+        print(f"[football player] xG lookup failed for {athlete_id}: {exc!r}")
+        return None
 
 
 def _football_player_league(league: str) -> str:

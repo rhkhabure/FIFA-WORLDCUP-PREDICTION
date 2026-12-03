@@ -6,6 +6,7 @@ the page logic is testable without a server or network. Nothing here fetches.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime, timedelta, timezone
 
 from espn_lineups import MIN_NAME_SCORE, team_score
@@ -290,3 +291,58 @@ def home_away_split(gamelog: dict | None, goalkeeper: bool) -> list[dict]:
 def match_log(rows: list[dict], goalkeeper: bool) -> dict:
     """Every league match this season (form rows), with all stat columns."""
     return {"columns": LOG_COLUMNS[goalkeeper], "rows": rows}
+
+
+# ── Shooting and expected goals (plan F4, Melios Dira xG) ──────────────────
+
+PITCH_W, PITCH_HALF = 68.0, 52.5   # metres: width, half length (shot map, goal at the top)
+MAP_DEPTH = 36.0                   # the map shows the attacking third-and-a-bit
+
+
+def _signed(value: float) -> str:
+    return f"{value:+.1f}".replace("-", "−")
+
+
+def xg_view(stats: dict | None, goalkeeper: bool) -> dict | None:
+    """Tiles, a sentence and shot-map points from football_xg.player_season.
+    None hides the section (no model, or a goalkeeper); an empty season gets
+    an empty-state sentence instead of a blank card."""
+    if goalkeeper or stats is None:
+        return None
+    if not stats.get("shots") and not stats.get("key_passes"):
+        return {"empty": True, "matches_scored": stats.get("matches_scored", 0)}
+    diff = stats["goals_minus_xg"]
+    if stats["np_shots"] < 10:
+        verdict = "Too few shots yet to judge finishing."
+    elif diff >= 1.5:
+        verdict = f"Scoring more than the chances suggest: {_signed(diff)} goals above expectation."
+    elif diff <= -1.5:
+        verdict = f"Scoring fewer than the chances suggest: {_signed(diff)} goals against expectation."
+    else:
+        verdict = "Scoring about as many as the chances suggest."
+    tiles = [
+        {"label": "xG", "value": f"{stats['np_xg']:.1f}", "note": f"{stats['np_goals']} non-penalty goals"},
+        {"label": "Goals − xG", "value": _signed(diff), "note": "finishing v expectation"},
+        {"label": "xG per shot", "value": f"{stats['xg_per_shot']:.2f}" if stats["xg_per_shot"] is not None else "—",
+         "note": f"{stats['np_shots']} shots, no penalties"},
+        {"label": "Big chances", "value": stats["big_chances"], "note": "shots worth 0.3 xG or more"},
+        {"label": "xA", "value": f"{stats['xa']:.1f}",
+         "note": f"{stats['key_passes']} chance{'s' if stats['key_passes'] != 1 else ''} created"},
+    ]
+    if stats["penalties"]:
+        tiles.append({"label": "Penalties", "value": f"{stats['penalty_goals']}/{stats['penalties']}",
+                      "note": "scored / taken"})
+    points = []
+    for shot in stats.get("map") or []:
+        points.append({
+            "x": round(shot["ny"] * PITCH_W, 2),
+            "y": round(min(shot["nx"] * PITCH_HALF * 2, MAP_DEPTH - 1), 2),  # long shots sit on the edge
+            "r": round(0.5 + 2.1 * math.sqrt(max(shot["xg"], 0.0)), 2),
+            "goal": shot["goal"], "penalty": shot["penalty"],
+            "title": f"{shot['date']} {shot['minute'] or ''} · {shot['xg']:.2f} xG"
+                     f"{' · goal' if shot['goal'] else ''}{' · penalty' if shot['penalty'] else ''}"
+                     f"{' · header' if shot['header'] else ''}",
+        })
+    points.sort(key=lambda p: (p["goal"], -p["r"]))  # goals drawn last, on top
+    return {"empty": False, "tiles": tiles, "verdict": verdict, "points": points,
+            "mapped": len(points), "shots": stats["shots"], "matches_scored": stats["matches_scored"]}

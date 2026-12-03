@@ -28,6 +28,8 @@ backups/
 # Live databases, backups and logs stay on the owner's machine (evidence
 # environment). Back them up with v4_web/scripts/backup_databases.py.
 v4_web/data/predictions.db
+# Our xG shot table (rebuilt from data/espn_summaries by football_xg.update)
+v4_web/data/football_xg.sqlite*
 v4_web/*.db.bak*
 *.log
 

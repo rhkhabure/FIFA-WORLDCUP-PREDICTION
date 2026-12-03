@@ -425,3 +425,42 @@ Checks:
     +11/+15/+11/+7/+5%).
   - This would be a change made after seeing the result, so it is the
     owner's call.
+
+**F4 done, 2026-12-03.** The owner approved restating gate 3 as "no further
+from goals than Understat".
+- **Gate 3, like for like:** both totals include penalties and are measured
+  against final scores. All five leagues pass, and ours is closer to actual
+  goals than Understat in each one.
+- **v1 withdrawn before going live: coordinate-format bug.** ESPN changed
+  its shot coordinates in 2026/27:
+  - old format: x is the distance from goal ÷ 52.5 m;
+  - new format: 0–100 over the whole pitch.
+
+  This was confirmed against the commentary zones (six-yard box shots
+  within 5.7 m and the box edge at 16.4 m in both formats). v1 read the
+  old format at double the distance. Train and test were consistent, so
+  gates 1–4 passed, but **this season's xG came out about twice actual
+  goals**.
+- **v2 (`melios-xg-v2`)** converts both formats to metres:
+  - held-out log loss 0.2724 (v1 0.2763);
+  - Understat r = 0.88;
+  - this season's xG per shot within 6% of 2025/26 in every league.
+- **New gate 5 (input stability):** each league's current-season xG per
+  shot must be within 10% of the test season's. v1 fails it (about +100%).
+  - A first version (xG within 15% of goals) also flagged the Premier
+    League's real 9.2% conversion this season (362 xG v 302 goals), so
+    that comparison is kept as information only.
+- **Code:**
+  - `football_xg.py`: features shared with the builder, a shot table at
+    `v4_web/data/football_xg.sqlite` (git-ignored), and `player_season`;
+  - `espn_summary_archive.py`;
+  - an app loop every 6 h (`XG_JOB_ENABLED`) that archives the last 4 days'
+    finished matches and scores new ones.
+- **Shooter ids:** matched for all but 2 of 144,781 shots.
+- **Page section 8:**
+  - tiles: xG, goals − xG, xG per shot, big chances, xA, penalties;
+  - a plain-language verdict;
+  - a shot map of the attacking third;
+  - a model label linking to the new About section `#xg`.
+
+  Hidden for goalkeepers.

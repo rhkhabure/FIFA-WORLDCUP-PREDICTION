@@ -13,9 +13,23 @@ Fit on seasons before --test-season, evaluated on --test-season. Fail-closed
 gates (plan section 6a), all on the held-out season:
   1. log loss beats a constant-rate baseline;
   2. calibration: no decile off by more than 0.05 when it holds 100+ shots;
-  3. league totals: xG within 5% of goals (non-penalty) per league;
+  3. league totals, restated by the owner on 2026-12-03: per league, our
+     season total (non-penalty xG + penalties x the learned rate) is no
+     further from the actual goals (final scores) than Understat's season
+     xG is from its goals, on the same season. The original "within 5% of
+     non-penalty goals" failed in 2025/26, a poor finishing season, where
+     Understat itself was 5-15% above goals. Non-penalty totals are still
+     printed and stored;
   4. external check: match-level xG correlates with cached Understat xG
-     (r >= 0.75 on matches both sources have).
+     (r >= 0.75 on matches both sources have);
+  5. input stability on the current season (after --test-season): per
+     league with 1,000+ non-penalty shots, the mean xG per shot is within
+     10% of the test season's. Added 2026-12-03 after v1 passed gates 1-4
+     but doubled this season's xG: ESPN changed its coordinate format in
+     2026/27 and v1 read the old one at the wrong scale. It tests the
+     inputs, not finishing: a first version (xG within 15% of goals) also
+     flagged the Premier League's real 9.2% conversion this season, so
+     current-season xG v goals is printed and stored as information only.
 The model file is written only when every gate passes (or with --force for
 inspection, marked as not passed):
 
@@ -46,80 +60,22 @@ DATA = REPO / "data" / "espn_summaries"
 MODEL_PATH = WEB / "football" / "xg_model.json"
 UNDERSTAT = Path.home() / "soccerdata" / "data" / "Understat"
 UNDERSTAT_LEAGUES = {"eng.1": 1, "esp.1": 2, "ger.1": 3, "ita.1": 4, "fra.1": 5}
-MODEL_VERSION = "melios-xg-v1"
+MODEL_VERSION = "melios-xg-v2"  # v2: both ESPN coordinate formats in metres
 
-ZONES = (  # (feature, phrase) checked in order; first match wins
-    ("very_close", "from very close range"),
-    ("six_yard", "six yard box"),
-    ("difficult_angle", "difficult angle"),
-    ("long_range", "long range"),
-    ("very_long", "more than 35 yards"),
-    ("very_long", "more than 40 yards"),
-    ("centre_box", "from the centre of the box"),
-    ("side_box", "side of the box"),
-    ("outside_box", "from outside the box"),
-)
-ASSISTS = (("cross", "with a cross"), ("through_ball", "through ball"), ("headed_pass", "headed pass"),
-           ("corner", "following a corner"), ("fast_break", "fast break"),
-           ("set_piece", "following a set piece situation"))
-FEATURES = ("very_close", "six_yard", "difficult_angle", "long_range", "very_long", "centre_box", "side_box",
-            "outside_box", "header", "free_kick", "cross", "through_ball", "headed_pass", "corner",
-            "fast_break", "set_piece", "assisted", "log_dist", "angle", "coords_missing")
-
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(WEB))
+from football_xg import FEATURES, matrix, predict, shot_features, shot_xg  # noqa: E402  (shared with the app)
 
 def season_of(date_iso: str) -> int:
     when = datetime.fromisoformat(date_iso.replace("Z", "+00:00"))
     return when.year if when.month >= 7 else when.year - 1
 
 
-def geometry(x, y):
-    """Distance (m) and goal-mouth angle (rad) from ESPN coordinates.
-
-    ESPN uses 0-1 in older matches and 0-100 in newer ones, and attacks
-    towards x=0 or x=1 depending on the source; shots come from the
-    attacking third, so the nearer end is the goal being attacked."""
-    if x is None or y is None:
+def _match_goals(teams: dict) -> int | None:
+    try:
+        return int(float(teams["home"]["score"])) + int(float(teams["away"]["score"]))
+    except (KeyError, TypeError, ValueError):
         return None
-    x, y = float(x), float(y)
-    if x > 1.5 or y > 1.5:
-        x, y = x / 100, y / 100
-    dx = min(x, 1 - x) * 105.0
-    dy = (y - 0.5) * 68.0
-    dist = math.hypot(dx, dy)
-    angle = math.atan2(7.32 * dx, dx * dx + dy * dy - 3.66 ** 2)
-    if angle < 0:
-        angle += math.pi
-    return max(dist, 0.5), angle
-
-
-def shot_features(shot: dict) -> dict | None:
-    """Feature dict for one non-penalty shot, or None for own goals and
-    non-shots. Adds "penalty" and "goal" keys."""
-    kind = shot.get("type") or ""
-    if "own-goal" in kind or kind.startswith("var") or not kind:
-        return None
-    text = (shot.get("text") or "").lower()
-    goal = kind.startswith("goal") or kind == "penalty---scored"
-    penalty = kind.startswith("penalty") or "penalty" in text and "from the penalty spot" in text
-    row = {f: 0.0 for f in FEATURES}
-    for feature, phrase in ZONES:
-        if phrase in text:
-            row[feature] = 1.0
-            break
-    row["header"] = float("header" in text and "headed pass" not in text.split("header")[0][-30:])
-    row["free_kick"] = float("direct free kick" in text or kind == "goal---free-kick")
-    for feature, phrase in ASSISTS:
-        if phrase in text:
-            row[feature] = 1.0
-    row["assisted"] = float("assisted by" in text)
-    geo = geometry(shot.get("x"), shot.get("y"))
-    if geo:
-        row["log_dist"], row["angle"] = math.log(geo[0]), geo[1]
-    else:
-        row["coords_missing"] = 1.0
-    row["penalty"] = float(penalty)
-    row["goal"] = float(goal)
-    return row
 
 
 def load_shots() -> list[dict]:
@@ -140,6 +96,7 @@ def load_shots() -> list[dict]:
                 if feats is None:
                     continue
                 feats.update({"league": slug_dir.name, "season": season, "event": data["event_id"],
+                              "match_goals": _match_goals(teams),
                               "date": data["date"], "side": names.get(shot.get("team")),
                               "home": (teams.get("home") or {}).get("name"),
                               "away": (teams.get("away") or {}).get("name")})
@@ -148,10 +105,6 @@ def load_shots() -> list[dict]:
 
 
 # ── Logistic regression ────────────────────────────────────────────────────
-
-def matrix(rows):
-    return np.array([[r[f] for f in FEATURES] for r in rows]), np.array([r["goal"] for r in rows])
-
 
 def fit(rows, l2=0.5):
     X, y = matrix(rows)
@@ -176,20 +129,6 @@ def fit(rows, l2=0.5):
     result = minimize(loss, np.zeros(len(FEATURES) + 1), jac=grad, method="L-BFGS-B")
     return {"intercept": float(result.x[0]), "coef": dict(zip(FEATURES, map(float, result.x[1:]))),
             "means": dict(zip(FEATURES, map(float, means)))}
-
-
-def predict(model, rows):
-    X, _ = matrix(rows)
-    means = np.array([model["means"][f] for f in FEATURES])
-    coef = np.array([model["coef"][f] for f in FEATURES])
-    z = model["intercept"] + (X - means) @ coef
-    return 1 / (1 + np.exp(-z))
-
-
-def shot_xg(model: dict, row: dict) -> float:
-    if row.get("penalty"):
-        return model["penalty_rate"]
-    return float(predict(model, [row])[0])
 
 
 # ── Checks ─────────────────────────────────────────────────────────────────
@@ -225,6 +164,39 @@ def understat_match_xg(slug: str, season: int) -> dict:
             continue
         out[(m["datetime"][:10], _canon(m["h"]["title"]), _canon(m["a"]["title"]))] = (
             float(m["xG"]["h"]), float(m["xG"]["a"]))
+    return out
+
+
+def understat_season_totals(slug: str, season: int) -> tuple[float, int] | None:
+    """(xG, goals) summed over Understat's finished matches, or None."""
+    path = UNDERSTAT / f"league_{UNDERSTAT_LEAGUES[slug]}_season_{season}.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    matches = [m for m in data.get("dates") or [] if m.get("isResult")]
+    if not matches:
+        return None
+    return (sum(float(m["xG"]["h"]) + float(m["xG"]["a"]) for m in matches),
+            sum(int(m["goals"]["h"]) + int(m["goals"]["a"]) for m in matches))
+
+
+def season_totals(model: dict, rows: list[dict], season: int) -> dict:
+    """Per league: our total xG (penalties at the learned rate), actual
+    goals from final scores, and Understat's xG and goals for the season."""
+    out = {}
+    for league in sorted({r["league"] for r in rows if r["season"] == season}):
+        subset = [r for r in rows if r["league"] == league and r["season"] == season]
+        open_play = [r for r in subset if not r["penalty"]]
+        xg = float(predict(model, open_play).sum()) + model["penalty_rate"] * sum(r["penalty"] for r in subset)
+        goals = sum(g for g in {r["event"]: r["match_goals"] for r in subset}.values() if g is not None)
+        ours_gap = (xg - goals) / max(goals, 1)
+        us = understat_season_totals(league, season)
+        us_gap = (us[0] - us[1]) / max(us[1], 1) if us else None
+        out[league] = {"xg": xg, "goals": goals, "gap": ours_gap,
+                       "understat_xg": us[0] if us else None, "understat_goals": us[1] if us else None,
+                       "understat_gap": us_gap,
+                       "passes": us_gap is not None and abs(ours_gap) <= abs(us_gap)}
     return out
 
 
@@ -289,18 +261,40 @@ def main() -> int:
         idx = [i for i, r in enumerate(test) if r["league"] == league]
         league_totals[league] = (float(p_test[idx].sum()), float(y_test[idx].sum()))
     external = external_check(model, rows, {args.test_season, args.test_season - 1})
+    totals = season_totals(model, rows, args.test_season)
+    current = {}
+    for league in sorted({r["league"] for r in open_play if r["season"] > args.test_season}):
+        subset = [r for r in open_play if r["league"] == league and r["season"] > args.test_season]
+        held = [r for r in test if r["league"] == league]
+        x, g = float(predict(model, subset).sum()), float(sum(r["goal"] for r in subset))
+        per_shot, held_per_shot = x / len(subset), float(predict(model, held).mean()) if held else None
+        shift = (per_shot / held_per_shot - 1) if held_per_shot else None
+        current[league] = {"shots": len(subset), "xg": x, "goals": g, "xg_per_shot": per_shot,
+                           "test_xg_per_shot": held_per_shot, "shift": shift,
+                           "passes": len(subset) < 1000 or (shift is not None and abs(shift) <= 0.10)}
 
     gates = {
         "beats_constant_rate": ll < ll_base,
         "calibrated_deciles": all(abs(p - o) <= 0.05 for p, o, n in calib if n >= 100),
-        "league_totals_within_5pct": all(abs(x - g) / max(g, 1) <= 0.05 for x, g in league_totals.values()),
+        "league_totals_no_further_than_understat": bool(totals) and all(t["passes"] for t in totals.values()),
         "understat_r_at_least_0_75": external.get("r") is not None and external["r"] >= 0.75,
+        "current_season_inputs_stable": all(c["passes"] for c in current.values()),
     }
     passed = all(gates.values())
     print(f"log loss {ll:.4f} vs constant {ll_base:.4f}; Brier {brier:.4f}; penalty rate {model['penalty_rate']:.3f}")
     print("calibration (forecast -> observed, n):", [(round(p, 3), round(o, 3), n) for p, o, n in calib])
     print("league totals xG / goals:", {k: (round(x, 1), int(g)) for k, (x, g) in league_totals.items()})
+    print("season totals (ours incl. penalties vs final scores; Understat xG vs its goals):")
+    for league, t in totals.items():
+        us = f"{100 * t['understat_gap']:+.1f}%" if t["understat_gap"] is not None else "missing"
+        print(f"  {league}: ours {t['xg']:.0f} vs {t['goals']} goals ({100 * t['gap']:+.1f}%), "
+              f"Understat {us} -> {'pass' if t['passes'] else 'FAIL'}")
     print("Understat check:", external)
+    print("current season (shots, xG per shot v test season, non-penalty xG v goals):")
+    for k, c in current.items():
+        print(f"  {k}: {c['shots']} shots, {c['xg_per_shot']:.3f} v {c['test_xg_per_shot']:.3f} "
+              f"({100 * c['shift']:+.1f}%) -> {'pass' if c['passes'] else 'FAIL'}; "
+              f"xG {c['xg']:.0f} v {int(c['goals'])} goals (information)")
     print("gates:", gates, "PASSED" if passed else "FAILED")
     print("largest coefficients:", sorted(model["coef"].items(), key=lambda kv: -abs(kv[1]))[:8])
 
@@ -310,7 +304,8 @@ def main() -> int:
             "version": MODEL_VERSION, "built_at": datetime.now().isoformat(timespec="seconds"),
             "test_season": args.test_season, "features": FEATURES, **model,
             "metrics": {"log_loss": ll, "log_loss_constant": ll_base, "brier": brier,
-                        "calibration": calib, "league_totals": league_totals, "understat": external,
+                        "calibration": calib, "league_totals_non_penalty": league_totals,
+                        "season_totals": totals, "current_season": current, "understat": external,
                         "train_shots": len(train), "test_shots": len(test)},
             "gates": gates, "passed": passed,
         }, indent=1), encoding="utf-8")
