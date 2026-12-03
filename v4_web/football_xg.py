@@ -345,31 +345,31 @@ def team_shots(team_id: str, event_ids: list[str], db: Path | None = None) -> di
 
 def refresh_recent(days: int = 4, fetch=None, root: Path | None = None) -> int:
     """Archive finished league matches from the last ``days`` days (league
-    scoreboards), then score new matches. Returns matches archived."""
+    scoreboards, read month by month: ESPN rejects date ranges since
+    2026-12), then score new matches. Returns matches archived."""
     import espn_players
+    import espn_scoreboard
     import espn_summary_archive as archive
+    from espn_lineups import ESPN_SLUGS
 
-    today = datetime.now(timezone.utc)
-    start = datetime.fromtimestamp(today.timestamp() - days * 86400, timezone.utc)
+    league_of = {slug: league for league, slug in ESPN_SLUGS.items()}
+    now = datetime.now(timezone.utc)
+    start = datetime.fromtimestamp(now.timestamp() - days * 86400, timezone.utc)
     added = 0
     for slug in SLUGS:
-        url = f"{archive.SITE}/{slug}/scoreboard?dates={start:%Y%m%d}-{today:%Y%m%d}"
-        try:
-            board = (fetch or espn_players._fetch_json)(url)
-        except Exception as exc:
-            print(f"[xg] scoreboard {slug} failed: {exc!r}")
+        events = espn_scoreboard.window(league_of[slug], start, now, fetch)
+        if events is None:
+            print(f"[xg] scoreboard {slug} unavailable")
             continue
         known = archive.index(slug, root)
-        for event in board.get("events") or []:
-            status = ((event.get("status") or {}).get("type") or {})
-            event_id = str(event.get("id") or "")
-            if not event_id or not status.get("completed") or event_id in known:
+        for event in events:
+            if not event["id"] or not event["completed"] or event["id"] in known:
                 continue
             try:
-                summary = (fetch or espn_players._fetch_json)(f"{archive.SITE}/{slug}/summary?event={event_id}")
-                archive.save(archive.trim(summary, slug, event_id), root)
+                summary = (fetch or espn_players._fetch_json)(f"{archive.SITE}/{slug}/summary?event={event['id']}")
+                archive.save(archive.trim(summary, slug, event["id"]), root)
                 added += 1
             except Exception as exc:
-                print(f"[xg] summary {slug} {event_id} failed: {exc!r}")
+                print(f"[xg] summary {slug} {event['id']} failed: {exc!r}")
             time.sleep(0.5)
     return added
