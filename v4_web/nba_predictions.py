@@ -401,17 +401,25 @@ def record_live_feature_provenance(
         return False
 
 
-def log_result(game_id: str, home_score: int, away_score: int) -> bool:
+def log_result(game_id: str, home_score: int, away_score: int, home_team_id=None) -> bool:
     """
     Fill in the final score and compute correct/brier once a game is final.
     Only updates rows that don't already have a result (correct IS NULL).
+
+    ``home_team_id`` (the scoreboard's home team) makes the scoring follow
+    team identity: if the logged row has that team as its AWAY side, the
+    scores are flipped to the row's orientation, so the forecast is scored
+    for the team it was made for. Rows were logged with home/away swapped
+    until 2026-12-03 (ScoreboardV3 row-order bug); scoreboards are correct
+    from then on, so the two would otherwise disagree.
     """
     if _db is None:
         return False
 
     try:
         row = _db.execute(
-            "SELECT id, home_win_prob, away_win_prob, pregame_logged_at, game_time_utc "
+            "SELECT id, home_win_prob, away_win_prob, pregame_logged_at, game_time_utc, "
+            "home_team_id, away_team_id "
             "FROM predictions "
             "WHERE game_id=? AND league='nba' AND correct IS NULL",
             (game_id,)
@@ -424,6 +432,8 @@ def log_result(game_id: str, home_score: int, away_score: int) -> bool:
         return False   # not found or already has a result
 
     pred_id      = row[0]
+    if home_team_id is not None and row[6] is not None and str(row[6]) == str(home_team_id)             and str(row[5]) != str(home_team_id):
+        home_score, away_score = away_score, home_score     # row has the teams the other way round
     home_win_prob = float(row[1])
     home_won = home_score > away_score
     verified = is_verified_pregame({

@@ -744,9 +744,9 @@ def _parse_scoreboardv3(board) -> list[dict]:
     Key structural difference from V2:
       - GameHeader has NO home/away team columns.
       - Team identity comes entirely from LineScore.
-      - In LineScore, away team is always the FIRST row for a game,
-        home team is always the SECOND row (confirmed from game code:
-        e.g. '20261008/BOSCLE' = BOS(away) @ CLE(home)).
+      - Home/away come from GameHeader.gameCode ('20261008/BOSCLE' =
+        BOS away @ CLE home). The LineScore row order is not reliable: on
+        2026-12-03 it listed the home team first.
     """
     try:
         header    = board.game_header.get_data_frame()
@@ -770,14 +770,22 @@ def _parse_scoreboardv3(board) -> list[dict]:
         gstatus = int(_safe(row.get("gameStatus"), 1))
         status  = {1: "pre", 2: "live", 3: "final"}.get(gstatus, "pre")
 
-        # Pull the two team rows for this game — away first, home second
+        # Pull the two team rows for this game. The row order is NOT reliable
+        # (checked 2026-12-03: LineScore listed the HOME team first, so every
+        # date-scoreboard game had home and away swapped). The gameCode says
+        # it exactly: "20261202/MEMDET" = MEM (away) at DET (home).
         game_ls = linescore[linescore["gameId"] == gid]
-        if len(game_ls) >= 2:
-            away_r = game_ls.iloc[0]
-            home_r = game_ls.iloc[1]
-        elif len(game_ls) == 1:
-            away_r = game_ls.iloc[0]
-            home_r = {}
+        rows = [game_ls.iloc[i] for i in range(len(game_ls))]
+        code = str(row.get("gameCode", "") or "")
+        teams = code.split("/")[-1] if "/" in code else ""
+        by_code = {str(r.get("teamTricode", "")): r for r in rows}
+        if len(teams) == 6 and teams[:3] in by_code and teams[3:] in by_code:
+            away_r, home_r = by_code[teams[:3]], by_code[teams[3:]]
+        elif len(rows) >= 2:
+            log.warning("ScoreboardV3 %s: no usable gameCode (%r); assuming away row first", gid, code)
+            away_r, home_r = rows[0], rows[1]
+        elif len(rows) == 1:
+            away_r, home_r = rows[0], {}
         else:
             away_r = home_r = {}
 
