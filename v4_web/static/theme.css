@@ -1591,6 +1591,8 @@ body.app-shell {
 .pp-table td { vertical-align: middle; }
 .pp-table-team { align-items: center; display: inline-flex; gap: 6px; vertical-align: middle; }
 .pp-table-team img { height: 18px; object-fit: contain; width: 18px; }
+.pp-log-table td a { align-items: center; color: var(--league-primary, #3b0a45); display: inline-flex;
+                     height: 36px; justify-content: center; width: 36px; }
 .pp-sources { color: var(--text-muted, #62625b); font-size: 12px; line-height: 1.6; margin: 0; }
 .pp-empty-page h1 { font-size: 26px; margin: 0 0 8px; }
 
@@ -1666,6 +1668,10 @@ body.app-shell {
 .squad-list a { color: var(--text-primary, #0f172a); font-weight: 600; overflow: hidden; text-decoration: none;
                 text-overflow: ellipsis; white-space: nowrap; }
 .squad-list a:hover, .squad-list a:focus-visible { color: var(--league-primary, #3b0a45); text-decoration: underline; }
+/* F5: the whole 44 px row is the tap target, not just the 20 px name */
+.squad-list li { position: relative; }
+.squad-list a::after { content: ""; inset: 0; position: absolute; }
+.squad-list .squad-injury { position: relative; z-index: 1; }
 .squad-no { color: var(--text-muted, #62625b); font: 700 12px var(--font-mono, monospace); text-align: right; }
 .squad-meta { align-items: center; color: var(--text-muted, #62625b); display: inline-flex; font: 12px var(--font-mono, monospace); gap: 4px; }
 .squad-meta img { height: 12px; object-fit: contain; width: 18px; }

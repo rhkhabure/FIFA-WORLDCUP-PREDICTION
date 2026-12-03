@@ -3,7 +3,7 @@
 {% set info_kicker = "Data sources and credits" %}
 {% set info_title = "Where the data comes from" %}
 {% set info_summary = "Every provider the site uses, what for, and how fresh the data is, plus the datasets the models were trained on and credits for third-party assets." %}
-{% set info_updated = "2 December 2026" %}
+{% set info_updated = "3 December 2026" %}
 {% set info_toc = [("live", "Live and current data"), ("training", "Model training data"),
                    ("credits", "Credits and licences"), ("rights", "Trademarks"), ("limits", "Data limitations")] %}
 
@@ -17,10 +17,14 @@
                 <tr><td>football-data.org</td><td>Fixtures, results, standings and crests: Premier League, Serie A, Bundesliga, Ligue 1</td><td>Cached 2 min to 1 hour; free tier scores can lag by hours</td><td>Server</td></tr>
                 <tr><td>Fantasy Premier League</td><td>Premier League fixtures, kickoff times and live minute</td><td>Every few minutes</td><td>Server</td></tr>
                 <tr><td>Big Balls Sports</td><td>La Liga fixtures, live scores and match details</td><td>30 s to 10 min</td><td>Server</td></tr>
-                <tr><td>ESPN (public endpoints)</td><td>Confirmed starting lineups, confirmed kickoff times, current league members</td><td>Lineups about 1 hour before kickoff</td><td>Server</td></tr>
+                <tr><td>ESPN (public endpoints)</td><td>Confirmed starting lineups, confirmed kickoff times, current league members;
+                    football player profiles, squads, match-by-match and career stats; the match centre (events,
+                    team stats, commentary); live match status; match summaries for the lineup adjustment and our xG</td>
+                    <td>Lineups about 1 hour before kickoff; match centre every 45 s while live; player stats 15 min;
+                    profiles and careers daily; past matches added every 6 hours</td><td>Server</td></tr>
                 <tr><td>NBA.com stats and live feeds</td><td>NBA schedules, live play-by-play, rosters, player profiles, final results</td><td>Live during games; results hourly</td><td>Server</td></tr>
                 <tr><td>FotMob (via parse.bot)</td><td>Backup lineup source</td><td>Only when ESPN has no match</td><td>Server</td></tr>
-                <tr><td>TheSportsDB</td><td>Football player photos and career history</td><td>On page view, cached</td><td>Server and your browser (photos)</td></tr>
+                <tr><td>TheSportsDB</td><td>Backup only: a football player's photo and transfer types, used only when the date of birth matches ESPN's</td><td>On page view, cached</td><td>Server and your browser (photos)</td></tr>
                 <tr><td>football-data.co.uk</td><td>Historical Premier League results for team pages</td><td>Season files</td><td>Server</td></tr>
                 <tr><td>NBA, ESPN and flag image services</td><td>Team logos, player headshots and country flags</td><td>On page view</td><td>Your browser</td></tr>
             </tbody>
@@ -36,6 +40,9 @@
         <li><strong>Understat</strong> (via the <code>soccerdata</code> library): expected-goals data for the
             five leagues, used to fit team strengths.</li>
         <li><strong>ESPN</strong> scoreboards: goal minutes from past seasons, used to train the football live model.</li>
+        <li><strong>ESPN</strong> match summaries (about 5,800 league matches since 2023/24): every shot's
+            description and position, used to build our <a href="/about#xg">Melios Dira xG model</a>, and
+            starting lineups and player stats, used to measure how much missing regulars change the score.</li>
         <li><strong>Kaggle "NBA stats dataset"</strong> (chevronronson, version 57, CC0 public domain):
             NBA results and play-by-play used to train the NBA live model and its Elo ratings.</li>
         <li>The site's own prediction log, used to evaluate models after the fact.</li>
@@ -64,6 +71,10 @@
     <h2><i class="ti ti-alert-triangle" aria-hidden="true"></i>Data limitations</h2>
     <ul>
         <li>Free data tiers can lag: some final scores appear a few hours after the whistle.</li>
+        <li>ESPN does not publish minutes played for football, so player rates are per appearance, and
+            older career seasons can be incomplete.</li>
+        <li>Our xG is a model estimate from shot descriptions and positions; it cannot see defenders or the
+            goalkeeper, so read it over many shots. Understat's xG was used only to check it.</li>
         <li>Kickoff times announced late, or games that are rescheduled, are corrected automatically from ESPN's schedule.</li>
         <li>Spotted an error? Please <a href="/contact">report it</a>.</li>
     </ul>

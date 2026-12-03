@@ -6,6 +6,8 @@ For each page and phone width, records:
   * visible text smaller than 12 px and 14 px;
   * tap targets (links, buttons, inputs, clickable elements) under 24 px
     (WCAG 2.2 AA minimum) and under 44 px (plan target);
+  * Content-Security-Policy violations the browser reports (the policy is
+    report-only, so they show up as console messages);
   * a full-page screenshot.
 
 Run against the local app with the tooling venv (Playwright):
@@ -27,6 +29,13 @@ PAGES = (
     "/teams", "/teams/laliga", "/teams/seriea", "/history", "/tournament",
     "/nba", "/nba/teams", "/nba/history", "/nba/team/1610612738",
     "/about", "/privacy", "/terms", "/disclaimer", "/data-sources", "/accessibility", "/contact",
+    # Football player pages (player page plan F5): striker, midfielder,
+    # goalkeeper, La Liga; and a team page with the ESPN squad card.
+    "/player?name=Erling%20Haaland&team=Manchester%20City&league=pl",
+    "/player?name=Xaver%20Schlager&team=Nottingham%20Forest&league=pl",
+    "/player?name=David%20Raya&team=Arsenal&league=pl",
+    "/player?name=Lamine%20Yamal&team=Barcelona&league=laliga",
+    "/league-team?league=laliga&team=Barcelona",
 )
 
 PROBE = r"""
@@ -75,7 +84,10 @@ PROBE = r"""
   let tap24 = 0, tap44 = 0; const tapEx = new Map();
   for (const el of document.body.querySelectorAll('a, button, input, select, textarea, [onclick], [role=button]')) {
     if (!visible(el)) continue;
-    const r = el.getBoundingClientRect(); const m = Math.min(r.width, r.height);
+    // A link stretched over its row with an absolute ::after (squad lists)
+    // is tapped over the row's box, not its own.
+    const stretched = getComputedStyle(el, '::after').position === 'absolute' && el.offsetParent;
+    const r = (stretched ? el.offsetParent : el).getBoundingClientRect(); const m = Math.min(r.width, r.height);
     if (m < 44) { tap44++; if (m < 24) { tap24++; const k = label(el) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height);
         tapEx.set(k, (tapEx.get(k) || 0) + 1); } }
   }
@@ -108,16 +120,21 @@ def main() -> int:
             context = browser.new_context(viewport={"width": width, "height": 800},
                                           device_scale_factor=2, is_mobile=True, has_touch=True)
             page = context.new_page()
+            csp: list[str] = []
+            page.on("console", lambda msg: csp.append(msg.text[:200])
+                    if "Content Security Policy" in msg.text else None)
             for path in args.pages:
                 try:
+                    csp.clear()
                     page.goto(args.base + path, wait_until="networkidle", timeout=60000)
                     page.wait_for_timeout(400)
                     data = page.evaluate(PROBE)
                     shot = args.out / f"{slug(path)}_{width}.png"
                     page.screenshot(path=str(shot), full_page=True)
-                    results.append({"page": path, "width": width, **data, "screenshot": shot.name})
+                    results.append({"page": path, "width": width, **data, "csp_violations": list(csp),
+                                    "screenshot": shot.name})
                     print(f"{width}px {path}: overflow {data['overflow_px']}px, clipped {data['clipped_elements']}, text<12 {data['text_under_12']}, "
-                          f"tap<24 {data['tap_under_24']}, tap<44 {data['tap_under_44']}", flush=True)
+                          f"tap<24 {data['tap_under_24']}, tap<44 {data['tap_under_44']}, csp {len(csp)}", flush=True)
                 except Exception as exc:
                     results.append({"page": path, "width": width, "error": str(exc)[:200]})
                     print(f"{width}px {path}: ERROR {exc}", flush=True)

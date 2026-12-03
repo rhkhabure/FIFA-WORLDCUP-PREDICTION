@@ -464,3 +464,29 @@ from goals than Understat".
   - a model label linking to the new About section `#xg`.
 
   Hidden for goalkeepers.
+
+**F5 done, 2026-12-03. The football player page plan is complete.**
+- **Phone audit** (`scripts/mobile_audit.py`): 25 pages at 360, 390 and
+  430 px. This now includes four player pages (striker, midfielder,
+  goalkeeper, La Liga) and a team page with the ESPN squad.
+  - 0 overflow, 0 clipped and 0 CSP violations on every page at every
+    width. The audit now records CSP reports from the browser console.
+- **Tap targets:**
+  - player pages: the match table's chevron links are now 36 px, so small
+    targets fell from 13–14 to 3–4. The rest are inline text links and the
+    footer;
+  - team page: each squad link now covers its whole 44 px row, so small
+    targets fell from 48–55 to 13–20. The rest are older parts of that page
+    (the header strip and the fixtures table) and are left for the team
+    page work.
+  - The audit measures a stretched link by its row.
+- **Text under 12 px** on player pages is the deliberate 11 px uppercase
+  labels (table headers, tile labels), unchanged.
+- **Timing:**
+  - warm player pages 40–60 ms (target under 300 ms); the career fragment
+    6 ms;
+  - cold first loads 1.1–3.4 s, while ESPN is fetched.
+- **Data sources page:** ESPN's wider role, TheSportsDB as backup only, the
+  ESPN match summaries behind our xG and the lineup adjustment, and two new
+  limitations (no minutes played; xG is a model estimate).
+- **Tests:** 401 pass, 1 skipped.
