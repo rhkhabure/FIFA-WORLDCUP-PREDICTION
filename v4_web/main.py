@@ -2124,6 +2124,10 @@ def _football_team_context(league: str, team_query: str, season: int | None) -> 
     if xi_most:
         xi_most["caption"] = f"Most-used XI: the {xi_most['formation']} used in {xi_most['matches']} matches"
     shots = football_xg.team_shots(team_id, [m["event_id"] for m in mine["matches"]])
+    # Shirt numbers from the current squad; past seasons get plain shirts,
+    # since numbers change between seasons.
+    jerseys = ({player["id"]: player.get("jersey") for _, group in (squad or {}).get("groups", [])
+                for player in group if player.get("jersey")} if is_current else {})
     return {
         "league": league, "league_display": league_cfg["name"], "season": season,
         "season_label": view.season_label(season), "current_season": current,
@@ -2147,8 +2151,8 @@ def _football_team_context(league: str, team_query: str, season: int | None) -> 
                    "against": pview.shot_map_points(shots["against"], TEAM_SHOT_SIZE),
                    **{k: shots[k] for k in ("xg_for", "xg_against", "goals_for", "goals_against")}}
                   if shots else None),
-        "lineups": [x for x in (("last", view.lineup_view(xi_last, league, team_id)),
-                                ("most", view.lineup_view(xi_most, league, team_id))) if x[1]],
+        "lineups": [x for x in (("last", view.lineup_view(xi_last, league, team_id, jerseys)),
+                                ("most", view.lineup_view(xi_most, league, team_id, jerseys))) if x[1]],
         "leaders": view.leaders_view(team_season.leaders(mine["matches"], league_data["player_xg"],
                                                          league_data["player_xa"]), league, team_id),
         "timing": view.goal_timing_view(team_season.goal_timing(mine["matches"])),

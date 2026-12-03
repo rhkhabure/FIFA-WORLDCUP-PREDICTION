@@ -98,10 +98,13 @@ class ChartTests(unittest.TestCase):
         lm = next(p for p in players if p["position"] == "LM")
         self.assertGreater(lm["x"], 30)  # the double pivot stays central
         self.assertEqual(players[0]["href"], "/football/player/0?league=bundesliga&team=132")
+        numbered = view.lineup_view(xi, "bundesliga", "132", {"0": "1", "8": "9"})["players"]
+        self.assertEqual((numbered[0]["number"], numbered[0]["keeper"], numbered[8]["number"]), ("1", True, "9"))
+        self.assertIsNone(numbered[1]["number"])
 
     def test_unknown_formation_uses_position_codes(self):
         xi = {"formation": None, "players": [{"id": "1", "name": "Keeper", "position": "G"}]}
-        self.assertEqual(view.lineup_view(xi, "pl", None)["players"][0]["y"], 94)
+        self.assertEqual(view.lineup_view(xi, "pl", None)["players"][0]["y"], 91)
 
     def test_goal_timing_and_leaders(self):
         timing = view.goal_timing_view({"labels": ["a", "b"], "scored": [4, 2], "conceded": [1, 0]})

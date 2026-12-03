@@ -254,13 +254,15 @@
               <g class="tp-player">
                 {% if p.href %}<a href="{{ p.href }}" aria-label="{{ p.name }}">{% endif %}
                 <title>{{ p.name }}{% if p.starts %} · {{ p.starts }} starts here{% endif %}</title>
-                <circle cx="{{ cx }}" cy="{{ cy }}" r="2.6" class="tp-shirt"/>
-                <text x="{{ cx }}" y="{{ cy + 5.6 }}" class="tp-name">{{ p.label }}</text>
+                <path transform="translate({{ cx }} {{ cy }})" class="tp-shirt{% if p.keeper %} tp-shirt-gk{% endif %}"
+                      d="M-3.4,-2.6 L-1.3,-3.5 Q0,-2.6 1.3,-3.5 L3.4,-2.6 L4.4,-0.2 L2.7,0.5 L2.7,3.4 L-2.7,3.4 L-2.7,0.5 L-4.4,-0.2 Z"/>
+                {% if p.number %}<text x="{{ cx }}" y="{{ cy + 1.6 }}" class="tp-number{% if p.keeper %} tp-number-gk{% endif %}">{{ p.number }}</text>{% endif %}
+                <text x="{{ cx }}" y="{{ cy + 6.6 }}" class="tp-name">{{ p.label }}</text>
                 {% if p.href %}</a>{% endif %}
               </g>
               {% endfor %}
             </svg>
-            <figcaption>{{ xi.caption }}{% if xi.formation %} · {{ xi.formation }}{% endif %}. Tap a player for their page.</figcaption>
+            <figcaption>{{ xi.caption }}{% if xi.formation and xi.formation not in xi.caption %} · {{ xi.formation }}{% endif %}. Tap a player for their page.</figcaption>
           </figure>
           {% endfor %}
           {% else %}

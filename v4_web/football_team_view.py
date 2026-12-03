@@ -228,7 +228,7 @@ def goal_timing_view(timing: dict) -> dict | None:
 # ESPN position codes -> (x across 0-100, depth 0-100 from own goal line);
 # the pitch is drawn attacking upwards.
 POSITIONS = {
-    "G": (50, 6), "SW": (50, 20),
+    "G": (50, 9), "SW": (50, 20),
     "CD-L": (37, 22), "CD": (50, 22), "CD-R": (63, 22), "LB": (13, 27), "RB": (87, 27),
     "LWB": (10, 40), "RWB": (90, 40),
     "DM": (50, 38), "DM-L": (38, 38), "DM-R": (62, 38),
@@ -258,7 +258,7 @@ def _place(players: list[dict], formation: str | None) -> list[tuple[float, floa
     if not lines or len(players) != 11:
         return [(x, y) for x, y in raw]
     order = sorted(range(11), key=lambda i: (raw[i][1], raw[i][0]))
-    depths = [6] + [22 + i * (64 / max(1, len(lines) - 2)) for i in range(len(lines) - 1)]
+    depths = [9] + [24 + i * (62 / max(1, len(lines) - 2)) for i in range(len(lines) - 1)]
     placed: list[tuple[float, float]] = [(50.0, 50.0)] * 11
     start = 0
     for line, count in enumerate(lines):
@@ -270,7 +270,9 @@ def _place(players: list[dict], formation: str | None) -> list[tuple[float, floa
     return placed
 
 
-def lineup_view(xi: dict | None, league: str, team_id: str | None) -> dict | None:
+def lineup_view(xi: dict | None, league: str, team_id: str | None, jerseys: dict | None = None) -> dict | None:
+    """Players placed on the pitch, each with a shirt number when the
+    current ESPN squad knows it (``jerseys``: athlete id -> number)."""
     if not xi or not xi.get("players"):
         return None
     positions = _place(xi["players"], xi.get("formation"))
@@ -279,8 +281,10 @@ def lineup_view(xi: dict | None, league: str, team_id: str | None) -> dict | Non
         name = p.get("name") or ""
         href = (f"/football/player/{p['id']}?league={league}" + (f"&team={team_id}" if team_id else "")
                 if p.get("id") else None)
+        code = (p.get("position") or "").upper()
         placed.append({"x": x, "y": 100 - y, "name": name, "label": _short_name(name), "href": href,
-                       "position": (p.get("position") or "").upper(), "starts": p.get("starts")})
+                       "position": code, "starts": p.get("starts"), "keeper": code.startswith("G"),
+                       "number": (jerseys or {}).get(p.get("id"))})
     return {"players": placed, "formation": xi.get("formation"), "caption": xi.get("caption")}
 
 
