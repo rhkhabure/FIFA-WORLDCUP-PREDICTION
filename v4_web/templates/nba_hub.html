@@ -30,61 +30,84 @@
     {% endif %}
   </header>
 
-  <!-- Five loud headline tiles -->
-  <section class="hb-tiles" aria-label="The NBA at a glance">
-    <div class="hb-tile hb-tile-live">
-      <div class="hb-tile-top"><i class="ti ti-broadcast" aria-hidden="true"></i>Live now</div>
-      <div class="hb-tile-num">{{ live|length }}</div>
-      {% if live %}
-      <ul class="hb-tile-list">{% for g in live[:3] %}<li>{{ g.away_tricode }} <b>{{ g.away_score }}–{{ g.home_score }}</b> {{ g.home_tricode }} <small>{{ g.status_text }}</small></li>{% endfor %}</ul>
-      {% elif pre %}
-      <p class="hb-tile-text">Next: {{ pre[0].away_tricode }} @ {{ pre[0].home_tricode }}</p>
-      <p class="hb-tile-count" data-countdown-target="{{ pre[0].game_time_utc }}"><span data-countdown-value>—</span> to tip-off</p>
-      {% else %}<p class="hb-tile-text">No games in the next 24 hours</p>{% endif %}
+  <!-- Five loud headline tiles (round 3, 2026-12-04): flat poster colours, hard shadows, watermarks;
+       the Live tile is the live display itself (it replaced the separate "Live now" strip). -->
+  <section class="hb-tiles nb-tiles" aria-label="The NBA at a glance">
+    <div class="nb-t nb-t-live-tile{{ ' is-live' if live }}">
+      <i class="ti ti-broadcast nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top">{% if live %}<span class="hb-pulse" aria-hidden="true"></span>{% else %}<i class="ti ti-broadcast" aria-hidden="true"></i>{% endif %}Live now</p>
+      <div data-poll-src="/nba/hub/live" data-poll-seconds="{{ 30 if live else 300 }}" aria-live="polite">
+        {% with next_game = pre[0] if pre else none %}{% include "partials/nba_hub_live.html" %}{% endwith %}
+      </div>
     </div>
-    <div class="hb-tile nb-tile-tonight">
-      <div class="hb-tile-top"><i class="ti ti-ball-basketball" aria-hidden="true"></i>Tonight</div>
-      <div class="hb-tile-num">{{ pre|length + live|length }}</div>
-      {% if first_tip %}<p class="hb-tile-text">games · tip-offs {{ first_tip }} – {{ last_tip }}</p>{% endif %}
-      {% if strongest %}<p class="hb-tile-text">Strongest pick: <b>{{ strongest.pick_code }}</b> {{ strongest.pick_prob }}%</p>{% endif %}
+
+    <div class="nb-t nb-t-tonight">
+      <i class="ti ti-ball-basketball nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-calendar-event" aria-hidden="true"></i>Tonight</p>
+      <div class="nb-t-num">{{ pre|length + live|length }}<small>games</small></div>
+      {% if pre %}
+      <ul class="nb-t-games">
+        {% for c in pre[:5] %}
+        <li><a href="/nba/match?game_id={{ c.game_id }}">
+          <span class="nb-t-time">{{ c.tip_off_eat|replace(' EAT', '') }}</span>
+          {{ logo(c.away_team_id, c.away_tricode, c.away_colour, 22) }}<b{% if c.pick == 'away' %} class="is-pick"{% endif %}>{{ c.away_tricode }}</b>
+          <span class="nb-t-at">@</span>
+          <b{% if c.pick == 'home' %} class="is-pick"{% endif %}>{{ c.home_tricode }}</b>{{ logo(c.home_team_id, c.home_tricode, c.home_colour, 22) }}
+          <span class="nb-t-pct">{{ c.pick_prob }}%</span>
+        </a></li>
+        {% endfor %}
+        {% if pre|length > 5 %}<li class="nb-t-more">+{{ pre|length - 5 }} more below</li>{% endif %}
+      </ul>
+      {% if strongest %}<p class="nb-t-text">Strongest pick: <b>{{ strongest.pick_code }} {{ strongest.pick_prob }}%</b></p>{% endif %}
+      {% elif not live %}<p class="nb-t-text">No more games today</p>{% endif %}
     </div>
-    <div class="hb-tile hb-tile-season">
-      <div class="hb-tile-top"><i class="ti ti-target-arrow" aria-hidden="true"></i>Our record</div>
+
+    <div class="nb-t nb-t-record">
+      <i class="ti ti-target-arrow nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-target-arrow" aria-hidden="true"></i>Our record</p>
       {% if record.played %}
-      <div class="hb-tile-num">{{ record.pct|round|int }}%</div>
-      <p class="hb-tile-text">picks right in {{ record.played }} games · always-home {{ record.baseline|round|int }}% <b>({{ '%+d'|format(record.edge|round|int) }} pts)</b></p>
-      {% if replay and replay.played %}<p class="hb-tile-text" title="This season's forecasts recomputed with the correct home team (a home/away data bug was fixed on 3 Dec)">Corrected replay: <b>{{ replay.pct|round|int }}%</b> of {{ replay.played }}</p>{% endif %}
+      <div class="nb-t-num">{{ record.pct|round|int }}<small>% right</small></div>
+      <ul class="nb-t-vs">
+        <li><span>Our picks</span><span class="nb-t-meter"><span style="width:{{ record.pct|round|int }}%"></span></span><b>{{ record.pct|round|int }}%</b></li>
+        {% if replay and replay.played %}<li title="This season's forecasts recomputed with the correct home team (a home/away data bug was fixed on 3 Dec)"><span>Corrected</span><span class="nb-t-meter"><span style="width:{{ replay.pct|round|int }}%"></span></span><b>{{ replay.pct|round|int }}%</b></li>{% endif %}
+        <li><span>Always home</span><span class="nb-t-meter is-base"><span style="width:{{ record.baseline|round|int }}%"></span></span><b>{{ record.baseline|round|int }}%</b></li>
+      </ul>
+      <p class="nb-t-text">{{ record.played }} games · <b>{{ '%+d'|format(record.edge|round|int) }} pts</b> on always picking the home team</p>
       {% if record.confident and nba_pregame_caveat %}
       <a class="nb-chip" href="#nb-calibration" title="Our pre-game Elo odds are over-confident this season">
-        <i class="ti ti-alert-triangle" aria-hidden="true"></i>Calibration under review: 70%+ favourites won {{ record.confident_pct|round|int }}% (we said {{ record.confident_promised|round|int }}%)</a>
+        <i class="ti ti-alert-triangle" aria-hidden="true"></i>70%+ favourites won {{ record.confident_pct|round|int }}% (we said {{ record.confident_promised|round|int }}%)</a>
       {% endif %}
-      {% else %}<div class="hb-tile-num">—</div><p class="hb-tile-text">No settled picks yet this season</p>{% endif %}
+      {% else %}<div class="nb-t-num">—</div><p class="nb-t-text">No settled picks yet this season</p>{% endif %}
     </div>
-    <div class="hb-tile hb-tile-today">
-      <div class="hb-tile-top"><i class="ti ti-trophy" aria-hidden="true"></i>Playoff race</div>
-      <div class="hb-tile-num">{{ days_to_play_in }}<small class="nb-unit">days</small></div>
-      <p class="hb-tile-text">to the play-in</p>
+
+    <div class="nb-t nb-t-race">
+      <i class="ti ti-trophy nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-trophy" aria-hidden="true"></i>Playoff race</p>
+      <div class="nb-t-num">{{ days_to_play_in }}<small>days to the play-in</small></div>
+      <div class="nb-t-season" role="img" aria-label="{{ season_pct }}% of the regular season played">
+        <span style="width:{{ season_pct }}%"></span><b>{{ season_pct }}% of the season played</b>
+      </div>
       {% if closest_race %}{% set r = closest_race %}
-      <p class="hb-tile-text">Tightest: <b>{{ r.above.tricode }}</b> v <b>{{ r.below.tricode }}</b> on the {{ r.conference }} {{ r.label|lower }} ({{ r.gap }} GB)</p>
+      <p class="nb-t-mini">Tightest race · {{ r.conference }} {{ r.label|lower }}</p>
+      <p class="nb-t-duel">
+        {{ logo(r.above.team_id, r.above.tricode, none, 30) }}<b>{{ r.above.tricode }}</b>
+        <span>{{ r.gap }} GB</span>
+        <b>{{ r.below.tricode }}</b>{{ logo(r.below.team_id, r.below.tricode, none, 30) }}
+      </p>
       {% endif %}
     </div>
-    <a class="hb-tile hb-tile-week" href="/">
-      <div class="hb-tile-top"><i class="ti ti-ball-football" aria-hidden="true"></i>Football today</div>
+
+    <a class="nb-t nb-t-football" href="/">
+      <i class="ti ti-ball-football nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-ball-football" aria-hidden="true"></i>Football today</p>
       {% if football %}
-      <div class="hb-tile-num">{{ football.count }}</div>
-      <p class="hb-tile-text">matches in the five leagues{% if football.live %} · {{ football.live }} live{% endif %}{% if football.first %} · next {{ football.first }}{% endif %}</p>
-      {% if football.favourite %}<p class="hb-tile-text">Strongest pick: <b>{{ football.favourite.pick_label }}</b> {{ football.favourite.top|round|int }}%</p>{% endif %}
-      {% else %}<div class="hb-tile-num">–</div><p class="hb-tile-text">Football hub</p>{% endif %}
-      <span class="hb-tile-go">Football side <i class="ti ti-arrow-right" aria-hidden="true"></i></span>
+      <div class="nb-t-num">{{ football.count }}<small>matches</small></div>
+      <p class="nb-t-text">in the five leagues{% if football.live %} · <b>{{ football.live }} live</b>{% endif %}{% if football.first %} · next {{ football.first }}{% endif %}</p>
+      {% if football.favourite %}<p class="nb-t-text">Strongest pick: <b>{{ football.favourite.pick_label }} {{ football.favourite.top|round|int }}%</b></p>{% endif %}
+      {% else %}<div class="nb-t-num">–</div><p class="nb-t-text">Football hub</p>{% endif %}
+      <span class="nb-t-go">Football side <i class="ti ti-arrow-right" aria-hidden="true"></i></span>
     </a>
   </section>
-
-  {% if live %}
-  <section aria-labelledby="nb-live-title">
-    <h2 id="nb-live-title" class="hb-h2"><span class="hb-pulse" aria-hidden="true"></span>Live now</h2>
-    <div data-poll-src="/nba/hub/live" data-poll-seconds="30" aria-live="polite">{% include "partials/nba_hub_live.html" %}</div>
-  </section>
-  {% endif %}
 
   <div class="nb-row">
     <!-- Game of the night -->
@@ -348,6 +371,18 @@
   track.addEventListener('scroll', () => dots.forEach((d, i) => d.classList.toggle('on', i === current())), {passive: true});
   track.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(current() + 1); if (e.key === 'ArrowLeft') go(current() - 1); });
 })();
+</script>
+<script>
+// Live tile countdown: looked up every second, so it survives the tile's poll refresh.
+setInterval(() => {
+  document.querySelectorAll('[data-nb-countdown]').forEach(el => {
+    const ms = new Date(el.dataset.nbCountdown) - new Date();
+    if (Number.isNaN(ms)) return;
+    if (ms <= 0) { el.textContent = 'Tipping off'; return; }
+    const h = Math.floor(ms / 3.6e6), m = Math.floor(ms % 3.6e6 / 6e4), s = Math.floor(ms % 6e4 / 1e3);
+    el.textContent = `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+  });
+}, 1000);
 </script>
 <script src="{{ url_for('static', path='deferred.js') }}?v=20261202-2" defer></script>
 {% endblock %}

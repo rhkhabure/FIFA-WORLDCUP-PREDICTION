@@ -782,6 +782,9 @@ def _nba_hub_context() -> dict:
         "shot_slides": shot_slides,
         "record": record, "replay": replay, "race": race, "closest_race": min(race, key=lambda r: abs(r["gap"]), default=None),
         "days_to_play_in": max(0, (play_in - now_eat).days),
+        # Share of the regular season gone (opening night ~20 Oct to the play-in) for the Playoff race tile.
+        "season_pct": max(0, min(100, round(100 * (now_eat - datetime(season_start_year, 10, 20, tzinfo=EAT)).days
+                                         / max(1, (play_in - datetime(season_start_year, 10, 20, tzinfo=EAT)).days)))),
         "power": view.power_rankings(standings, elo), "standings": standings,
         "leaders": espn_nba.leaders(block=False), "football": football,
         "first_tip": pre[0]["tip_off_eat"] if pre else None, "last_tip": pre[-1]["tip_off_eat"] if pre else None,
@@ -825,8 +828,10 @@ async def nba_hub_live(request: Request):
                               if snap and _model.loaded else None)
         except Exception:
             c["live_prob"] = None
+    upcoming = sorted((g for g in games if g["status"] == "pre"), key=lambda g: g.get("game_time_utc") or "")
     return templates.TemplateResponse(request=request, name="partials/nba_hub_live.html",
-                                      context={"request": request, "live": cards},
+                                      context={"request": request, "live": cards,
+                                               "next_game": upcoming[0] if upcoming else None},
                                       headers={"Cache-Control": "no-cache"})
 
 

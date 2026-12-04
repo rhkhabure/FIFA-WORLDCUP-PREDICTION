@@ -2731,3 +2731,83 @@ th.nm-bx-name { align-items: center; display: flex; gap: 8px; min-width: 170px; 
   .nm-play-icon { display: none; }
 }
 @media (max-width: 760px) { .nm-chart-box { height: 260px; } }
+.nm-feed > li[hidden] { display: none; }
+
+/* ── NBA hub tiles, round 3 (2026-12-04): louder poster tiles ───────────────── */
+.nb-tiles { gap: 16px; }
+.nb-t { --ink: #fff; background: var(--bg); border: 3px solid #0f172a; border-radius: 20px; box-shadow: 7px 7px 0 #0f172a; color: var(--ink);
+        display: flex; flex-direction: column; gap: 8px; isolation: isolate; min-height: 250px; min-width: 0; overflow: hidden;
+        padding: 16px 16px 18px; position: relative; text-decoration: none; transition: transform .15s, box-shadow .15s; }
+.nb-t:hover { box-shadow: 10px 10px 0 #0f172a; transform: translate(-3px, -3px); }
+.nb-t::before { /* halftone corner */
+  background-image: radial-gradient(circle, rgba(255,255,255,.35) 1.6px, transparent 1.8px); background-size: 11px 11px;
+  content: ""; height: 150px; mask-image: linear-gradient(225deg, #000 20%, transparent 75%); -webkit-mask-image: linear-gradient(225deg, #000 20%, transparent 75%);
+  pointer-events: none; position: absolute; right: 0; top: 0; width: 170px; z-index: -1; }
+.nb-t-mark { bottom: -34px; font-size: 170px; opacity: .14; pointer-events: none; position: absolute; right: -26px; transform: rotate(-14deg); z-index: -1; }
+.nb-t-top { align-items: center; align-self: flex-start; background: #0f172a; border-radius: 99px; color: #fff; display: inline-flex;
+            font: 900 11px var(--font-mono, monospace); gap: 7px; letter-spacing: .12em; margin: 0; padding: 5px 12px; text-transform: uppercase; }
+.nb-t-top .ti { color: var(--bg); font-size: 15px; }
+.nb-t-num { font: 950 64px var(--font-mono, monospace); letter-spacing: -.06em; line-height: .95; text-shadow: 4px 4px 0 rgba(15,23,42,.35); }
+.nb-t-num small { font: 900 14px var(--font-sans, sans-serif); letter-spacing: 0; margin-left: 8px; text-shadow: none; }
+.nb-t-text { font-size: 13px; font-weight: 600; line-height: 1.4; margin: 0; }
+.nb-t-text b { font-weight: 900; }
+.nb-t-mini { font: 800 10px var(--font-mono, monospace); letter-spacing: .1em; margin: 4px 0 0; opacity: .9; text-transform: uppercase; }
+.nb-t-go { align-items: center; background: #0f172a; border-radius: 99px; color: #fff; display: inline-flex; font-size: 12px; font-weight: 900; gap: 5px;
+           align-self: flex-start; margin-top: auto; padding: 6px 12px; }
+.nb-t .nb-logo { background: #fff; box-shadow: 0 0 0 2px rgba(15,23,42,.6); }
+
+/* Colours: flat, saturated, no fades */
+.nb-t-live-tile { --bg: #ff1f4b; }
+.nb-t-tonight { --bg: #2f6bff; }
+.nb-t-record { --bg: #ffc21a; --ink: #111827; }
+.nb-t-record::before { background-image: radial-gradient(circle, rgba(15,23,42,.22) 1.6px, transparent 1.8px); }
+.nb-t-record .nb-t-num { text-shadow: 4px 4px 0 rgba(255,255,255,.55); }
+.nb-t-race { --bg: #00b86b; }
+.nb-t-football { --bg: #8b3dff; }
+
+/* Live tile: moving stripes while games are on */
+.nb-t-live-tile.is-live { background: repeating-linear-gradient(120deg, var(--bg) 0 18px, #ff3b62 18px 36px); background-size: 200% 100%;
+                          animation: nb-stripes 6s linear infinite; }
+@keyframes nb-stripes { to { background-position: -83px 0; } }
+@media (prefers-reduced-motion: reduce) { .nb-t-live-tile.is-live { animation: none; } }
+.nb-t-live { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.nb-t-live a { background: rgba(15,23,42,.82); border-radius: 12px; color: #fff; display: grid; gap: 3px; padding: 7px 9px; text-decoration: none; }
+.nb-t-live a:hover { background: #0f172a; }
+.nb-t-row { align-items: center; display: grid; gap: 5px; grid-template-columns: 22px auto 1fr auto 22px; }
+.nb-t-row img { background: #fff; border-radius: 50%; height: 22px; padding: 2px; width: 22px; }
+.nb-t-row strong { font: 950 18px var(--font-mono, monospace); text-align: center; }
+.nb-t-row b { font: 900 12px var(--font-mono, monospace); }
+.nb-t-q { color: #fde047; font: 800 10px var(--font-mono, monospace); }
+.nb-t-bar { border-radius: 6px; display: flex; height: 14px; overflow: hidden; }
+.nb-t-bar span { color: #fff; display: block; font: 900 9px/14px var(--font-mono, monospace); overflow: hidden; padding: 0 4px; white-space: nowrap; }
+.nb-t-bar span + span { text-align: right; }
+.nb-t-count { background: #0f172a; border-radius: 12px; font: 950 22px var(--font-mono, monospace); margin: 0; padding: 6px 10px; text-align: center; }
+
+/* Tonight: every matchup with logos, time and our pick */
+.nb-t-games { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.nb-t-games a { align-items: center; background: rgba(255,255,255,.16); border-radius: 10px; color: #fff; display: grid; gap: 5px;
+                grid-template-columns: 40px 22px auto 10px auto 22px 1fr; padding: 4px 8px; text-decoration: none; }
+.nb-t-games a:hover { background: rgba(15,23,42,.35); }
+.nb-t-games b { font: 800 12px var(--font-mono, monospace); opacity: .8; }
+.nb-t-games b.is-pick { background: #fde047; border-radius: 4px; color: #0f172a; opacity: 1; padding: 0 3px; }
+.nb-t-time, .nb-t-at { font: 700 10px var(--font-mono, monospace); opacity: .85; }
+.nb-t-pct { font: 950 13px var(--font-mono, monospace); text-align: right; }
+.nb-t-more { font: 700 11px var(--font-mono, monospace); opacity: .85; padding-left: 8px; }
+
+/* Our record: us vs corrected replay vs always-home */
+.nb-t-vs { display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
+.nb-t-vs li { align-items: center; display: grid; font: 800 11px var(--font-mono, monospace); gap: 8px; grid-template-columns: 84px 1fr 34px; }
+.nb-t-vs b { text-align: right; }
+.nb-t-meter { background: rgba(15,23,42,.18); border-radius: 99px; height: 12px; overflow: hidden; }
+.nb-t-meter span { background: #0f172a; display: block; height: 100%; }
+.nb-t-meter.is-base span { background: repeating-linear-gradient(45deg, #0f172a 0 4px, transparent 4px 8px); }
+.nb-t-record .nb-chip { background: #0f172a; color: #fde047; }
+
+/* Playoff race: season progress + the tightest duel */
+.nb-t-season { background: rgba(15,23,42,.3); border-radius: 10px; height: 26px; overflow: hidden; position: relative; }
+.nb-t-season span { background: repeating-linear-gradient(90deg, #fde047 0 10px, #facc15 10px 12px); display: block; height: 100%; }
+.nb-t-season b { color: #0f172a; font: 900 11px/26px var(--font-mono, monospace); inset: 0; padding-left: 10px; position: absolute; text-shadow: 0 0 6px rgba(255,255,255,.8); }
+.nb-t-duel { align-items: center; background: #0f172a; border-radius: 12px; display: grid; gap: 6px; grid-template-columns: 30px auto 1fr auto 30px; margin: 0; padding: 6px 8px; }
+.nb-t-duel b { font: 950 15px var(--font-mono, monospace); }
+.nb-t-duel span { color: #fde047; font: 900 12px var(--font-mono, monospace); text-align: center; }
+@media (max-width: 1300px) { .nb-tiles { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
