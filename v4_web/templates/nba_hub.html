@@ -112,8 +112,10 @@
   <div class="nb-row">
     <!-- Game of the night -->
     {% if featured %}{% set f = featured %}
-    <section class="nb-feature" style="--h:{{ f.home_colour }};--a:{{ f.away_colour }}" aria-labelledby="nb-gotn">
-      <div class="hb-feature-head"><h2 id="nb-gotn">Game of the night</h2><span class="nb-when">{{ f.tip_off_eat }}{% if f.status == 'live' %} · LIVE{% endif %}</span></div>
+    <section class="nb-feature nb-poster" style="--h:{{ f.home_colour }};--a:{{ f.away_colour }};--hi:{{ ink(f.home_colour) }};--ai:{{ ink(f.away_colour) }}" aria-labelledby="nb-gotn">
+      <i class="ti ti-star nb-t-mark" aria-hidden="true"></i>
+      <div class="hb-feature-head"><h2 id="nb-gotn" class="nb-pill"><i class="ti ti-star" aria-hidden="true"></i>Game of the night</h2>
+        <span class="nb-pill nb-pill-hot">{% if f.status == 'live' %}<span class="hb-pulse" aria-hidden="true"></span>LIVE {{ f.status_text }}{% else %}<i class="ti ti-clock" aria-hidden="true"></i>{{ f.tip_off_eat }}{% endif %}</span></div>
       <a class="nb-matchup" href="/nba/match?game_id={{ f.game_id }}">
         {% for side in ("away", "home") %}
         <div class="nb-side nb-side-{{ side }}">
@@ -121,12 +123,18 @@
           <strong>{{ f[side ~ '_full'] }}</strong>
           <span>{% if f.espn %}{{ f.espn[side].record }}{% if side == 'home' %} · home {{ f.espn.home.home_record }}{% else %} · road {{ f.espn.away.road_record }}{% endif %}{% endif %}</span>
           <span class="nb-elo">Elo {{ f[side ~ '_elo'] }}</span>
+          {% if f.status == 'live' %}<b class="nb-feature-score">{{ f[side ~ '_score'] }}</b>{% endif %}
         </div>
         {% if side == "away" %}<div class="nb-at">@</div>{% endif %}
         {% endfor %}
       </a>
       <div class="hb-bigbar">
         <span class="nb-bb" style="width:{{ f.away_pct }}%;background:{{ f.away_colour }}">{{ f.away_tricode }} {{ f.away_pct }}%</span><span class="nb-bb" style="width:{{ f.home_pct }}%;background:{{ f.home_colour }}">{{ f.home_tricode }} {{ f.home_pct }}%</span>
+      </div>
+      <div class="nb-why">
+        <span>Our pick <b>{{ f.pick_code }} {{ f.pick_prob }}%</b></span>
+        <span>Elo gap <b>{{ (f.home_elo - f.away_elo)|abs|round|int }}</b></span>
+        <span>Combined Elo <b>{{ (f.home_elo + f.away_elo)|round|int }}</b></span>
       </div>
       <div class="nb-feature-facts">
         {% if f.series %}<span><i class="ti ti-history" aria-hidden="true"></i>{{ f.series }}</span>{% endif %}
@@ -138,25 +146,30 @@
     {% endif %}
 
     <!-- Tonight's slate -->
-    <section class="pp-card nb-slate" aria-labelledby="nb-slate">
-      <h2 id="nb-slate" class="pp-section-title"><i class="ti ti-calendar-event" aria-hidden="true"></i>Tonight's slate <span class="pp-log-count">{{ slate|length }}</span></h2>
+    <section class="nb-slate nb-frame" aria-labelledby="nb-slate">
+      <i class="ti ti-ball-basketball nb-t-mark" aria-hidden="true"></i>
+      <h2 id="nb-slate" class="nb-pill"><i class="ti ti-calendar-event" aria-hidden="true"></i>Tonight's slate · {{ slate|length }}</h2>
       {% if slate %}
       <div class="nb-cards">
         {% for c in slate %}
-        <a class="nb-card" href="/nba/match?game_id={{ c.game_id }}" style="--h:{{ c.home_colour }};--a:{{ c.away_colour }}">
-          <div class="nb-card-top"><span>{{ c.tip_off_eat }}</span>{% if c.status == 'live' %}<b class="nb-livetag">LIVE {{ c.status_text }}</b>{% endif %}</div>
+        <a class="nb-card nb-mini" href="/nba/match?game_id={{ c.game_id }}" style="--h:{{ c.home_colour }};--a:{{ c.away_colour }};--hi:{{ ink(c.home_colour) }};--ai:{{ ink(c.away_colour) }}">
+          <div class="nb-card-top"><span><i class="ti ti-clock" aria-hidden="true"></i> {{ c.tip_off_eat }}</span>{% if c.status == 'live' %}<b class="nb-livetag">LIVE {{ c.status_text }}</b>{% endif %}</div>
           <div class="nb-card-teams">
             {% for side in ("away", "home") %}
-            <div class="nb-card-team">
+            <div class="nb-card-team nb-ct-{{ side }}{{ ' is-pick' if c.pick == side }}">
               {{ logo(c[side ~ '_team_id'], c[side ~ '_tricode'], c[side ~ '_colour'], 34) }}
               <strong>{{ c[side ~ '_tricode'] }}</strong>
               <small>{% if c.espn %}{{ c.espn[side].record }}{% endif %}</small>
-              {% if c.status == 'live' %}<b class="nb-score">{{ c[side ~ '_score'] }}</b>{% endif %}
+              {% if c.status == 'live' %}<b class="nb-score">{{ c[side ~ '_score'] }}</b>{% else %}<span class="nb-ct-elo">Elo {{ c[side ~ '_elo']|round|int }}</span>{% endif %}
+              {% set ld = (c.espn[side].leaders or {}).get('points') if c.espn else none %}
+              {% if ld %}<span class="nb-ct-leader">{% if ld.headshot %}<img src="{{ ld.headshot }}" alt="" aria-hidden="true" loading="lazy">{% endif %}<span>{{ ld.short }} <b>{{ ld.value }}</b> {{ 'pts' if c.status == 'live' else 'ppg' }}</span></span>{% endif %}
             </div>
             {% endfor %}
           </div>
-          {{ probbar(c) }}
-          <div class="nb-card-pick">Our pick: <b>{{ c.pick_code }}</b> {{ c.pick_prob }}%{% if not c.pregame_verified %} <small>(estimate)</small>{% endif %}</div>
+          <div class="nb-card-foot">
+            {{ probbar(c) }}
+            <div class="nb-card-pick">Our pick <b>{{ c.pick_code }} {{ c.pick_prob }}%</b>{% if not c.pregame_verified %} <small>(estimate)</small>{% endif %}<span class="nb-card-gap">Elo gap {{ (c.home_elo - c.away_elo)|abs|round|int }}</span></div>
+          </div>
         </a>
         {% endfor %}
       </div>
@@ -215,9 +228,9 @@
 
   <!-- Night in shots: swipe through the players of the night -->
   {% if shot_slides %}
-  <section class="nb-shots-wrap" aria-labelledby="nb-shots">
+  <section class="nb-shots-wrap nb-frame-shots" aria-labelledby="nb-shots">
     <div class="nb-shots-head">
-      <h2 id="nb-shots" class="hb-h2">Night in shots</h2>
+      <h2 id="nb-shots" class="nb-pill"><i class="ti ti-flame" aria-hidden="true"></i>Night in shots</h2>
       {% if shot_slides|length > 1 %}
       <div class="nb-shots-nav">
         <button type="button" data-shots="-1" aria-label="Previous player"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
@@ -228,7 +241,8 @@
     </div>
     <div class="nb-shots-track" tabindex="0" aria-label="Shot charts, one per player; swipe or use the arrows">
       {% for s in shot_slides %}{% set chart = s.chart %}{% set tc = s.colour or '#c8102e' %}
-      <article class="nb-shots" style="--tc:{{ tc }}" aria-label="{{ s.name }}: {{ s.value }} points">
+      <article class="nb-shots" style="--tc:{{ tc }};--ti:{{ ink(tc) }}" aria-label="{{ s.name }}: {{ s.value }} points">
+        <span class="nb-shots-big" aria-hidden="true">{{ s.value }}</span>
         <div class="nb-shots-text">
           <p class="nb-shots-kicker">{{ loop.index }} of {{ shot_slides|length }} · players of the night</p>
           {% set th = player_href(s.name) %}

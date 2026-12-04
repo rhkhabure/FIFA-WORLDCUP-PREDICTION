@@ -99,6 +99,15 @@ def _player_href(name):
 
 templates.env.globals["player_href"] = _player_href
 
+
+def _ink(colour):
+    """Readable text on a team colour (dark on pale teams such as SAS silver)."""
+    from team_map_view import ink
+    return ink(colour)
+
+
+templates.env.globals["ink"] = _ink
+
 # ── Module-level refs (set by nba_setup() from main.py lifespan) ─────────────
 _model: NBAModel | None = None
 _db    = None   # predictions SQLite connection (same as football, league='nba')

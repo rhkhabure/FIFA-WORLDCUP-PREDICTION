@@ -17,57 +17,96 @@
   </header>
 
   <!-- Headline tiles: loud, and full of information -->
-  <section class="hb-tiles" aria-label="Today at a glance">
-    <div class="hb-tile hb-tile-live">
-      <div class="hb-tile-top"><i class="ti ti-broadcast" aria-hidden="true"></i>Live now</div>
-      <div class="hb-tile-num">{{ live|length }}</div>
-      {% if live %}
-      <ul class="hb-tile-list">{% for m in live[:3] %}<li>{{ m.home.short }} <b>{{ m.home.score }}–{{ m.away.score }}</b> {{ m.away.short }} <small>{{ m.clock }}</small></li>{% endfor %}</ul>
-      {% elif next_kickoff %}
-      <p class="hb-tile-text">Next: {{ next_kickoff.home.short }} v {{ next_kickoff.away.short }}</p>
-      <p class="hb-tile-count" data-countdown-target="{{ next_kickoff.date }}"><span data-countdown-value>—</span> to kickoff</p>
+  <!-- Five poster tiles (hub round 3, 2026-12-04; the NBA hub's style made football-specific).
+       The Live tile is the live display itself (it replaced the separate "Live now" strip). -->
+  <section class="hb-tiles nb-tiles" aria-label="Today at a glance">
+    <div class="nb-t nb-t-live-tile{{ ' is-live' if live }}">
+      <i class="ti ti-ball-football nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top">{% if live %}<span class="hb-pulse" aria-hidden="true"></span>{% else %}<i class="ti ti-broadcast" aria-hidden="true"></i>{% endif %}Live now</p>
+      <div data-poll-src="/hub/live" data-poll-seconds="{{ 45 if live else 300 }}" aria-live="polite">{% include "partials/hub_live.html" %}</div>
+    </div>
+
+    <div class="nb-t ft-t-today">
+      <i class="ti ti-shirt-sport nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-calendar-event" aria-hidden="true"></i>Today</p>
+      <div class="nb-t-num">{{ today_rows|length }}<small>matches</small></div>
+      {% if today_rows %}
+      <ul class="ft-games">
+        {% for r in today_rows[:5] %}
+        <li><a href="{{ r.link or ('/match?league=' ~ r.league) }}">
+          <span class="nb-t-time">{% if r.state == 'in' %}LIVE{% elif r.completed %}FT{% else %}{{ r.time }}{% endif %}</span>
+          {% if r.home.logo %}<img src="{{ r.home.logo }}" alt="" aria-hidden="true">{% else %}<span></span>{% endif %}
+          <b{% if r.pick == 'home' %} class="is-pick"{% endif %}>{{ r.home.short }}</b>
+          {% if r.state == 'pre' %}<span class="nb-t-at">v</span>{% else %}<strong>{{ r.home.score }}–{{ r.away.score }}</strong>{% endif %}
+          <b{% if r.pick == 'away' %} class="is-pick"{% endif %}>{{ r.away.short }}</b>
+          {% if r.away.logo %}<img src="{{ r.away.logo }}" alt="" aria-hidden="true">{% else %}<span></span>{% endif %}
+          <span class="nb-t-pct">{% if r.top %}{{ r.top|round|int }}%{% endif %}</span>
+        </a></li>
+        {% endfor %}
+        {% if today_rows|length > 5 %}<li class="nb-t-more">+{{ today_rows|length - 5 }} more below</li>{% endif %}
+      </ul>
+      {% set today_fav = today_rows|selectattr('top')|sort(attribute='top', reverse=true)|first %}
+      {% if today_fav %}<p class="nb-t-text">Strongest pick: <b>{{ today_fav.pick_label }} {{ today_fav.top|round|int }}%</b></p>{% endif %}
+      {% else %}<p class="nb-t-text">No league matches today</p>{% endif %}
+    </div>
+
+    <div class="nb-t ft-t-week">
+      <i class="ti ti-calendar-stats nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-calendar-stats" aria-hidden="true"></i>Next 7 days</p>
+      <div class="nb-t-num">{{ week.count }}<small>matches</small></div>
+      {% set per = {} %}{% for day, rows_ in week.days %}{% for r in rows_ %}{% set _ = per.update({r.league: per.get(r.league, 0) + 1}) %}{% endfor %}{% endfor %}
+      <ul class="ft-leagues">
+        {% for c in cards %}<li title="{{ c.name }}"><span class="ft-lg-logo"><img src="{{ c.logo }}" alt="" aria-hidden="true"></span><b>{{ per.get(c.league, 0) }}</b></li>{% endfor %}
+      </ul>
+      <p class="nb-t-text">{{ week.forecast }} forecast so far</p>
+      {% if week.closest %}{% set c = week.closest[0] %}
+      <p class="nb-t-mini">Closest call · {{ c.when }}</p>
+      <p class="nb-t-duel ft-duel">
+        {% if c.home.logo %}<img src="{{ c.home.logo }}" alt="" aria-hidden="true">{% else %}<span></span>{% endif %}<b>{{ c.home.short }}</b>
+        <span>{{ c.top|round|int }}%</span>
+        <b>{{ c.away.short }}</b>{% if c.away.logo %}<img src="{{ c.away.logo }}" alt="" aria-hidden="true">{% else %}<span></span>{% endif %}
+      </p>
       {% endif %}
     </div>
-    <div class="hb-tile hb-tile-today">
-      <div class="hb-tile-top"><i class="ti ti-calendar-event" aria-hidden="true"></i>Today</div>
-      <div class="hb-tile-num">{{ today_rows|length }}</div>
-      {% set today_leagues = [] %}{% for r in today_rows if r.league not in today_leagues %}{% set _ = today_leagues.append(r.league) %}{% endfor %}
-      <p class="hb-tile-text">{% if today_rows %}{% for lg in today_leagues %}{{ league_names[lg] }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}No league matches today{% endif %}</p>
-      {% set today_fav = today_rows|selectattr('top')|sort(attribute='top', reverse=true)|first %}
-      {% if today_fav %}<p class="hb-tile-text">Strongest pick: <b>{{ today_fav.pick_label }}</b> {{ today_fav.top|round|int }}%</p>{% endif %}
-    </div>
-    <div class="hb-tile hb-tile-week">
-      <div class="hb-tile-top"><i class="ti ti-calendar-stats" aria-hidden="true"></i>Next 7 days</div>
-      <div class="hb-tile-num">{{ week.count }}</div>
-      <p class="hb-tile-text">{{ week.forecast }} forecast so far</p>
-      {% if week.closest %}{% set c = week.closest[0] %}<p class="hb-tile-text">Closest call: <b>{{ c.home.short }} v {{ c.away.short }}</b></p>{% endif %}
-    </div>
-    <div class="hb-tile hb-tile-season">
-      <div class="hb-tile-top"><i class="ti ti-target-arrow" aria-hidden="true"></i>Our season</div>
+
+    <div class="nb-t nb-t-record">
+      <i class="ti ti-target-arrow nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-target-arrow" aria-hidden="true"></i>Our season</p>
       {% if accuracy.matches %}
-      <div class="hb-tile-num">{{ accuracy.pct|round|int }}%</div>
-      <p class="hb-tile-text">picks right in {{ accuracy.matches }} matches</p>
-      <p class="hb-tile-text">Always picking home: {{ accuracy.baseline|round|int }}% <b>({{ '%+d'|format(accuracy.edge|round|int) }} pts)</b></p>
-      {% else %}<div class="hb-tile-num">—</div><p class="hb-tile-text">No settled forecasts yet</p>{% endif %}
+      <div class="nb-t-num">{{ accuracy.pct|round|int }}<small>% right</small></div>
+      <ul class="nb-t-vs">
+        <li><span>All leagues</span><span class="nb-t-meter"><span style="width:{{ accuracy.pct|round|int }}%"></span></span><b>{{ accuracy.pct|round|int }}%</b></li>
+        <li><span>Always home</span><span class="nb-t-meter is-base"><span style="width:{{ accuracy.baseline|round|int }}%"></span></span><b>{{ accuracy.baseline|round|int }}%</b></li>
+        {% for c in cards if c.accuracy.enough %}
+        <li title="{{ c.name }}: {{ c.accuracy.right }} of {{ c.accuracy.matches }}"><span class="ft-lg-row"><span class="ft-lg-logo ft-lg-sm"><img src="{{ c.logo }}" alt="" aria-hidden="true"></span>{{ c.name|replace('Premier League', 'Prem') }}</span>
+          <span class="nb-t-meter"><span style="width:{{ c.accuracy.pct|round|int }}%"></span></span><b>{{ c.accuracy.pct|round|int }}%</b></li>
+        {% endfor %}
+      </ul>
+      <p class="nb-t-text">{{ accuracy.matches }} matches · <b>{{ '%+d'|format(accuracy.edge|round|int) }} pts</b> on always picking the home side</p>
+      {% else %}<div class="nb-t-num">—</div><p class="nb-t-text">No settled forecasts yet</p>{% endif %}
     </div>
-    <a class="hb-tile hb-tile-nba" href="/nba">
-      <div class="hb-tile-top"><i class="ti ti-ball-basketball" aria-hidden="true"></i>NBA tonight</div>
+
+    <a class="nb-t ft-t-nba" href="/nba">
+      <i class="ti ti-ball-basketball nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-ball-basketball" aria-hidden="true"></i>NBA tonight</p>
       {% if nba and nba.count %}
-      <div class="hb-tile-num">{{ nba.count }}</div>
-      <p class="hb-tile-text">games · first tip {{ nba.first }}</p>
-      <p class="hb-tile-text">Strongest pick: <b>{{ nba.favourite.name }}</b> {{ nba.favourite.prob }}% v {{ nba.favourite.opponent }}</p>
-      {% else %}<div class="hb-tile-num">0</div><p class="hb-tile-text">No games in the next 24 hours</p>{% endif %}
-      <span class="hb-tile-go">Basketball side <i class="ti ti-arrow-right" aria-hidden="true"></i></span>
+      <div class="nb-t-num">{{ nba.count }}<small>games</small></div>
+      <ul class="ft-games ft-nba">
+        {% for g in nba.games[:4] %}{% set home_fav = g.home_win_prob >= 0.5 %}
+        <li><span class="ft-row">
+          <span class="nb-t-time">{{ g.tip_off_eat|replace(' EAT', '') }}</span>
+          <img src="/static/logos/nba/{{ g.away_team_id }}.svg" alt="" aria-hidden="true"><b{% if not home_fav %} class="is-pick"{% endif %}>{{ g.away_tricode }}</b>
+          <span class="nb-t-at">@</span>
+          <b{% if home_fav %} class="is-pick"{% endif %}>{{ g.home_tricode }}</b><img src="/static/logos/nba/{{ g.home_team_id }}.svg" alt="" aria-hidden="true">
+          <span class="nb-t-pct">{{ ((g.home_win_prob if home_fav else 1 - g.home_win_prob) * 100)|round|int }}%</span>
+        </span></li>
+        {% endfor %}
+      </ul>
+      <p class="nb-t-text">Strongest pick: <b>{{ nba.favourite.name }} {{ nba.favourite.prob }}%</b></p>
+      {% else %}<div class="nb-t-num">0</div><p class="nb-t-text">No games in the next 24 hours</p>{% endif %}
+      <span class="nb-t-go">Basketball side <i class="ti ti-arrow-right" aria-hidden="true"></i></span>
     </a>
   </section>
-
-  <!-- Live now (refreshes every 45 s) -->
-  {% if live %}
-  <section class="hb-section" aria-labelledby="hb-live-title">
-    <h2 id="hb-live-title" class="hb-h2"><span class="hb-pulse" aria-hidden="true"></span>Live now</h2>
-    <div data-poll-src="/hub/live" data-poll-seconds="45" aria-live="polite">{% include "partials/hub_live.html" %}</div>
-  </section>
-  {% endif %}
 
   <!-- League cards -->
   <h2 class="hb-h2">Choose your league</h2>
@@ -322,6 +361,18 @@ function hbTable(btn) {
   for (const b of btn.parentNode.children) { b.setAttribute('aria-pressed', b === btn); b.setAttribute('aria-selected', b === btn); }
   for (const p of document.querySelectorAll('[data-table-panel]')) p.hidden = p.dataset.tablePanel !== btn.dataset.table;
 }
+</script>
+<script>
+// Live tile countdown: looked up every second, so it survives the tile's poll refresh.
+setInterval(() => {
+  document.querySelectorAll('[data-nb-countdown]').forEach(el => {
+    const ms = new Date(el.dataset.nbCountdown) - new Date();
+    if (Number.isNaN(ms)) return;
+    if (ms <= 0) { el.textContent = 'Kicking off'; return; }
+    const d = Math.floor(ms / 8.64e7), h = Math.floor(ms % 8.64e7 / 3.6e6), m = Math.floor(ms % 3.6e6 / 6e4), s = Math.floor(ms % 6e4 / 1e3);
+    el.textContent = (d ? `${d}d ` : '') + `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+  });
+}, 1000);
 </script>
 <script src="{{ url_for('static', path='deferred.js') }}?v=20261202-2" defer></script>
 {% endblock %}

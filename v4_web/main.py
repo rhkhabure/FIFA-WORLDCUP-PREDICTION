@@ -2593,10 +2593,11 @@ def hub_live_fragment(request: Request):
               for lg in hub_view.LEAGUES}
     rows = hub_view.all_events({lg: b or [] for lg, b in boards.items()}, get_all_predictions())
     live = hub_view.live_now(rows, _hub_live_probs)
+    next_kickoff = next((r for r in rows if r["state"] == "pre" and r["date"] >= now.isoformat()[:16]), None)
     return templates.TemplateResponse(
         request=request, name="partials/hub_live.html",
-        context={"request": request, "live": live, "league_names": {lg: MATCH_LEAGUES[lg]["name"]
-                                                                    for lg in hub_view.LEAGUES}},
+        context={"request": request, "live": live, "next_kickoff": next_kickoff,
+                 "league_names": {lg: MATCH_LEAGUES[lg]["name"] for lg in hub_view.LEAGUES}},
         headers={"Cache-Control": "no-cache"})
 
 

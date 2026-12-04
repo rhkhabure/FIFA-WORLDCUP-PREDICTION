@@ -2811,3 +2811,125 @@ th.nm-bx-name { align-items: center; display: flex; gap: 8px; min-width: 170px; 
 .nb-t-duel b { font: 950 15px var(--font-mono, monospace); }
 .nb-t-duel span { color: #fde047; font: 900 12px var(--font-mono, monospace); text-align: center; }
 @media (max-width: 1300px) { .nb-tiles { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
+
+/* ── NBA hub round 4 (2026-12-04): poster style on the big widgets ───────────── */
+.nb-pill { align-items: center; align-self: flex-start; background: #0f172a; border-radius: 99px; color: #fff; display: inline-flex;
+           font: 900 12px var(--font-mono, monospace); gap: 7px; letter-spacing: .12em; margin: 0; padding: 6px 14px; text-transform: uppercase; }
+.nb-pill .ti { color: #fde047; font-size: 15px; }
+.nb-pill-hot { background: #fde047; color: #0f172a; }
+.nb-pill-hot .ti { color: #0f172a; }
+
+/* Game of the night: flat diagonal split, hard shadow, star watermark */
+.nb-poster { border: 3px solid #0f172a; border-radius: 22px; box-shadow: 8px 8px 0 #0f172a; isolation: isolate; overflow: hidden; position: relative;
+             background: linear-gradient(110deg, var(--a) 0 46%, #0f172a 46% 54%, var(--h) 54% 100%) !important; }
+.nb-poster::before { background-image: radial-gradient(circle, rgba(255,255,255,.3) 1.6px, transparent 1.8px); background-size: 11px 11px; content: "";
+                     height: 180px; inset: 0 0 auto auto; mask-image: linear-gradient(225deg, #000 15%, transparent 70%); -webkit-mask-image: linear-gradient(225deg, #000 15%, transparent 70%);
+                     pointer-events: none; position: absolute; width: 220px; z-index: -1; }
+.nb-poster .nb-t-mark { color: #fde047; font-size: 220px; opacity: .16; }
+.nb-poster .nb-side-away { color: var(--ai); }
+.nb-poster .nb-side-home { color: var(--hi); }
+.nb-poster .nb-side strong { font-size: clamp(20px, 2.3vw, 30px); text-shadow: 0 3px 0 rgba(15,23,42,.25); }
+.nb-poster .nb-logo { background: #fff; box-shadow: 0 0 0 5px rgba(255,255,255,.3), 0 10px 22px rgba(0,0,0,.35); }
+.nb-poster .nb-elo { background: #0f172a; color: #fff; }
+.nb-poster .nb-at { background: #fde047; border: 3px solid #0f172a; border-radius: 50%; color: #0f172a; display: grid; height: 48px; opacity: 1; place-items: center; width: 48px; }
+.nb-poster .hb-bigbar { border: 3px solid #0f172a; box-shadow: 4px 4px 0 #0f172a; height: 40px; }
+.nb-feature-score { font: 950 48px var(--font-mono, monospace); line-height: 1; }
+.nb-why { display: flex; flex-wrap: wrap; gap: 8px; }
+.nb-why span { background: #fde047; border: 2px solid #0f172a; border-radius: 10px; color: #0f172a; font: 700 12px var(--font-mono, monospace); padding: 4px 10px; }
+.nb-why b { font-weight: 950; }
+.nb-poster .nb-feature-facts span { background: rgba(15,23,42,.82); border-radius: 10px; color: #fff; padding: 6px 10px; }
+
+/* Tonight's slate: dark frame, each game a mini poster */
+.nb-frame { background: #0f172a; border: 3px solid #0f172a; border-radius: 22px; box-shadow: 8px 8px 0 #2f6bff; color: #fff; display: flex;
+            flex-direction: column; gap: 14px; isolation: isolate; overflow: hidden; padding: 18px; position: relative; }
+.nb-frame::before { background-image: radial-gradient(circle, rgba(255,255,255,.16) 1.6px, transparent 1.8px); background-size: 12px 12px; content: "";
+                    inset: 0; mask-image: linear-gradient(200deg, #000 10%, transparent 55%); -webkit-mask-image: linear-gradient(200deg, #000 10%, transparent 55%);
+                    pointer-events: none; position: absolute; z-index: -1; }
+.nb-frame .nb-t-mark { color: #2f6bff; font-size: 220px; opacity: .22; }
+.nb-frame .nb-pill { background: #2f6bff; }
+.nb-mini { background: #0f172a !important; border: 3px solid #fff; border-radius: 16px; box-shadow: 5px 5px 0 #fde047; color: #fff; display: flex !important;
+           flex-direction: column; gap: 0 !important; overflow: hidden; padding: 0 !important; }
+.nb-mini:hover { box-shadow: 8px 8px 0 #fde047; transform: translate(-3px, -3px); }
+.nb-mini .nb-card-top { background: #0f172a; color: #fff; padding: 8px 12px; }
+.nb-mini .nb-card-top .ti { color: #fde047; }
+.nb-mini .nb-card-teams { gap: 0; position: relative; }
+.nb-mini .nb-card-team { padding: 12px 12px; }
+.nb-mini .nb-ct-away { background: var(--a); color: var(--ai); clip-path: polygon(0 0, 100% 0, 100% 78%, 0 100%); padding-bottom: 20px; }
+.nb-mini .nb-ct-home { background: var(--h); color: var(--hi); clip-path: polygon(0 22%, 100% 0, 100% 100%, 0 100%); margin-top: -10px; padding-top: 20px; }
+.nb-mini .nb-card-team strong { font-size: 22px; font-weight: 950; }
+.nb-mini .nb-card-team small { color: inherit; opacity: .85; }
+.nb-mini .nb-card-team.is-pick strong::after { background: #fde047; border: 2px solid #0f172a; border-radius: 6px; color: #0f172a; content: "PICK"; font: 900 9px var(--font-mono, monospace);
+                                               letter-spacing: .08em; margin-left: 8px; padding: 1px 5px; vertical-align: 4px; }
+.nb-mini .nb-logo { background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
+.nb-mini .nb-score { font: 950 26px var(--font-mono, monospace); }
+.nb-card-foot { display: grid; gap: 8px; margin-top: auto; padding: 12px; }
+.nb-mini .nb-bar { border: 2px solid #fff; height: 24px; }
+.nb-mini .nb-card-pick { color: #fff; font: 700 13px var(--font-mono, monospace); }
+.nb-mini .nb-card-pick b { color: #fde047; font-weight: 950; }
+.nb-mini .nb-card-pick small { color: rgba(255,255,255,.7); }
+
+/* Night in shots: flat team-colour slides, loud stat blocks */
+.nb-frame-shots { border: 3px solid #0f172a; box-shadow: 8px 8px 0 #ffc21a; isolation: isolate; position: relative; }
+.nb-frame-shots .nb-pill { background: #ffc21a; color: #0f172a; }
+.nb-frame-shots .nb-pill .ti { color: #b91c1c; }
+.nb-frame-shots .nb-shots-nav button { background: #fde047; border: 2px solid #0f172a; color: #0f172a; }
+.nb-frame-shots .nb-shots-nav button:hover { background: #fff; }
+.nb-shots-track > .nb-shots { background: linear-gradient(105deg, var(--tc) 0 50%, #0f172a 50% 100%) !important; color: var(--ti); isolation: isolate; overflow: hidden; position: relative; }
+.nb-shots-big { bottom: -40px; color: var(--ti); font: 950 260px/1 var(--font-mono, monospace); left: 30%; letter-spacing: -.08em; opacity: .1;
+                pointer-events: none; position: absolute; z-index: -1; }
+.nb-shots-track > .nb-shots .nb-shots-kicker { background: #0f172a; border-radius: 99px; color: #fde047; display: inline-block; opacity: 1; padding: 4px 10px; }
+.nb-shots-track > .nb-shots .nb-shots-name { font-size: clamp(30px, 3.6vw, 48px); text-shadow: 3px 3px 0 rgba(15,23,42,.35); }
+.nb-shots-track > .nb-shots .nb-shots-name img { background: #fff; border: 4px solid #0f172a; box-shadow: 4px 4px 0 #0f172a; }
+.nb-shots-track > .nb-shots .nb-shots-stats div { background: #fde047; border: 2px solid #0f172a; box-shadow: 4px 4px 0 #0f172a; color: #0f172a; }
+.nb-shots-track > .nb-shots .nb-shots-stats div:nth-child(2) { background: #fff; }
+.nb-shots-track > .nb-shots .nb-shots-stats div:nth-child(3) { background: #00b86b; color: #fff; }
+.nb-shots-track > .nb-shots .nb-shots-stats dd { font-size: 30px; }
+.nb-shots-track > .nb-shots .nb-zones-list { background: #0f172a; border-radius: 14px; color: #fff; padding: 10px 12px; }
+.nb-shots-track > .nb-shots .nb-shots-legend { background: #0f172a; border-radius: 99px; color: #fff; display: inline-flex; opacity: 1; padding: 4px 10px; }
+.nb-shots-track > .nb-shots .nb-court svg { border-radius: 10px; }
+@media (max-width: 900px) {
+  .nb-shots-track > .nb-shots { background: linear-gradient(180deg, var(--tc) 0 55%, #0f172a 55% 100%) !important; }
+}
+.nb-mini .nb-card-teams { display: flex; flex: 1; flex-direction: column; }
+.nb-mini .nb-card-team { align-content: center; flex: 1; grid-template-columns: auto auto 1fr auto; row-gap: 6px; }
+.nb-ct-elo { background: #0f172a; border-radius: 99px; color: #fff; font: 800 11px var(--font-mono, monospace); justify-self: end; padding: 3px 9px; }
+.nb-ct-leader { align-items: center; background: rgba(15,23,42,.78); border-radius: 99px; color: #fff; display: inline-flex; font: 600 12px var(--font-mono, monospace);
+                gap: 6px; grid-column: 1 / -1; justify-self: start; padding: 2px 10px 2px 2px; }
+.nb-ct-leader img { background: #fff; border-radius: 50%; height: 26px; object-fit: cover; object-position: top; width: 26px; }
+.nb-ct-leader b { color: #fde047; font-weight: 900; }
+.nb-card-gap { color: rgba(255,255,255,.7); float: right; font-size: 11px; }
+
+/* ── Football hub tiles (hub round 3, 2026-12-04): the poster tiles, football-specific ── */
+.ft-t-today { --bg: #12a150; background: repeating-linear-gradient(90deg, #12a150 0 34px, #0e8c45 34px 68px) !important; }  /* mown pitch */
+.ft-t-today::after { border: 2px solid rgba(255,255,255,.28); border-radius: 50%; content: ""; height: 150px; pointer-events: none; position: absolute;
+                     right: -60px; top: 40%; width: 150px; z-index: -1; }                                                                 /* centre circle */
+.ft-t-week { --bg: #2f6bff; }
+.ft-t-nba { --bg: #ff7a1a; }
+.nb-tiles .nb-t-live-tile .nb-t-row b { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-1x2 span { background: #fff; color: #0f172a; }
+.ft-1x2 .ft-d { background: #94a3b8; color: #0f172a; text-align: center; }
+.ft-1x2 .ft-a { background: #fde047; color: #0f172a; }
+.ft-games { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.ft-games a, .ft-games .ft-row { align-items: center; background: rgba(15,23,42,.28); border-radius: 10px; color: #fff; display: grid; gap: 5px;
+                                 grid-template-columns: 36px 20px minmax(0, 1fr) auto minmax(0, 1fr) 20px 34px; padding: 4px 8px; text-decoration: none; }
+.ft-games a:hover { background: rgba(15,23,42,.5); }
+.ft-games img { background: #fff; border-radius: 50%; height: 20px; object-fit: contain; padding: 1px; width: 20px; }
+.ft-games b { font: 800 11px var(--font-sans, sans-serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-games b:nth-of-type(2) { text-align: right; }
+.ft-games b.is-pick { background: #fde047; border-radius: 4px; color: #0f172a; padding: 0 3px; }
+.ft-games strong { font: 900 12px var(--font-mono, monospace); }
+.ft-nba .ft-row { grid-template-columns: 36px 20px auto auto auto 20px 1fr; }
+.ft-nba b:nth-of-type(2) { text-align: left; }
+.ft-leagues { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.ft-leagues li { align-items: center; background: #0f172a; border-radius: 99px; display: inline-flex; gap: 6px; padding: 3px 10px 3px 3px; }
+.ft-leagues b { font: 900 14px var(--font-mono, monospace); }
+.ft-lg-logo { align-items: center; background: #fff; border-radius: 50%; display: inline-flex; flex: none; height: 26px; justify-content: center; width: 26px; }
+.ft-lg-logo img { height: 70%; object-fit: contain; width: 70%; }
+.ft-lg-sm { height: 18px; width: 18px; }
+.ft-lg-row { align-items: center; display: inline-flex; gap: 5px; overflow: hidden; white-space: nowrap; }
+.nb-t-record .nb-t-vs li { grid-template-columns: 96px 1fr 34px; }
+.ft-duel { grid-template-columns: 26px minmax(0, 1fr) auto minmax(0, 1fr) 26px; }
+.ft-duel img { background: #fff; border-radius: 50%; height: 26px; object-fit: contain; padding: 2px; width: 26px; }
+.ft-duel b { font-size: 12px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-duel b:last-of-type { text-align: right; }
+.page-container:has(.hb-page) .nb-t { min-height: 300px; }
