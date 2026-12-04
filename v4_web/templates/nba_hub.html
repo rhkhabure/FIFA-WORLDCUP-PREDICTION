@@ -113,7 +113,8 @@
     <!-- Game of the night -->
     {% if featured %}{% set f = featured %}
     <section class="nb-feature nb-poster" style="--h:{{ f.home_colour }};--a:{{ f.away_colour }};--hi:{{ ink(f.home_colour) }};--ai:{{ ink(f.away_colour) }}" aria-labelledby="nb-gotn">
-      <i class="ti ti-star nb-t-mark" aria-hidden="true"></i>
+      <img class="nm-crest-mark nb-crest-a" src="{{ url_for('static', path='logos/nba/' ~ f.away_team_id ~ '.svg') }}" alt="" aria-hidden="true">
+      <img class="nm-crest-mark nb-crest-h" src="{{ url_for('static', path='logos/nba/' ~ f.home_team_id ~ '.svg') }}" alt="" aria-hidden="true">
       <div class="hb-feature-head"><h2 id="nb-gotn" class="nb-pill"><i class="ti ti-star" aria-hidden="true"></i>Game of the night</h2>
         <span class="nb-pill nb-pill-hot">{% if f.status == 'live' %}<span class="hb-pulse" aria-hidden="true"></span>LIVE {{ f.status_text }}{% else %}<i class="ti ti-clock" aria-hidden="true"></i>{{ f.tip_off_eat }}{% endif %}</span></div>
       <a class="nb-matchup" href="/nba/match?game_id={{ f.game_id }}">
@@ -157,6 +158,7 @@
           <div class="nb-card-teams">
             {% for side in ("away", "home") %}
             <div class="nb-card-team nb-ct-{{ side }}{{ ' is-pick' if c.pick == side }}">
+              <img class="nb-ct-mark" src="{{ url_for('static', path='logos/nba/' ~ c[side ~ '_team_id'] ~ '.svg') }}" alt="" aria-hidden="true">
               {{ logo(c[side ~ '_team_id'], c[side ~ '_tricode'], c[side ~ '_colour'], 34) }}
               <strong>{{ c[side ~ '_tricode'] }}</strong>
               <small>{% if c.espn %}{{ c.espn[side].record }}{% endif %}</small>
@@ -243,6 +245,7 @@
       {% for s in shot_slides %}{% set chart = s.chart %}{% set tc = s.colour or '#c8102e' %}
       <article class="nb-shots" style="--tc:{{ tc }};--ti:{{ ink(tc) }}" aria-label="{{ s.name }}: {{ s.value }} points">
         <span class="nb-shots-big" aria-hidden="true">{{ s.value }}</span>
+        {% if s.team_id %}<img class="nb-shots-crest" src="{{ url_for('static', path='logos/nba/' ~ s.team_id ~ '.svg') }}" alt="" aria-hidden="true">{% endif %}
         <div class="nb-shots-text">
           <p class="nb-shots-kicker">{{ loop.index }} of {{ shot_slides|length }} · players of the night</p>
           {% set th = player_href(s.name) %}

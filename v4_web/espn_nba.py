@@ -209,9 +209,48 @@ def _last_five(payload: dict) -> dict:
     out = {}
     for block in payload.get("lastFiveGames") or []:
         code = tricode((block.get("team") or {}).get("abbreviation"))
-        out[code] = [{"date": (e.get("gameDate") or "")[:10], "at_vs": e.get("atVs"), "score": e.get("score"),
+        out[code] = [{"date": (e.get("gameDate") or "")[:10], "when": e.get("gameDate"), "at_vs": e.get("atVs"), "score": e.get("score"),
                       "result": e.get("gameResult"), "opponent": tricode((e.get("opponent") or {}).get("abbreviation")),
                       "opponent_logo": e.get("opponentLogo")} for e in block.get("events") or []]
+    return out
+
+
+def _team_leaders(payload: dict) -> dict:
+    """Per team code: season leaders before tip-off (game leaders once it
+    starts), one entry per player with every category they lead."""
+    out = {}
+    for block in payload.get("leaders") or []:
+        code = tricode((block.get("team") or {}).get("abbreviation"))
+        players: dict[str, dict] = {}
+        for cat in block.get("leaders") or []:
+            top = (cat.get("leaders") or [{}])[0]
+            a = top.get("athlete") or {}
+            if not a.get("id"):
+                continue
+            entry = players.setdefault(str(a["id"]), {
+                "id": str(a["id"]), "name": a.get("displayName"), "short": a.get("shortName") or a.get("displayName"),
+                "headshot": (a.get("headshot") or {}).get("href"), "jersey": a.get("jersey"),
+                "position": (a.get("position") or {}).get("abbreviation"), "stats": []})
+            entry["stats"].append({"label": cat.get("displayName"), "value": top.get("displayValue")})
+        out[code] = list(players.values())
+    return out
+
+
+def _meetings(payload: dict) -> list[dict]:
+    """This season's meetings of the two teams (played and to come)."""
+    out = []
+    for series in payload.get("seasonseries") or []:
+        for ev in series.get("events") or []:
+            sides = {c.get("homeAway"): c for c in ev.get("competitors") or []}
+            if "home" not in sides or "away" not in sides:
+                continue
+            state = ev.get("statusType", {}).get("state") if isinstance(ev.get("statusType"), dict) else ev.get("status")
+            out.append({"id": str(ev.get("id") or ""), "date": ev.get("date"), "state": state,
+                        "home": tricode((sides["home"].get("team") or {}).get("abbreviation")),
+                        "away": tricode((sides["away"].get("team") or {}).get("abbreviation")),
+                        "home_score": _num(sides["home"].get("score")), "away_score": _num(sides["away"].get("score")),
+                        "winner": "home" if sides["home"].get("winner") else "away" if sides["away"].get("winner") else None})
+        break
     return out
 
 
@@ -254,6 +293,7 @@ def parse_summary(payload: dict) -> dict:
     espn_home = _num((predictor.get("homeTeam") or {}).get("gameProjection"))
     return {
         "injuries": injuries, "series": series, "shots": shots, "state": (status.get("type") or {}).get("state"),
+        "date": comp.get("date"),
         "detail": (status.get("type") or {}).get("shortDetail"), "period": status.get("period"),
         "clock": status.get("displayClock"),
         "teams": teams, "box": _box(payload), "plays": _plays(payload, id_to_code),
@@ -264,13 +304,13 @@ def parse_summary(payload: dict) -> dict:
                                        } | {((b.get("media") or {}).get("shortName")) for b in payload.get("broadcasts") or []
                                             if (b.get("media") or {}).get("shortName")})},
         "odds": _odds(payload), "espn_pregame_home": espn_home / 100 if espn_home is not None else None,
-        "last_five": _last_five(payload),
+        "last_five": _last_five(payload), "leaders": _team_leaders(payload), "meetings": _meetings(payload),
         "recap": {"headline": article.get("headline"), "url": recap_url} if article.get("headline") and recap_url else None,
     }
 
 
 def summary(event_id: str, fetch=None, block: bool = True) -> dict | None:
-    return _cached_parsed(f"nba:summary3:{event_id}",
+    return _cached_parsed(f"nba:summary5:{event_id}",
                           lambda p: 24 * 3600 if p.get("state") == "post" else 20 if p.get("state") == "in" else 600,
                           lambda f: parse_summary(f(f"{SITE}/summary?event={event_id}")), fetch, block=block)
 

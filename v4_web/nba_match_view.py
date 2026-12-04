@@ -355,6 +355,41 @@ def chart_bands(length: float) -> list[dict]:
     return bands
 
 
+def rest_days(last_five: list[dict], game_date: str | None) -> int | None:
+    """Full days off before this game (0 = second night of a back-to-back)."""
+    if not last_five or not game_date:
+        return None
+    try:   # both as US dates: ESPN timestamps are UTC, evening games roll past midnight
+        this = espn_us_date(game_date)
+        last = max(espn_us_date(g.get("when") or g["date"] + "T12:00Z") for g in last_five if g.get("when") or g.get("date"))
+    except (ValueError, KeyError):
+        return None
+    return max(0, (this - last).days - 1)
+
+
+def espn_us_date(utc_iso: str):
+    """The US calendar date of an ESPN UTC timestamp (UTC-5)."""
+    from datetime import datetime, timedelta
+
+    when = datetime.fromisoformat(str(utc_iso).replace("Z", "+00:00"))
+    return (when - timedelta(hours=5)).date()
+
+
+def meetings(rows: list[dict]) -> list[dict]:
+    """Season-series meetings with an EAT date label."""
+    from datetime import datetime, timedelta, timezone
+
+    out = []
+    for r in rows or []:
+        try:
+            when = datetime.fromisoformat(str(r["date"]).replace("Z", "+00:00")).astimezone(timezone(timedelta(hours=3)))
+            label = when.strftime("%a %d %b")
+        except (ValueError, KeyError):
+            label = ""
+        out.append({**r, "label": label})
+    return out
+
+
 def build(summary: dict, home: str, away: str) -> dict | None:
     """Every ESPN-based section of the match dashboard, or None when the
     summary is not this game (the codes must match NBA.com's sides)."""
@@ -381,5 +416,8 @@ def build(summary: dict, home: str, away: str) -> dict | None:
         "worm": margin_worm(plays), "runs": run_list,
         "moments": key_moments(plays, teams, run_list), "feed": feed,
         "feed_scoring": sum(1 for r in feed if r["scoring"]),
+        "leaders": summary.get("leaders") or {}, "meetings": meetings(summary.get("meetings")),
+        "rest": {code: rest_days((summary.get("last_five") or {}).get(code) or [], summary.get("date"))
+                 for code in (home, away)},
         "length": length, "bands": chart_bands(length),
     }

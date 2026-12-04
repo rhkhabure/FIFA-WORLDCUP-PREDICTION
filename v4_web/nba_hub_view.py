@@ -170,7 +170,8 @@ def night_players(cards: list[dict], minimum: int = 4, limit: int = 8) -> list[d
             if pts and pts.get("id"):
                 scorers.append({**pts, "event": espn.get("id"), "team": c.get(f"{side}_tricode"),
                                 "opp": c.get(f"{'away' if side == 'home' else 'home'}_tricode"),
-                                "colour": data.get("colour") or c.get(f"{side}_colour")})
+                                "colour": data.get("colour") or c.get(f"{side}_colour"),
+                                "team_id": c.get(f"{side}_team_id")})
     scorers.sort(key=lambda s: -float(s["value"] or 0))
     chosen = [s for s in scorers if float(s["value"] or 0) >= 30]
     for s in scorers:

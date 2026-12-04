@@ -114,6 +114,23 @@ class ViewTests(unittest.TestCase):
         self.assertEqual([b["label"] for b in built["bands"]], ["Q1", "Q2", "Q3", "Q4"])
 
 
+class PreGameTests(unittest.TestCase):
+    def test_rest_days_use_us_dates(self):
+        # MIA last played 2 Dec 00:30 UTC (1 Dec in the US); this game is 4 Dec 00:30 UTC (3 Dec in the US).
+        self.assertEqual(mv.build(PRE, "MIA", "WAS")["rest"], {"MIA": 1, "WAS": 2})
+        b2b = [{"when": "2026-12-03T00:30Z", "date": "2026-12-03"}]
+        self.assertEqual(mv.rest_days(b2b, "2026-12-04T00:30Z"), 0)      # US 2 Dec, then US 3 Dec
+        self.assertIsNone(mv.rest_days([], "2026-12-04T00:30Z"))
+
+    def test_leaders_and_meetings(self):
+        mia = PRE["leaders"]["MIA"]
+        giannis = next(p for p in mia if p["name"] == "Giannis Antetokounmpo")
+        self.assertEqual([s["label"] for s in giannis["stats"]], ["Points", "Rebounds"])   # one card, two stats
+        meets = mv.build(PRE, "MIA", "WAS")["meetings"]
+        self.assertEqual(len(meets), 4)
+        self.assertEqual(meets[0]["label"], "Fri 04 Dec")                  # EAT
+
+
 class ReplayLookupTests(unittest.TestCase):
     def test_corrected_replay_for(self):
         import nba_predictions
@@ -200,7 +217,9 @@ class PageRenderTests(unittest.TestCase):
 
     def test_pre_game_page(self):
         html = self.render("pre", PRE, "MIA", "WAS")
-        for needle in ("Season averages", "Who wins?", "Last five", "data-vote-enable", "js-countdown"):
+        for needle in ("Season averages", "Who wins?", "Last five", "data-vote-enable", "js-countdown",
+                       "Tale of the tape", "Players to watch", "This season's meetings", "Giannis Antetokounmpo",
+                       'data-vote-bar="A"'):
             self.assertIn(needle, html, needle)
         self.assertNotIn("Every shot", html)
 

@@ -33,7 +33,7 @@
 {% set home_won = final and game.home_score is not none and game.away_score is not none and game.home_score > game.away_score %}
 {% set hp = game.home_win_prob %}
 
-<div class="nm-page" style="--ac:{{ c.away }};--hc:{{ c.home }}">
+<div class="nm-page{{ ' is-pre' if pre }}" style="--ac:{{ c.away }};--hc:{{ c.home }}">
 
   {% if fixtures %}
   <nav class="nm-fixtures" aria-label="Today's and tomorrow's games">
@@ -54,6 +54,8 @@
   {# ── 1. Scoreboard poster + our call ─────────────────────────────── #}
   <div class="nm-top">
     <section class="nm-poster" aria-label="Scoreboard">
+      <img class="nm-crest-mark nm-crest-away" src="{{ url_for('static', path='logos/nba/' ~ game.away_team_id ~ '.svg') }}" alt="" aria-hidden="true">
+      <img class="nm-crest-mark nm-crest-home" src="{{ url_for('static', path='logos/nba/' ~ game.home_team_id ~ '.svg') }}" alt="" aria-hidden="true">
       <div class="nm-poster-grid">
         {% for side in ('away', 'home') %}
         {% set t = m.teams[side] if m else {} %}
@@ -286,8 +288,107 @@
   </section>
   {% endif %}
 
-  {# ── 6. Before tip-off: the matchup; the fan vote ─────────────────── #}
+  {# ── 6. Before tip-off: everything to read at a glance (round 5, 2026-12-04) ── #}
   {% if pre %}
+  {% set ah, hh = game.away_tricode, game.home_tricode %}
+  {% set elo_edge = ((game.home_elo + 100 - game.away_elo) / 28)|round|int %}
+  <div class="nm-two">
+    <section class="nm-tape" aria-labelledby="nm-tape-h">
+      <h2 id="nm-tape-h" class="nb-pill"><i class="ti ti-ruler-measure" aria-hidden="true"></i>Tale of the tape</h2>
+      <div class="nm-tape-head">
+        {% for side in ('away', 'home') %}
+        <div class="nm-tape-team" style="--tc:{{ c[side] }};--ti:{{ ink(c[side]) }}">
+          <img class="nm-crest-mark" src="{{ url_for('static', path='logos/nba/' ~ game[side ~ '_team_id'] ~ '.svg') }}" alt="" aria-hidden="true">
+          {{ nm.team_logo(game[side ~ '_team_id'], game[side ~ '_tricode'], 46) }}<b>{{ game[side ~ '_tricode'] }}</b><small>{{ 'Away' if side == 'away' else 'Home' }}</small>
+        </div>
+        {% if side == 'away' %}<span class="nm-tape-vs">VS</span>{% endif %}
+        {% endfor %}
+      </div>
+      {% set ta, th = (m.teams.away if m else {}), (m.teams.home if m else {}) %}
+      {% set rows = [
+        ('Record', ta.record, th.record, none),
+        ('Road / home', ta.road_record, th.home_record, none),
+        ('Last 10', m.form[ah].last10 if m else none, m.form[hh].last10 if m else none, none),
+        ('Streak', m.form[ah].streak if m else none, m.form[hh].streak if m else none, none),
+        ('Elo rating', game.away_elo|int, game.home_elo|int, 'high'),
+      ] %}
+      <dl class="nm-tape-rows">
+        {% for label, av, hv, rule in rows if av or hv %}
+        {% set better = ('away' if av > hv else 'home' if hv > av else none) if rule == 'high' else none %}
+        <div><dd class="{{ 'is-better' if better == 'away' }}">{{ av if av is not none else '—' }}</dd><dt>{{ label }}</dt><dd class="{{ 'is-better' if better == 'home' }}">{{ hv if hv is not none else '—' }}</dd></div>
+        {% endfor %}
+        {% if m %}
+        {% set ra, rh = m.rest[ah], m.rest[hh] %}
+        <div><dd class="{{ 'is-tired' if ra == 0 }}">{% if ra is none %}—{% elif ra == 0 %}Back-to-back{% else %}{{ ra }} day{{ 's' if ra != 1 }}{% endif %}</dd><dt>Rest</dt>
+             <dd class="{{ 'is-tired' if rh == 0 }}">{% if rh is none %}—{% elif rh == 0 %}Back-to-back{% else %}{{ rh }} day{{ 's' if rh != 1 }}{% endif %}</dd></div>
+        {% endif %}
+      </dl>
+      <p class="nm-tape-verdict"><i class="ti ti-scale" aria-hidden="true"></i>
+        {% if elo_edge|abs < 1 %}Our ratings call this a coin flip, home court included.
+        {% else %}Our ratings make <b>{{ hh if elo_edge > 0 else ah }}</b> about <b>{{ elo_edge|abs }} point{{ 's' if elo_edge|abs != 1 }}</b> better tonight, home court included.{% endif %}</p>
+    </section>
+
+    <section class="nm-watch" aria-labelledby="nm-watch-h">
+      <h2 id="nm-watch-h" class="nb-pill"><i class="ti ti-eye" aria-hidden="true"></i>Players to watch</h2>
+      <div class="nm-watch-grid">
+        {% for side in ('away', 'home') %}
+        {% set code = game[side ~ '_tricode'] %}
+        <div class="nm-watch-team" style="--tc:{{ c[side] }};--ti:{{ ink(c[side]) }}">
+          <p class="nm-watch-name">{{ nm.team_logo(game[side ~ '_team_id'], code, 26) }}{{ code }} season leaders</p>
+          {% for p in (m.leaders[code] if m and m.leaders[code] is defined else []) %}
+          {% set href = player_href(p.name) %}
+          {% set hurt = (m.injuries[code] if m.injuries[code] is defined else [])|selectattr('name', 'equalto', p.name)|first %}
+          <article class="nm-watch-card">
+            <img class="nm-crest-mark" src="{{ url_for('static', path='logos/nba/' ~ game[side ~ '_team_id'] ~ '.svg') }}" alt="" aria-hidden="true">
+            {% if p.headshot %}<img class="nm-watch-photo" src="{{ p.headshot }}" alt="" loading="lazy">{% endif %}
+            <div>
+              <p class="nm-watch-player">{% if href %}<a href="{{ href }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</p>
+              <p class="nm-watch-meta">{{ p.position or '' }}{% if p.jersey %} · #{{ p.jersey }}{% endif %}{% if hurt %} · <span class="nm-inj-status nm-inj-{{ (hurt.status or '')|lower|replace(' ', '-') }}">{{ hurt.status }}</span>{% endif %}</p>
+              <p class="nm-watch-stats">{% for s in p.stats %}<span><b>{{ s.value }}</b>{{ s.label|lower }}</span>{% endfor %}</p>
+            </div>
+          </article>
+          {% else %}<p class="nm-fine">Leaders appear when ESPN publishes the preview.</p>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <section class="fan-vote-card nba-fan-vote-card nm-vote-strip" data-nba-fan-vote
+           data-game-id="{{ game.game_id }}" data-game-date="{{ game_date }}" aria-label="NBA fan poll"
+           style="--ac:{{ c.away }};--hc:{{ c.home }};--ai:{{ ink(c.away) }};--hi:{{ ink(c.home) }}">
+    <div class="nm-vs-grid">
+      <button type="button" class="nm-vs-side nm-vs-away" data-vote-choice="A">
+        <img class="nm-crest-mark" src="{{ url_for('static', path='logos/nba/' ~ game.away_team_id ~ '.svg') }}" alt="" aria-hidden="true">
+        {{ nm.team_logo(game.away_team_id, game.away_tricode, 64) }}
+        <span class="nm-vs-team">{{ game.away_full }}</span>
+        <span class="nm-vs-cta">Vote {{ game.away_tricode }}</span>
+        <span class="nm-vs-pct" data-vote-pct="A"></span>
+      </button>
+      <div class="nm-vs-mid">
+        <p class="match-section-eyebrow">Fan vote · separate from our model</p>
+        <p class="fan-vote-question">Who wins?</p>
+        <span class="nm-vs-badge">VS</span>
+        <span class="fan-vote-total" data-vote-total>Loading votes…</span>
+      </div>
+      <button type="button" class="nm-vs-side nm-vs-home" data-vote-choice="H">
+        <img class="nm-crest-mark" src="{{ url_for('static', path='logos/nba/' ~ game.home_team_id ~ '.svg') }}" alt="" aria-hidden="true">
+        {{ nm.team_logo(game.home_team_id, game.home_tricode, 64) }}
+        <span class="nm-vs-team">{{ game.home_full }}</span>
+        <span class="nm-vs-cta">Vote {{ game.home_tricode }}</span>
+        <span class="nm-vs-pct" data-vote-pct="H"></span>
+      </button>
+    </div>
+    <div class="nm-vs-bar" data-vote-results hidden aria-hidden="true"><span data-vote-bar="A"></span><span data-vote-bar="H"></span></div>
+    <div class="nm-vs-foot">
+      <div class="fan-vote-message" data-vote-message role="status" aria-live="polite">One vote per browser. Voting closes at tip-off.</div>
+      <div class="fan-vote-consent" data-vote-consent>
+        Fan voting is optional and uses a random browser identifier to prevent duplicate votes. <a href="/privacy">Privacy notice</a>.
+        <button type="button" data-vote-enable>Enable fan voting</button>
+      </div>
+    </div>
+  </section>
+
   <div class="nm-two">
     {% if m and m.comparison %}
     <section class="nm-card" aria-labelledby="nm-avg-h">
@@ -296,31 +397,22 @@
       {{ nm.team_stats(m, game, c) }}
     </section>
     {% endif %}
-    <section class="fan-vote-card nba-fan-vote-card nm-vote" data-nba-fan-vote
-             data-game-id="{{ game.game_id }}" data-game-date="{{ game_date }}" aria-label="NBA fan poll">
-      <div class="fan-vote-header">
-        <div>
-          <div class="match-section-eyebrow">Fan vote · separate from our model</div>
-          <div class="fan-vote-question">Who wins?</div>
-        </div>
-        <span class="fan-vote-total" data-vote-total>Loading votes…</span>
-      </div>
-      <div class="fan-vote-options nm-vote-options">
-        <button type="button" data-vote-choice="A" style="--tc:{{ c.away }}">{{ nm.team_logo(game.away_team_id, game.away_tricode, 44) }}<span>{{ game.away_full }}</span></button>
-        <button type="button" data-vote-choice="H" style="--tc:{{ c.home }}">{{ nm.team_logo(game.home_team_id, game.home_tricode, 44) }}<span>{{ game.home_full }}</span></button>
-      </div>
-      <div class="fan-vote-results nm-vote-results" data-vote-results hidden>
-        <div style="--tc:{{ c.away }}"><span>{{ game.away_tricode }}</span><strong data-vote-pct="A">0%</strong></div>
-        <div style="--tc:{{ c.home }}"><span>{{ game.home_tricode }}</span><strong data-vote-pct="H">0%</strong></div>
-      </div>
-      <div class="fan-vote-message" data-vote-message role="status" aria-live="polite">
-        One vote per browser. Voting closes at tip-off.
-      </div>
-      <div class="fan-vote-consent" data-vote-consent>
-        Fan voting is optional and uses a random browser identifier to prevent
-        duplicate votes. <a href="/privacy">Read the privacy notice</a>.
-        <button type="button" data-vote-enable>Enable fan voting</button>
-      </div>
+    <section class="nm-meet" aria-labelledby="nm-meet-h">
+      <h2 id="nm-meet-h" class="nb-pill"><i class="ti ti-swords" aria-hidden="true"></i>This season's meetings</h2>
+      {% if m and m.meetings %}
+      <ol class="nm-meet-list">
+        {% for g in m.meetings %}
+        {% set this = g.id == m.espn_id %}
+        <li class="{{ 'is-this' if this }}{{ ' is-done' if g.state == 'post' }}">
+          <span class="nm-meet-n">{{ loop.index }}</span>
+          <span class="nm-meet-date">{{ g.label }}</span>
+          <span class="nm-meet-teams"><b>{{ g.away }}</b> @ <b>{{ g.home }}</b></span>
+          <span class="nm-meet-res">{% if g.state == 'post' %}<b>{{ g.away_score }}–{{ g.home_score }}</b> {{ g[g.winner] if g.winner else '' }} won{% elif this %}Tonight{% else %}To come{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      <p class="nm-fine">{{ m.series or 'First meeting of the season.' }}</p>
+      {% else %}<p class="nm-fine">No other meetings listed.</p>{% endif %}
     </section>
   </div>
   {% endif %}
@@ -362,22 +454,26 @@
       <div id="court-status" class="court-status">Connecting to the NBA lineup feed…</div>
     </section>
 
-    <section class="nm-card nm-matchup" aria-labelledby="nm-mu-h">
-      <div class="nm-head"><h2 id="nm-mu-h" class="hb-h2">{{ 'The matchup' if pre else 'Coming in' }}</h2></div>
+    <section class="nm-matchup nm-mu-poster" aria-labelledby="nm-mu-h">
+      <h2 id="nm-mu-h" class="nb-pill"><i class="ti ti-users-group" aria-hidden="true"></i>{{ 'The matchup' if pre else 'Coming in' }}</h2>
       {% if m %}
       <div class="nm-mu-grid">
         {% for side in ('away', 'home') %}
         {% set code = game[side ~ '_tricode'] %}
-        <div class="nm-mu-team" style="--tc:{{ c[side] }}">
-          <p class="nm-mu-name">{{ nm.team_logo(game[side ~ '_team_id'], code, 28) }} {{ code }}
-            {% if m.form[code].last10 %}<span class="nm-pill">last 10: {{ m.form[code].last10 }}</span>{% endif %}</p>
+        <div class="nm-mu-team" style="--tc:{{ c[side] }};--ti:{{ ink(c[side]) }}">
+          <div class="nm-mu-band">
+            <img class="nm-crest-mark" src="{{ url_for('static', path='logos/nba/' ~ game[side ~ '_team_id'] ~ '.svg') }}" alt="" aria-hidden="true">
+            {{ nm.team_logo(game[side ~ '_team_id'], code, 36) }}<b>{{ code }}</b>
+            {% if m.form[code].last10 %}<span class="nm-mu-chip">last 10 · {{ m.form[code].last10 }}</span>{% endif %}
+            {% if m.form[code].streak %}<span class="nm-mu-chip">{{ m.form[code].streak }}</span>{% endif %}
+          </div>
           {% set five = m.last_five[code] if m.last_five[code] is defined else [] %}
           {% if five %}
           <p class="nm-mini-h">Last five</p>
-          <ol class="nm-five">
+          <ol class="nm-five-strip">
             {% for g in five %}
             <li class="{{ 'is-w' if g.result == 'W' else 'is-l' }}" title="{{ g.date }} {{ g.at_vs }} {{ g.opponent }} {{ g.score }}">
-              <b>{{ g.result }}</b><span>{{ g.at_vs }} {{ g.opponent }}</span><small>{{ g.score }}</small></li>
+              <b>{{ g.result }}</b>{% if g.opponent_logo %}<img src="{{ g.opponent_logo }}" alt="" aria-hidden="true">{% endif %}<span>{{ g.at_vs }} {{ g.opponent }}</span><small>{{ g.score }}</small></li>
             {% endfor %}
           </ol>
           {% endif %}
@@ -385,7 +481,7 @@
           {% set inj = m.injuries[code] if m.injuries[code] is defined else [] %}
           {% if inj %}
           <ul class="nm-inj">
-            {% for i in inj %}<li><span class="nm-inj-status nm-inj-{{ (i.status or '')|lower|replace(' ', '-') }}">{{ i.status }}</span> {{ i.name }}{% if i.detail %} <small>{{ i.detail }}</small>{% endif %}</li>{% endfor %}
+            {% for i in inj %}<li><span class="nm-inj-status nm-inj-{{ (i.status or '')|lower|replace(' ', '-') }}">{{ i.status }}</span> <b>{{ i.name }}</b>{% if i.detail %} <small>{{ i.detail }}</small>{% endif %}</li>{% endfor %}
           </ul>
           {% else %}<p class="nm-fine">None reported.</p>{% endif %}
         </div>
@@ -964,6 +1060,8 @@
             const pct = total ? Math.round((data.counts[choice] / total) * 100) : 0;
             const el = poll.querySelector(`[data-vote-pct="${choice}"]`);
             if (el) el.textContent = `${pct}%`;
+            const bar = poll.querySelector(`[data-vote-bar="${choice}"]`);
+            if (bar) { bar.style.width = `${pct}%`; bar.textContent = total ? `${pct}%` : ""; }
         });
         if (data.has_voted || data.closed) {
             buttons.forEach(function (button) { button.disabled = true; });
