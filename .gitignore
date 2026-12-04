@@ -50,3 +50,5 @@ v4_web/data/crest_cache/
 # Full Tabler webfont: source for scripts/subset_icons.py, re-downloaded by scripts/vendor_fonts.py
 v4_web/static/vendor/tabler/tabler-icons.min.css
 v4_web/static/vendor/tabler/fonts/tabler-icons.*
+# NBA season simulation cache (rebuilt hourly by nba_season_sim)
+v4_web/data/nba_season_sim.json

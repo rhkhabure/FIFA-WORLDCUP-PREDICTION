@@ -267,6 +267,13 @@ def warm_page_caches() -> float:
         _nba_hub_context()
     except Exception as exc:
         print(f"[keep-warm] NBA hub warm failed: {exc}")
+    try:
+        # The Teams page: standings, the 30 team schedules and the hourly
+        # playoff simulation all refresh here in the background.
+        from routes.nba import _nba_teams_context
+        _nba_teams_context()
+    except Exception as exc:
+        print(f"[keep-warm] NBA teams warm failed: {exc}")
     return time.perf_counter() - started
 
 

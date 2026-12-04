@@ -1224,39 +1224,50 @@ def nba_history(request: Request, conference: str = "all"):
     )
 
 
+def _nba_teams_context() -> dict:
+    """The Teams page (NBA teams plan T3): standings, team cards, the
+    projected bracket, the NBA Cup and the playoff chances. The 30 team
+    schedules and the simulation never block the page: both refresh in the
+    background (schedules every six hours, the simulation hourly)."""
+    import espn_nba_league as league
+    import nba_season_sim as sim_mod
+    import nba_teams_view as view
+
+    elo_fn = (lambda tid: _model.get_elo(tid)) if _model else (lambda tid: 1500.0)
+    table = league.standings() or {}
+    schedule = league.league_schedule(table, block=False) if table else []
+    injuries = league.injuries(block=False) or {}
+
+    def build_inputs():
+        full = league.league_schedule(table, block=True)
+        return view.sim_inputs(table, full, elo_fn) if full else None
+    if table:
+        sim_mod.refresh_async(build_inputs)
+    sim = sim_mod.latest()
+    rate = view.ratings(table, elo_fn)
+    cards = view.team_cards(table, elo_fn, sim, schedule, injuries)
+    playoffs = view.playoff_series(schedule, rate)
+    return {
+        "table": table, "cards": cards, "conferences": NBA_CONFERENCES,
+        "code_cards": {c["code"]: c for c in cards.values()},
+        "tiles": view.headline_tiles(table, sim), "sim": sim,
+        "bracket": view.bracket(table, rate, sim) if table else {},
+        "cup": view.cup_bracket(schedule, rate), "playoffs": playoffs,
+        "by_standings": {conf: [r["team_id"] for r in rows if r.get("team_id")] for conf, rows in table.items()},
+        "by_elo": sorted(cards, key=lambda tid: -cards[tid]["elo"]),
+        "schedule_ready": bool(schedule),
+    }
+
+
 @router.get("/teams", response_class=HTMLResponse)
 async def nba_teams(request: Request):
-    """
-    /nba/teams — all 30 teams grouped by conference and division.
-    Shows conference position, Elo rating, and colour badge per team.
-    """
-    # Build team cards with current Elo
-    standings = await run_in_threadpool(get_conference_standings)
-    team_cards = {}
-    for tid in NBA_TEAM_IDS:
-        t = nba_team(tid)
-        elo = _model.get_elo(tid) if _model else 1500.0
-        standing = _get_team_standing(standings, tid, t.get("conference", ""))
-        rank = standing.get("rank") if standing else None
-        team_cards[tid] = {
-            **t,
-            "elo": round(elo, 0),
-            "team_id": tid,
-            "conference_rank": rank,
-            "conference_rank_label": _ordinal_label(rank) if rank else "—",
-        }
-
+    """/nba/teams — all 30 teams, the projected bracket (the live bracket in
+    the playoffs), the NBA Cup knockout and our playoff chances."""
+    ctx = await run_in_threadpool(_nba_teams_context)
     return templates.TemplateResponse(
         request=request,
         name="nba_teams.html",
-        context={
-            "conferences":   NBA_CONFERENCES,
-            "team_cards":    team_cards,
-            "sport":         "nba",
-            "topbar_title":  "Teams",
-            "live_count":    0,
-            "title":         "NBA Teams",
-        },
+        context={**ctx, "sport": "nba", "topbar_title": "Teams", "live_count": 0, "title": "NBA Teams"},
     )
 
 

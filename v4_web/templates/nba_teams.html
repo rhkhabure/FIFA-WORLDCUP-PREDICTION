@@ -1,154 +1,321 @@
 {% extends "base.html" %}
 {#
-  nba_teams.html — /nba/teams
-  Context: conferences (NBA_CONFERENCES dict), team_cards (dict[team_id → team+elo]), sport
-  Anchor links: #East, #West, #Atlantic, #Central, #Southeast, #Northwest, #Pacific, #Southwest
+  nba_teams.html — /nba/teams (NBA teams plan T3/T4, 2026-12-04).
+  Context: routes/nba.py → _nba_teams_context (table, cards, tiles, sim,
+  bracket, cup, playoffs, conferences, by_standings, by_elo).
 #}
-{% block content %}
-<style>
-  .t-section-head{display:flex;align-items:center;gap:12px;margin:20px 0 12px}
-  .t-section-head h2{font-size:16px;font-weight:900;margin:0}
-  .t-section-head .line{flex:1;height:1.5px;background:var(--border,#e2e8f0)}
-  .div-label{font-family:var(--font-mono);font-size:10px;font-weight:700;text-transform:uppercase;
-             letter-spacing:.12em;color:var(--text-muted,#64748b);margin:14px 0 8px}
-  .team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-  .conference-layout{display:grid;grid-template-columns:minmax(0,1fr) 190px minmax(0,1fr);
-                      align-items:start;gap:18px}
-  .conference-panel{min-width:0}
-  .east-panel .team-grid{direction:rtl}
-  .east-panel .team-card{direction:ltr}
-  .east-panel .t-section-head{flex-direction:row-reverse}
-  .east-panel .t-section-head h2{text-align:right}
-  .east-panel .div-label{text-align:right}
-  .playoff-center{align-self:center;min-height:320px;display:flex;align-items:center;
-                  justify-content:center}
-  .court-panel{width:178px;height:260px;border:2px solid rgba(29,66,138,.35);
-                border-radius:90px;background:linear-gradient(90deg,rgba(200,16,46,.06) 0 50%,rgba(29,66,138,.06) 50%);
-                display:flex;align-items:center;justify-content:center;position:relative;
-                box-shadow:0 10px 24px rgba(15,23,42,.08)}
-  .court-panel::before{content:"";position:absolute;inset:18px 0;border-top:2px solid rgba(29,66,138,.25);
-                        border-bottom:2px solid rgba(200,16,46,.25);border-radius:70px}
-  .court-panel::after{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:2px solid rgba(15,23,42,.16)}
-  .playoff-trophy{z-index:1;width:118px;padding:18px 8px;text-align:center;border-radius:12px;
-                  background:rgba(255,255,255,.92);box-shadow:0 6px 16px rgba(15,23,42,.14)}
-  .playoff-trophy img{display:block;height:100px;margin:0 auto;width:64px;object-fit:contain}
-  .playoff-trophy strong{display:block;color:#1D428A;font-size:11px;letter-spacing:.1em;
-                         margin-top:8px}
-  .playoff-trophy span{display:block;color:#64748b;font:700 9px var(--font-mono);
-                       letter-spacing:.08em;margin-top:3px}
-  .team-card{background:var(--surface,#fff);border:1.5px solid var(--border,#e2e8f0);
-             border-radius:12px;padding:14px 12px;text-align:center;text-decoration:none;color:inherit;
-             display:block;transition:border-color .12s,transform .12s}
-  .team-card:hover{border-color:var(--team-col);transform:translateY(-2px)}
-  .team-logo{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;
-             justify-content:center;margin:0 auto 8px;position:relative;overflow:hidden}
-  .team-logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
-                 background:#fff;padding:4px;z-index:1}
-  .team-logo span{font-family:var(--font-mono);font-size:10px;font-weight:800;color:#fff}
-  .team-rank{display:inline-flex;align-items:center;padding:3px 7px;border-radius:99px;
-             background:color-mix(in srgb,var(--team-col) 12%,#fff);
-             color:var(--team-col);font-family:var(--font-mono);font-size:10px;font-weight:700;
-             margin-top:6px}
-  .nba-teams-page{isolation:isolate;position:relative}
-  .nba-teams-page::before{content:"";position:absolute;inset:-24px -8px;z-index:-1;
-                          background:
-                            radial-gradient(circle at 50% 28%,rgba(29,66,138,.12),transparent 25%),
-                            linear-gradient(90deg,transparent 49.8%,rgba(29,66,138,.08) 50%,transparent 50.2%),
-                            linear-gradient(0deg,transparent 49.8%,rgba(200,16,46,.06) 50%,transparent 50.2%),
-                            var(--league-tint,#f3f5f9);
-                          background-size:auto,100% 100%,100% 100%,auto;
-                          border-radius:20px;pointer-events:none}
-  .elo-bar{height:4px;border-radius:99px;background:var(--border,#e2e8f0);margin-top:8px;overflow:hidden}
-  .elo-bar > div{height:100%;border-radius:99px;background:var(--team-col)}
-  .conf-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:99px;
-             font-size:11px;font-weight:700;cursor:pointer;text-decoration:none;
-             border:1.5px solid var(--border,#e2e8f0);background:var(--surface,#fff);color:inherit}
-  .conf-pill.active{background:var(--league-primary);color:#fff;border-color:var(--league-primary)}
-  @media (max-width:1100px){
-    .conference-layout{grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:12px}
-    .team-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
-  }
-  @media (max-width:760px){
-    .conference-layout{display:flex;flex-direction:column;gap:8px}
-    .conference-panel{width:100%}
-    .playoff-center{min-height:190px;order:0;position:relative}
-    .court-panel{height:150px;width:170px}
-    .team-grid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
-  }
-</style>
 
-<div class="nba-teams-page" style="max-width:1500px;margin:0 auto">
+{% macro crest(tid, size=34) -%}
+<span class="nm-logo" style="width:{{ size }}px;height:{{ size }}px"><img src="{{ url_for('static', path='logos/nba/' ~ tid ~ '.svg') }}" alt="" aria-hidden="true" loading="lazy"></span>
+{%- endmacro %}
+{% macro crest_code(code, size=26) -%}{% set c = code_cards.get(code) %}{% if c %}{{ crest(c.team_id, size) }}{% endif %}{%- endmacro %}
 
-  <!-- quick jump pills -->
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px">
-    <a href="#East" class="conf-pill">
-      <span style="width:8px;height:8px;border-radius:50%;background:#1D428A"></span> Eastern
-    </a>
-    <a href="#West" class="conf-pill">
-      <span style="width:8px;height:8px;border-radius:50%;background:#C8102E"></span> Western
-    </a>
-    <span style="flex:1"></span>
-    <span style="font-size:11px;color:var(--text-muted,#64748b);align-self:center">
-      30 teams · Elo bars relative to league average (1500)
-    </span>
+{% macro card(c) -%}
+{% set r = c.row %}
+{% set zone = 'top' if c.seed and c.seed <= 6 else 'playin' if c.seed and c.seed <= 10 else 'out' %}
+<a class="nt-card" href="/nba/team/{{ c.team_id }}" style="--tc:{{ c.primary }};--ti:{{ ink(c.primary) }}">
+  <img class="nm-crest-mark" src="{{ url_for('static', path='logos/nba/' ~ c.team_id ~ '.svg') }}" alt="" aria-hidden="true">
+  <div class="nt-card-top">
+    {{ crest(c.team_id, 40) }}
+    <div class="nt-name"><b>{{ c.name }}</b><small>{{ c.city }}</small></div>
+    {% if c.seed %}<span class="nt-seed nt-zone-{{ zone }}" title="{{ c.conf }} seed">#{{ c.seed }}</span>{% endif %}
   </div>
-
-  {% macro conference_panel(conf_name, divisions) %}
-  <section id="{{ conf_name }}" class="conference-panel {{ 'east-panel' if conf_name == 'East' else 'west-panel' }}">
-    <div class="t-section-head">
-      <span style="width:10px;height:10px;border-radius:50%;
-            background:{{ '#1D428A' if conf_name == 'East' else '#C8102E' }}"></span>
-      <h2>{{ conf_name }}ern Conference</h2>
-      <div class="line"></div>
+  <div class="nt-record">
+    <b>{{ r.wins if r.wins is not none else '–' }}–{{ r.losses if r.losses is not none else '–' }}</b>
+    <small>{% if r.gb in ('-', '0', 0, none) %}{{ 'leads the ' ~ c.conf if c.seed == 1 else '' }}{% else %}{{ r.gb }} games back{% endif %}</small>
+  </div>
+  <div class="nt-body">
+    <p class="nt-elo">Elo <b>{{ c.elo }}</b> · power <b>#{{ c.power }}</b>{% if r.diff is not none %} · <b class="{{ 'is-pos' if r.diff > 0 else 'is-neg' if r.diff < 0 else '' }}">{{ '%+.1f'|format(r.diff) }}</b> a game{% endif %}</p>
+    {% if c.form %}
+    <p class="nt-pips" aria-label="Last {{ c.form|length }} results, oldest first">
+      {% for f in c.form %}<span class="is-{{ f.result|lower }}" title="{{ f.date }} {{ f.at }} {{ f.opp }} {{ f.score }}">{{ f.result }}</span>{% endfor %}
+    </p>
+    {% endif %}
+    <p class="nt-chips">
+      {% if r.streak %}<span class="{{ 'is-hot' if r.streak.startswith('W') else 'is-cold' }}">{{ r.streak }}</span>{% endif %}
+      {% if r.last10 %}<span>L10 {{ r.last10 }}</span>{% endif %}
+      {% if r.home %}<span>Home {{ r.home }}</span>{% endif %}
+      {% if r.road %}<span>Road {{ r.road }}</span>{% endif %}
+    </p>
+    {% if c.chances %}{% set ch = c.chances %}
+    <div class="nt-chance" role="img" aria-label="Our simulation: top six {{ ch.top6 }}%, play-in {{ ch.playin }}%, miss {{ ch.miss }}%">
+      <span class="nt-c-top" style="width:{{ ch.top6 }}%"></span><span class="nt-c-pi" style="width:{{ ch.playin }}%"></span><span class="nt-c-miss" style="width:{{ [ch.miss, 0]|max }}%"></span>
     </div>
+    <p class="nt-chance-key"><span>Top 6 <b>{{ ch.top6|round|int }}%</b></span><span>Play-in <b>{{ ch.playin|round|int }}%</b></span><span>Title <b>{{ '%.1f'|format(ch.title) if ch.title < 10 else ch.title|round|int }}%</b></span></p>
+    {% endif %}
+    {% if c.next %}
+    <p class="nt-next">{% if c.next.live %}<span class="hb-pulse" aria-hidden="true"></span> Live {% else %}Next {% endif %}{{ 'vs' if c.next.home else '@' }} {{ crest_code(c.next.opp, 20) }}<b>{{ c.next.opp }}</b> <small>{{ c.next.when }}{% if c.next.note and 'Cup' in c.next.note %} · {{ c.next.note|replace('NBA Cup - ', 'Cup ') }}{% endif %}</small></p>
+    {% endif %}
+    {% if c.injured %}<p class="nt-inj"><i class="ti ti-first-aid-kit" aria-hidden="true"></i>{{ c.injured }} injured{% if c.out %} · out: {{ c.out|join(', ') }}{% endif %}</p>{% endif %}
+  </div>
+</a>
+{%- endmacro %}
 
-    {% for div_name, team_ids in divisions.items() %}
-    <div id="{{ div_name }}" class="div-label">{{ div_name }} division</div>
-    <div class="team-grid">
-      {% for tid in team_ids %}
-      {% set tc = team_cards.get(tid, {}) %}
-      {% set elo = tc.get('elo', 1500) %}
-      {% set col = tc.get('primary', '#6b7280') %}
-      {# Elo bar width: 1300=0%, 1500=50%, 1700=100% — clamped #}
-      {% set bar_pct = [[(elo - 1300) / 4, 3]|max, 100]|min %}
-      <a href="/nba/team/{{ tid }}" class="team-card" style="--team-col:{{ col }}">
-        <div class="team-logo" style="background:{{ col }}">
-          <img src="https://cdn.nba.com/logos/nba/{{ tid }}/global/L/logo.svg"
-               alt="{{ tc.get('tricode','') }}" loading="lazy" onerror="this.remove()">
-          <span>{{ tc.get('tricode', '???') }}</span>
+{% macro matchup(m, conf_br) -%}
+<div class="nt-mu">
+  {% for side, seed, code in [('high', m.seed_high, m.high), ('low', m.seed_low, m.low)] %}
+  {% set c = code_cards.get(code) %}
+  <div class="nt-mu-team" style="--tc:{{ c.primary if c else '#334155' }};--ti:{{ ink(c.primary) if c else '#fff' }}">
+    <span class="nt-mu-seed">{{ seed }}</span>{{ crest_code(code, 26) }}<span class="nt-mu-name"><b>{{ code }}</b>{% if side == 'low' and m.low_from_playin %}<small>via play-in</small>{% endif %}</span>
+    <span class="nt-mu-pct">{{ m.p_high if side == 'high' else 100 - m.p_high }}%</span>
+  </div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% block content %}
+<main class="nt-page">
+  <header class="nt-head">
+    <div>
+      <h1 class="hb-title">NBA teams</h1>
+      <p class="hb-sub">2026-27 · standings, our playoff chances and the road to the Finals · all times EAT</p>
+    </div>
+    <div class="nt-switch" role="group" aria-label="Order the teams">
+      <button type="button" data-view="division" class="is-on">Division</button>
+      <button type="button" data-view="standings">Standings</button>
+      <button type="button" data-view="elo">Our Elo</button>
+    </div>
+  </header>
+
+  {# ── Headline tiles ───────────────────────────────────────────────── #}
+  {% set t = tiles %}
+  {% if t %}
+  <section class="hb-tiles nb-tiles" aria-label="The league at a glance">
+    <div class="nb-t nt-t-best">
+      <i class="ti ti-trophy nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-trophy" aria-hidden="true"></i>Best record</p>
+      <div class="nb-t-num">{{ t.best.wins }}–{{ t.best.losses }}</div>
+      <p class="nt-t-team">{{ crest_code(t.best.code, 30) }}<b>{{ code_cards[t.best.code].name if t.best.code in code_cards else t.best.code }}</b></p>
+      {% set tied = (table.East + table.West)|selectattr('wins', 'equalto', t.best.wins)|selectattr('losses', 'equalto', t.best.losses)|map(attribute='code')|reject('equalto', t.best.code)|list %}
+      <p class="nb-t-text">{% if tied %}Level with {{ tied|join(', ') }} at the top{% else %}{{ '%g'|format(t.best_lead) }} game{{ 's' if t.best_lead != 1 }} clear of the next best record{% endif %}</p>
+    </div>
+    <div class="nb-t nt-t-hot">
+      <i class="ti ti-flame nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-flame" aria-hidden="true"></i>Hottest</p>
+      {% if t.hot %}
+      <div class="nb-t-num">{{ t.hot_len }}<small>straight wins</small></div>
+      <p class="nt-t-team">{{ crest_code(t.hot.code, 30) }}<b>{{ code_cards[t.hot.code].name if t.hot.code in code_cards else t.hot.code }}</b></p>
+      <p class="nb-t-text">{{ t.hot.wins }}–{{ t.hot.losses }} · last 10 {{ t.hot.last10 }}</p>
+      {% else %}<div class="nb-t-num">–</div>{% endif %}
+    </div>
+    <div class="nb-t nt-t-diff">
+      <i class="ti ti-plus-minus nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-chart-bar" aria-hidden="true"></i>Point differential</p>
+      <div class="nb-t-num">{{ '%+.1f'|format(t.diff.diff) }}<small>a game</small></div>
+      <p class="nt-t-team">{{ crest_code(t.diff.code, 30) }}<b>{{ code_cards[t.diff.code].name if t.diff.code in code_cards else t.diff.code }}</b></p>
+      <p class="nb-t-text">Scoring {{ '%.1f'|format(t.diff.ppg) }}, allowing {{ '%.1f'|format(t.diff.oppg) }}</p>
+    </div>
+    <div class="nb-t nt-t-fav">
+      <i class="ti ti-crown nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-crown" aria-hidden="true"></i>Title favourite</p>
+      {% if t.fav %}
+      <div class="nb-t-num">{{ t.fav.title|round|int }}<small>% to win it all</small></div>
+      <p class="nt-t-team">{{ crest_code(t.fav.code, 30) }}<b>{{ code_cards[t.fav.code].name if t.fav.code in code_cards else t.fav.code }}</b></p>
+      <p class="nb-t-text">Next: {% for f in t.fav.top5[1:4] %}{{ f.code }} {{ f.title|round|int }}%{{ ' · ' if not loop.last }}{% endfor %}</p>
+      {% else %}<div class="nb-t-num">…</div><p class="nb-t-text">Our simulation is running; refresh in a minute.</p>{% endif %}
+    </div>
+    <div class="nb-t nt-t-race">
+      <i class="ti ti-flag nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-flag" aria-hidden="true"></i>Tightest race</p>
+      {% if t.race %}{% set rc = t.race %}
+      <div class="nb-t-num">{{ rc.gap }}<small>games apart</small></div>
+      <p class="nb-t-mini">{{ rc.conf }} {{ rc.label }}</p>
+      <p class="nb-t-duel">{{ crest_code(rc.above.code, 30) }}<b>{{ rc.above.code }}</b><span>#{{ rc.above.seed }} v #{{ rc.below.seed }}</span><b>{{ rc.below.code }}</b>{{ crest_code(rc.below.code, 30) }}</p>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {# ── The bracket: live in the playoffs, projected before ───────────── #}
+  {% if playoffs %}
+  <section class="nt-frame nt-bracket-live" aria-labelledby="nt-po-h">
+    <h2 id="nt-po-h" class="nb-pill"><i class="ti ti-tournament" aria-hidden="true"></i>Playoffs · live bracket</h2>
+    {% for round_name, items in playoffs|groupby('round') %}
+    <div class="nt-po-round">
+      <p class="nt-po-name">{{ round_name }}</p>
+      <div class="nt-po-grid">
+        {% for s in items %}
+        <div class="nt-po-series{{ ' is-done' if s.done }}">
+          {% for code, wins in [(s.high, s.wins_high), (s.low, s.wins_low)] %}
+          {% set c = code_cards.get(code) %}
+          <div class="nt-mu-team{{ ' is-out' if s.done and s.leader != code }}" style="--tc:{{ c.primary if c else '#334155' }};--ti:{{ ink(c.primary) if c else '#fff' }}">
+            {% if c and c.seed %}<span class="nt-mu-seed">{{ c.seed }}</span>{% endif %}{{ crest_code(code, 26) }}<b>{{ code }}</b><span class="nt-mu-pct">{{ wins }}</span>
+          </div>
+          {% endfor %}
+          <p class="nt-po-status">{% if s.leader %}{{ s.leader }} {{ s.status }} {{ [s.wins_high, s.wins_low]|max }}-{{ [s.wins_high, s.wins_low]|min }}{% else %}Series tied {{ s.wins_high }}-{{ s.wins_low }}{% endif %}
+            {% if s.p_high is not none %} · our odds {{ s.high }} {{ s.p_high }}%{% endif %}{% if s.next and not s.done %} · next {{ s.next }}{% endif %}</p>
         </div>
-        <div style="font-size:13px;font-weight:800;margin-bottom:2px">{{ tc.get('name', '—') }}</div>
-        <div style="font-size:11px;color:var(--text-muted,#64748b)">{{ tc.get('city', '') }}</div>
-        <div class="team-rank">{{ tc.get('conference_rank_label', '—') }} in {{ conf_name }}</div>
-        <div style="font-family:var(--font-mono);font-size:12px;font-weight:700;
-             color:{{ col }};margin-top:6px">{{ elo|int }}</div>
-        <div class="elo-bar">
-          <div style="width:{{ bar_pct }}%"></div>
-        </div>
-      </a>
-      {% endfor %}
+        {% endfor %}
+      </div>
     </div>
     {% endfor %}
   </section>
-  {% endmacro %}
-
-  <div class="conference-layout">
-    {{ conference_panel('West', conferences.get('West', {})) }}
-    <aside class="playoff-center" aria-label="NBA playoff pathway">
-      <div class="court-panel">
-        <div class="playoff-trophy">
-          <img src="{{ url_for('static', path='larry-obrien-trophy.svg') }}" alt="Larry O'Brien NBA championship trophy">
-          <strong>NBA PLAYOFFS</strong>
-          <span>ROAD TO THE FINALS</span>
+  {% elif bracket %}
+  <section class="nt-frame nt-bracket" aria-labelledby="nt-br-h">
+    <h2 id="nt-br-h" class="nb-pill"><i class="ti ti-tournament" aria-hidden="true"></i>Projected bracket · if the season ended today</h2>
+    <div class="nt-br-grid">
+      {% for conf in ('West', 'East') %}{% set b = bracket[conf] %}
+      <div class="nt-br-conf nt-br-{{ conf|lower }}">
+        <p class="nt-br-title">{{ conf }}ern Conference</p>
+        <div class="nt-br-rounds">
+          <div class="nt-br-col">
+            <p class="nt-br-label">First round · our series odds</p>
+            {% for m in b.first_round %}{{ matchup(m, b) }}{% endfor %}
+          </div>
+          <div class="nt-br-col nt-br-later">
+            <p class="nt-br-label">Conference semis</p>
+            <div class="nt-tbd">Winner 1/8<br>v winner 4/5</div>
+            <div class="nt-tbd">Winner 3/6<br>v winner 2/7</div>
+          </div>
+          <div class="nt-br-col nt-br-later">
+            <p class="nt-br-label">Conference finals</p>
+            <div class="nt-tbd nt-tbd-big">{{ conf }} champion</div>
+          </div>
+        </div>
+        <div class="nt-playin">
+          <p class="nt-br-label">Play-in · seeds 7–10</p>
+          {% for key, label in [('7v8', 'Winner is the 7 seed'), ('9v10', 'Winner plays the 7v8 loser for the 8 seed')] %}{% set g = b.playin[key] %}
+          <div class="nt-pi-game">
+            {% for code, pct in [(g.high, g.p_high), (g.low, 100 - g.p_high)] %}
+            <span class="nt-pi-team">{{ crest_code(code, 22) }}<b>{{ code }}</b><small>{{ pct }}%</small></span>{% if loop.first %}<em>v</em>{% endif %}
+            {% endfor %}
+            <small class="nt-pi-note">{{ label }}</small>
+          </div>
+          {% endfor %}
         </div>
       </div>
-    </aside>
-    {{ conference_panel('East', conferences.get('East', {})) }}
-  </div>
+      {% if conf == 'West' %}
+      <div class="nt-finals">
+        <i class="ti ti-trophy" aria-hidden="true"></i>
+        <p class="nt-finals-name">NBA Finals</p>
+        {% if tiles.fav %}
+        <p class="nt-br-label">Title chances · our simulation</p>
+        <ol class="nt-title-list">
+          {% for f in tiles.fav.top5 %}
+          <li>{{ crest_code(f.code, 26) }}<b>{{ f.code }}</b><span class="nt-tl-bar"><span style="width:{{ (100 * f.title / tiles.fav.top5[0].title)|round|int }}%"></span></span><em>{{ '%.1f'|format(f.title) }}%</em></li>
+          {% endfor %}
+        </ol>
+        {% else %}<p class="nt-br-label">Title chances appear once our simulation has run.</p>{% endif %}
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
 
-  <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted,#94a3b8);
-       text-align:center;margin-top:8px">
-    Elo ratings computed from game results 2018-19 → 2024-25 · Updated each season
-  </div>
-</div>
+  {# ── NBA Cup knockout ─────────────────────────────────────────────── #}
+  {% if cup %}
+  <section class="nt-frame nt-cup" aria-labelledby="nt-cup-h">
+    <h2 id="nt-cup-h" class="nb-pill"><i class="ti ti-award" aria-hidden="true"></i>NBA Cup · knockout rounds</h2>
+    {% macro cup_game(g) -%}
+    <div class="nt-cup-game{{ ' is-done' if g.winner }}">
+      {% for code, score, pct in [(g.away, g.away_score, (100 - g.p_home) if g.p_home is not none else none), (g.home, g.home_score, g.p_home)] %}
+      {% set c = code_cards.get(code) %}
+      <div class="nt-mu-team{{ ' is-out' if g.winner and g.winner != code }}" style="--tc:{{ c.primary if c else '#334155' }};--ti:{{ ink(c.primary) if c else '#fff' }}">
+        {{ crest_code(code, 24) }}<b>{{ code }}</b>
+        <span class="nt-mu-pct">{% if score is not none %}{{ score }}{% elif pct is not none %}{{ pct }}%{% endif %}</span>
+      </div>
+      {% endfor %}
+      <p class="nt-po-status">{% if g.winner %}{{ g.winner }} advance{{ 's' if g.winner }}{% elif g.state == 'in' %}<span class="hb-pulse"></span> Live{% else %}{{ g.when }} · our odds{% endif %}</p>
+    </div>
+    {%- endmacro %}
+    <div class="nt-cup-grid">
+      <div class="nt-cup-col"><p class="nt-br-label">West quarterfinals</p>{% for g in cup.west %}{{ cup_game(g) }}{% endfor %}</div>
+      <div class="nt-cup-col nt-cup-mid"><p class="nt-br-label">West semifinal</p>{% for g in cup.west_semi %}{{ cup_game(g) }}{% else %}<div class="nt-tbd">West semifinal<br>Las Vegas</div>{% endfor %}</div>
+      <div class="nt-cup-col nt-cup-mid nt-cup-final"><i class="ti ti-award" aria-hidden="true"></i><p class="nt-br-label">Championship</p>{% for g in cup.final %}{{ cup_game(g) }}{% else %}<div class="nt-tbd nt-tbd-big">Cup final<br>Las Vegas</div>{% endfor %}</div>
+      <div class="nt-cup-col nt-cup-mid"><p class="nt-br-label">East semifinal</p>{% for g in cup.east_semi %}{{ cup_game(g) }}{% else %}<div class="nt-tbd">East semifinal<br>Las Vegas</div>{% endfor %}</div>
+      <div class="nt-cup-col"><p class="nt-br-label">East quarterfinals</p>{% for g in cup.east %}{{ cup_game(g) }}{% endfor %}</div>
+    </div>
+    <p class="nt-foot-note">Cup quarterfinals and semifinals count in the standings; the final does not. Our odds use the same ratings as the simulation.</p>
+  </section>
+  {% endif %}
+
+  {# ── The 30 teams: three orders ───────────────────────────────────── #}
+  <section class="nt-view" data-view-panel="division" aria-label="Teams by division">
+    <div class="nt-confs">
+      {% for conf_name in ('West', 'East') %}
+      <div class="nt-conf">
+        <h2 class="nt-conf-h nt-conf-{{ conf_name|lower }}">{{ conf_name }}ern Conference</h2>
+        {% for div_name, team_ids in conferences[conf_name].items() %}
+        <p class="nt-div">{{ div_name }} division</p>
+        <div class="nt-grid">{% for tid in team_ids %}{{ card(cards[tid]) }}{% endfor %}</div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="nt-view" data-view-panel="standings" aria-label="Teams by standings" hidden>
+    <div class="nt-confs">
+      {% for conf_name in ('West', 'East') %}
+      <div class="nt-conf">
+        <h2 class="nt-conf-h nt-conf-{{ conf_name|lower }}">{{ conf_name }}ern Conference</h2>
+        {% for tid in by_standings.get(conf_name, []) %}
+        {% if loop.index == 1 %}<p class="nt-div nt-zone-line">Seeds 1–6 · straight into the playoffs</p>{% elif loop.index == 7 %}<p class="nt-div nt-zone-line">Seeds 7–10 · play-in</p>{% elif loop.index == 11 %}<p class="nt-div nt-zone-line">Seeds 11–15 · out as it stands</p>{% endif %}
+        {% if loop.index in (1, 7, 11) %}<div class="nt-grid">{% endif %}
+        {{ card(cards[tid]) }}
+        {% if loop.index in (6, 10) or loop.last %}</div>{% endif %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="nt-view" data-view-panel="elo" aria-label="Teams by our Elo rating" hidden>
+    <p class="nt-div">Power ranking · our Elo rating, highest first</p>
+    <div class="nt-grid nt-grid-wide">{% for tid in by_elo %}{{ card(cards[tid]) }}{% endfor %}</div>
+  </section>
+
+  {# ── Playoff odds tables ───────────────────────────────────────────── #}
+  {% if sim and sim.teams %}
+  <section class="nt-frame nt-odds" aria-labelledby="nt-odds-h">
+    <h2 id="nt-odds-h" class="nb-pill"><i class="ti ti-percentage" aria-hidden="true"></i>Playoff chances · our simulation</h2>
+    <div class="nt-odds-grid">
+      {% for conf_name in ('West', 'East') %}
+      <div class="nt-odds-wrap" tabindex="0" aria-label="{{ conf_name }} playoff chances, scrolls sideways">
+      <table class="nt-odds-table">
+        <caption>{{ conf_name }}ern Conference</caption>
+        <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">Record</th><th scope="col">Proj. wins</th><th scope="col">Top 6</th><th scope="col">Play-in</th><th scope="col">Playoffs</th><th scope="col">Conf. finals</th><th scope="col">Finals</th><th scope="col">Title</th></tr></thead>
+        <tbody>
+          {% for row in table.get(conf_name, []) %}{% set ch = sim.teams.get(row.code) %}{% if ch %}
+          <tr class="nt-zone-{{ 'top' if row.seed <= 6 else 'playin' if row.seed <= 10 else 'out' }}">
+            <td>{{ row.seed }}</td>
+            <th scope="row">{{ crest_code(row.code, 22) }}{{ row.code }}</th>
+            <td>{{ row.wins }}–{{ row.losses }}</td>
+            <td>{{ ch.avg_wins|round|int }}</td>
+            {% for key in ('top6', 'playin', 'playoffs', 'conf_finals', 'finals', 'title') %}
+            <td class="nt-heat" style="--v:{{ ch[key] }}">{{ ('%.1f'|format(ch[key])) if ch[key] < 10 and ch[key] > 0 else ch[key]|round|int }}%</td>
+            {% endfor %}
+          </tr>
+          {% endif %}{% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="nt-foot-note">{{ '{:,}'.format(sim.runs) }} simulated seasons ({{ sim.remaining_games }} games still to play), run {{ sim.generated[:16]|replace('T', ' ') }} UTC and every hour after.
+      Each game uses our Elo rating blended with this season's point differential (the season counts for more as games are played), plus home court.
+      Ties are broken by the NBA rules where our data allows (head-to-head, division leader, division and conference records, record against the conference's top ten); the record against the other conference's playoff teams is not modelled and a coin flip stands in for point differential.</p>
+    {% with caveat_chip = true %}{% include "_nba_pregame_caveat.html" %}{% endwith %}
+  </section>
+  {% elif not sim %}
+  <p class="nt-foot-note">Our playoff simulation is warming up ({{ 'fetching the season schedule' if not schedule_ready else 'running' }}); refresh in a minute to see playoff and title chances.</p>
+  {% endif %}
+
+  <p class="nt-foot-note">Standings, schedules and injuries: ESPN. Elo ratings: ours, updated after every game. Click a team for its page.</p>
+</main>
+
+<script>
+(function () {
+  const buttons = document.querySelectorAll('.nt-switch button');
+  const panels = document.querySelectorAll('[data-view-panel]');
+  function show(view) {
+    buttons.forEach(b => b.classList.toggle('is-on', b.dataset.view === view));
+    panels.forEach(p => { p.hidden = p.dataset.viewPanel !== view; });
+    try { localStorage.setItem('nba-teams-view', view); } catch (e) {}
+  }
+  buttons.forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+  let saved = null;
+  try { saved = localStorage.getItem('nba-teams-view'); } catch (e) {}
+  if (saved && document.querySelector(`[data-view-panel="${saved}"]`)) show(saved);
+})();
+</script>
 {% endblock %}
