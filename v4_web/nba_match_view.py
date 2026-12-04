@@ -390,6 +390,60 @@ def meetings(rows: list[dict]) -> list[dict]:
     return out
 
 
+def _made_att(value) -> tuple[int, int]:
+    match = re.match(r"(\d+)-(\d+)", str(value or ""))
+    return (int(match.group(1)), int(match.group(2))) if match else (0, 0)
+
+
+def game_score(p: dict) -> float:
+    """Hollinger's Game Score: one number for a box-score line."""
+    fgm, fga = _made_att(p.get("fg"))
+    ftm, fta = _made_att(p.get("ft"))
+    oreb = p.get("oreb") or 0
+    dreb = p.get("dreb") or max(0, (p.get("rebounds") or 0) - oreb)
+    return round((p.get("points") or 0) + 0.4 * fgm - 0.7 * fga - 0.4 * (fta - ftm) + 0.7 * oreb + 0.3 * dreb
+                 + (p.get("steals") or 0) + 0.7 * (p.get("assists") or 0) + 0.7 * (p.get("blocks") or 0)
+                 - 0.4 * (p.get("fouls") or 0) - (p.get("turnovers") or 0), 1)
+
+
+def player_of_the_game(box: dict, shots: list[dict], teams: dict) -> dict | None:
+    """The best Game Score of the night, with a shot chart."""
+    best = None
+    for side, team in teams.items():
+        for p in (box.get(team["code"]) or {}).get("players", []):
+            if p.get("dnp") or not p.get("minutes"):
+                continue
+            score = game_score(p)
+            if best is None or score > best["game_score"]:
+                best = {**p, "side": side, "code": team["code"], "team_id": team["id"], "game_score": score}
+    if best:
+        best["chart"] = shot_chart([s for s in shots if s.get("team_id") == best["team_id"]], best["id"])
+    return best
+
+
+def game_numbers(box: dict, feed: list[dict], run_list: list[dict], home: str, away: str) -> list[dict]:
+    """Headline numbers of the game, both sides: bench points, biggest run,
+    largest lead, paint and fast-break points, plus ties and lead changes."""
+    def stat(code, key):
+        return _float(((box.get(code) or {}).get("stats") or {}).get(key))
+
+    def bench(code):
+        return sum(p.get("points") or 0 for p in (box.get(code) or {}).get("players", []) if not p.get("starter"))
+
+    def best_run(side):
+        return max((r["points"] for r in run_list if r["side"] == side), default=0)
+
+    rows = [("Bench points", bench(away), bench(home)), ("Biggest run", best_run("away"), best_run("home")),
+            ("Largest lead", stat(away, "largestLead"), stat(home, "largestLead")),
+            ("Paint points", stat(away, "pointsInPaint"), stat(home, "pointsInPaint")),
+            ("Fast-break points", stat(away, "fastBreakPoints"), stat(home, "fastBreakPoints")),
+            ("Points off turnovers", stat(away, "turnoverPoints"), stat(home, "turnoverPoints"))]
+    out = [{"label": label, "away": a, "home": h, "kind": "pair"} for label, a, h in rows if a is not None and h is not None]
+    out.append({"label": "Lead changes", "value": sum(1 for r in feed if r["lead_change"]), "kind": "single"})
+    out.append({"label": "Times tied", "value": sum(1 for r in feed if r["tie"]), "kind": "single"})
+    return out
+
+
 def build(summary: dict, home: str, away: str) -> dict | None:
     """Every ESPN-based section of the match dashboard, or None when the
     summary is not this game (the codes must match NBA.com's sides)."""
@@ -417,6 +471,8 @@ def build(summary: dict, home: str, away: str) -> dict | None:
         "moments": key_moments(plays, teams, run_list), "feed": feed,
         "feed_scoring": sum(1 for r in feed if r["scoring"]),
         "leaders": summary.get("leaders") or {}, "meetings": meetings(summary.get("meetings")),
+        "potg": None if pre else player_of_the_game(box, shots, teams),
+        "numbers": [] if pre or not plays else game_numbers(box, feed, run_list, home, away),
         "rest": {code: rest_days((summary.get("last_five") or {}).get(code) or [], summary.get("date"))
                  for code in (home, away)},
         "length": length, "bands": chart_bands(length),

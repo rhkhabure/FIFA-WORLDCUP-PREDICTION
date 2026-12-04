@@ -279,6 +279,73 @@
 {% endif %}
 {%- endmacro %}
 
+
+{% macro h2h_block(m, game, c) -%}
+{% set h = m.h2h if m else none %}
+{% if h %}
+{% set A, H = game.away_tricode, game.home_tricode %}
+<div class="nm-h2h">
+  <p class="nm-h2h-title"><i class="ti ti-history" aria-hidden="true"></i>Head to head</p>
+  <ul class="nm-h2h-rows">
+    {% for label, t in [('Last ' ~ h.last.games ~ ' meetings', h.last), ('Last five seasons', h.five_seasons), ('At ' ~ H ~ ', last ' ~ h.at_venue.games, h.at_venue), ('Since ' ~ h.since, h.all), ('Playoff games', h.playoffs)] if t.games %}
+    <li>
+      <b class="{{ 'is-better' if t[A] > t[H] }}">{{ t[A] }}</b>
+      <div><span>{{ label }}</span><span class="nm-h2h-bar"><span style="width:{{ (100 * t[A] / t.games)|round|int }}%;background:{{ c.away }}"></span><span style="width:{{ (100 * t[H] / t.games)|round|int }}%;background:{{ c.home }}"></span></span></div>
+      <b class="{{ 'is-better' if t[H] > t[A] }}">{{ t[H] }}</b>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="nm-h2h-strip" aria-label="Winner of each of the last {{ h.strip|length }} meetings, oldest first">
+    {% for g in h.strip %}<span style="background:{{ c.home if g.winner == H else c.away }}" title="{{ g.date }} · {{ g.score }}{{ ' · playoffs' if g.playoffs }}">{{ g.winner }}</span>{% endfor %}
+  </div>
+  <p class="nm-h2h-last">Last meeting {{ h.latest.date }}: <b>{{ h.latest.score }}</b> · {{ h.latest.winner }} won</p>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro potg(m, game, c) -%}
+{% set p = m.potg if m else none %}
+{% if p %}
+{% set href = player_href(p.name) %}
+<div class="nm-potg" style="--tc:{{ c[p.side] }};--ti:{{ ink(c[p.side]) }}">
+  <img class="nm-crest-mark" src="{{ url_for('static', path='logos/nba/' ~ game[p.side ~ '_team_id'] ~ '.svg') }}" alt="" aria-hidden="true">
+  <span class="nm-potg-big" aria-hidden="true">{{ p.points or 0 }}</span>
+  <div class="nm-potg-id">
+    {% if p.headshot %}<img class="nm-potg-photo" src="{{ p.headshot }}" alt="" loading="lazy">{% endif %}
+    <div>
+      <p class="nm-potg-name">{% if href %}<a href="{{ href }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</p>
+      <p class="nm-potg-meta">{{ p.code }} · {{ p.position or '' }}{% if p.jersey %} · #{{ p.jersey }}{% endif %} · {{ p.minutes }} min</p>
+    </div>
+  </div>
+  <dl class="nm-potg-line">
+    {% for label, v in [('PTS', p.points), ('REB', p.rebounds), ('AST', p.assists), ('STL', p.steals), ('BLK', p.blocks), ('+/-', '%+d'|format(p.plus_minus) if p.plus_minus is not none else '–')] %}
+    <div><dt>{{ label }}</dt><dd>{{ v if v is not none else 0 }}</dd></div>
+    {% endfor %}
+  </dl>
+  <p class="nm-potg-shoot">FG <b>{{ p.fg }}</b> · 3PT <b>{{ p.threes }}</b> · FT <b>{{ p.ft }}</b> · Game Score <b>{{ p.game_score }}</b></p>
+  {% if p.chart %}{{ mini_court(p.chart, c[p.side], 'potg') }}{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro numbers(m, game, c) -%}
+{% if m and m.numbers %}
+<div class="nm-nums">
+  {% for n in m.numbers %}
+  {% if n.kind == 'pair' %}
+  {% set big = 'away' if n.away > n.home else 'home' if n.home > n.away else none %}
+  <div class="nm-num">
+    <p class="nm-num-label">{{ n.label }}</p>
+    <p class="nm-num-pair"><b style="--tc:{{ c.away }}" class="{{ 'is-big' if big == 'away' }}">{{ '%g'|format(n.away) }}</b><span>{{ game.away_tricode }} · {{ game.home_tricode }}</span><b style="--tc:{{ c.home }}" class="{{ 'is-big' if big == 'home' }}">{{ '%g'|format(n.home) }}</b></p>
+  </div>
+  {% else %}
+  <div class="nm-num nm-num-single"><p class="nm-num-label">{{ n.label }}</p><p class="nm-num-one">{{ n.value }}</p></div>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
+
 {% if live_refresh %}
 {% set c = {'home': game.home_colour or '#1d428a', 'away': game.away_colour or '#c8102e'} %}
 {% if lines is defined %}{% set c = lines %}{% endif %}
@@ -290,5 +357,7 @@
 <template data-nm-slot="performers">{{ performer_cards(m, game, c) }}</template>
 <template data-nm-slot="box">{{ box_score(m, game, c) }}</template>
 <template data-nm-slot="feed">{{ feed(m, game, c) }}</template>
+<template data-nm-slot="potg">{{ potg(m, game, c) }}</template>
+<template data-nm-slot="numbers">{{ numbers(m, game, c) }}</template>
 <script type="application/json" data-nm-moments>{{ m.moments|map(attribute='t')|list|tojson }}</script>
 {% endif %}

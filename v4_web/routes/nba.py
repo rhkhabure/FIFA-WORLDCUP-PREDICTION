@@ -857,6 +857,14 @@ def _match_extras(game: dict) -> dict | None:
         extras = nba_match_view.build(summary, game.get("home_tricode", ""), game.get("away_tricode", ""))
         if extras:
             extras["espn_id"] = found["id"]
+            try:
+                import nba_h2h
+                extras["h2h"] = nba_h2h.head_to_head(int(game["home_team_id"]), int(game["away_team_id"]),
+                                                     game.get("home_tricode", ""), game.get("away_tricode", ""),
+                                                     extras.get("meetings"))
+            except Exception:
+                log.exception("NBA head-to-head failed for %s", game.get("game_id"))
+                extras["h2h"] = None
         return extras
     except Exception:
         log.exception("NBA match extras failed for %s", game.get("game_id"))

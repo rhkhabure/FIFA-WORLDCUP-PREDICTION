@@ -536,6 +536,8 @@ templates.env.globals["public_base_url"] = get_env(
 import routes.nba as _nba_routes  # noqa: E402
 for _name in ("current_season_label", "asset_version", "public_base_url"):
     _nba_routes.templates.env.globals.setdefault(_name, templates.env.globals[_name])
+# Readable text on a team colour (poster widgets on both sports).
+templates.env.globals.setdefault("ink", _nba_routes.templates.env.globals["ink"])
 
 
 @app.middleware("http")

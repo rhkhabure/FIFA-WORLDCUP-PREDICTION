@@ -131,6 +131,42 @@ class PreGameTests(unittest.TestCase):
         self.assertEqual(meets[0]["label"], "Fri 04 Dec")                  # EAT
 
 
+class FinalGameExtrasTests(unittest.TestCase):
+    def test_player_of_the_game_and_numbers(self):
+        b = mv.build(FULL, "DET", "MEM")
+        potg = b["potg"]
+        self.assertEqual(potg["game_score"], max(mv.game_score(p) for code in ("DET", "MEM")
+                                                 for p in FULL["box"][code]["players"] if not p["dnp"] and p["minutes"]))
+        self.assertIsNotNone(potg["chart"])
+        nums = {n["label"]: n for n in b["numbers"]}
+        self.assertEqual(nums["Lead changes"]["value"], 13)
+        self.assertEqual((nums["Biggest run"]["away"], nums["Biggest run"]["home"]), (14, 11))
+        self.assertEqual(mv.build(PRE, "MIA", "WAS")["numbers"], [])
+
+    def test_game_score_formula(self):
+        line = {"points": 20, "fg": "8-15", "ft": "4-5", "oreb": 2, "dreb": 6, "rebounds": 8, "steals": 1,
+                "assists": 5, "blocks": 1, "fouls": 2, "turnovers": 3}
+        # 20 + 3.2 - 10.5 - 0.4 + 1.4 + 1.8 + 1 + 3.5 + 0.7 - 0.8 - 3
+        self.assertEqual(mv.game_score(line), 16.9)
+
+
+class HeadToHeadTests(unittest.TestCase):
+    def test_tallies_this_season_and_history(self):
+        from unittest import mock
+        import nba_h2h
+        history = (("2026-03-07", "2025-26", 1, 2, 125, 116, False), ("2025-12-14", "2025-26", 1, 2, 120, 117, False),
+                   ("2024-04-01", "2023-24", 2, 1, 110, 100, True))
+        this = [{"state": "post", "date": "2026-11-20T00:00Z", "home": "BBB", "away": "AAA", "home_score": 99, "away_score": 101}]
+        with mock.patch.object(nba_h2h, "_history", return_value=history):
+            h = nba_h2h.head_to_head(1, 2, "AAA", "BBB", this)
+        self.assertEqual(h["all"], {"AAA": 3, "BBB": 1, "games": 4})
+        self.assertEqual(h["latest"]["winner"], "AAA")                  # this season's meeting is newest
+        self.assertEqual(h["playoffs"]["games"], 1)
+        self.assertEqual(h["strip"][-1]["date"], "2026-11-20")          # oldest first, newest last
+        with mock.patch.object(nba_h2h, "_history", return_value=()):
+            self.assertIsNone(nba_h2h.head_to_head(1, 2, "AAA", "BBB", []))
+
+
 class ReplayLookupTests(unittest.TestCase):
     def test_corrected_replay_for(self):
         import nba_predictions

@@ -142,6 +142,8 @@
       <div class="nm-market">
         <p class="nm-mini-h">The market's view</p>
         <div class="nm-call-bar nm-call-bar-sm" aria-hidden="true"><span style="width:{{ ((1 - mk) * 100)|round|int }}%;background:{{ c.away }}">{{ ((1 - mk) * 100)|round|int }}%</span><span style="width:{{ (mk * 100)|round|int }}%;background:{{ c.home }}">{{ (mk * 100)|round|int }}%</span></div>
+        {% if final and game.home_score is not none %}{% set mk_right = (mk >= 0.5) == home_won %}
+        <p class="nm-verdict-sm {{ 'is-right' if mk_right else 'is-wrong' }}">{{ '✓' if mk_right else '✗' }} the market's favourite {{ 'won' if mk_right else 'lost' }}</p>{% endif %}
         <p class="nm-fine">{{ game.away_tricode }} {{ ((1 - mk) * 100)|round|int }}% · {{ game.home_tricode }} {{ (mk * 100)|round|int }}%: the closing betting line turned into a win probability, with the bookmaker's margin removed.
           {% set gap = ((hp - mk) * 100)|round|int %}
           {% if gap|abs >= 3 %}We rate {{ game.home_tricode if gap > 0 else game.away_tricode }} {{ gap|abs }} points higher than the market.{% else %}We and the market agree within 3 points.{% endif %}</p>
@@ -203,6 +205,25 @@
     </div>
     {% endif %}
   </section>
+
+  {# ── 2b. Player of the game + the game in numbers (round 6) ─────────── #}
+  {% if m and not pre and (m.potg or m.numbers) %}
+  <div class="nm-two nm-two-story">
+    {% if m.potg %}
+    <section class="nm-potg-wrap" aria-labelledby="nm-potg-h">
+      <h2 id="nm-potg-h" class="nb-pill"><i class="ti ti-crown" aria-hidden="true"></i>{{ 'Player of the game' if final else 'Top performer so far' }}</h2>
+      <div data-nm-slot="potg">{{ nm.potg(m, game, c) }}</div>
+      <p class="nm-fine">Picked by Game Score, a one-number rating of the box-score line that rewards efficient scoring, boards, assists and defence.</p>
+    </section>
+    {% endif %}
+    {% if m.numbers %}
+    <section class="nm-nums-wrap" aria-labelledby="nm-nums-h">
+      <h2 id="nm-nums-h" class="nb-pill"><i class="ti ti-numbers" aria-hidden="true"></i>The game in numbers</h2>
+      <div data-nm-slot="numbers">{{ nm.numbers(m, game, c) }}</div>
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
 
   {# ── 3. Shot chart + play-by-play ─────────────────────────────────── #}
   {% if m and not pre %}
@@ -323,6 +344,7 @@
              <dd class="{{ 'is-tired' if rh == 0 }}">{% if rh is none %}—{% elif rh == 0 %}Back-to-back{% else %}{{ rh }} day{{ 's' if rh != 1 }}{% endif %}</dd></div>
         {% endif %}
       </dl>
+      {{ nm.h2h_block(m, game, c) }}
       <p class="nm-tape-verdict"><i class="ti ti-scale" aria-hidden="true"></i>
         {% if elo_edge|abs < 1 %}Our ratings call this a coin flip, home court included.
         {% else %}Our ratings make <b>{{ hh if elo_edge > 0 else ah }}</b> about <b>{{ elo_edge|abs }} point{{ 's' if elo_edge|abs != 1 }}</b> better tonight, home court included.{% endif %}</p>
@@ -488,6 +510,7 @@
         {% endfor %}
       </div>
       {% if m.series %}<p class="nm-series"><i class="ti ti-swords" aria-hidden="true"></i> Season series: {{ m.series }}</p>{% endif %}
+      {% if not pre %}{{ nm.h2h_block(m, game, c) }}{% endif %}
       {% else %}
       <p class="nm-empty">ESPN's matchup data is unavailable right now.</p>
       {% endif %}

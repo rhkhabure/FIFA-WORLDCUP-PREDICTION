@@ -86,32 +86,39 @@
     {% endif %}
 
     {% if vote_match_id %}
-    <section class="fan-vote-card" data-fan-vote data-match-id="{{ vote_match_id }}"
-             aria-label="Fan prediction poll">
-        <div class="fan-vote-header">
-            <div>
-                <div class="match-section-eyebrow">Fan vote · separate from model</div>
-                <div class="fan-vote-question">Who do you think will win?</div>
+    {% set vhc = home_colour or '#1d4ed8' %}{% set vac = away_colour or '#b91c1c' %}
+    <section class="fan-vote-card nm-vote-strip ft-vote-strip" data-fan-vote data-match-id="{{ vote_match_id }}"
+             aria-label="Fan prediction poll"
+             style="--hc:{{ vhc }};--ac:{{ vac }};--hi:{{ ink(vhc) }};--ai:{{ ink(vac) }}">
+        <div class="nm-vs-grid ft-vs-grid">
+            <button type="button" class="nm-vs-side nm-vs-away ft-vs-home" data-vote-choice="H">
+                {% if home_crest_url %}<img class="nm-crest-mark" src="{{ home_crest_url }}" alt="" aria-hidden="true">{% endif %}
+                <span class="ft-vs-crest">{% if home_crest_url %}<img src="{{ home_crest_url }}" alt="" loading="lazy">{% else %}{{ featured.home_name[:2]|upper }}{% endif %}</span>
+                <span class="nm-vs-team">{{ featured.home_name }}</span>
+                <span class="nm-vs-cta">Vote home</span>
+                <span class="nm-vs-pct" data-vote-pct="H"></span>
+            </button>
+            <div class="nm-vs-mid ft-vs-mid">
+                <p class="match-section-eyebrow">Fan vote · separate from our model</p>
+                <p class="fan-vote-question">Who wins?</p>
+                <button type="button" class="ft-vs-draw" data-vote-choice="D"><span>Draw</span><span class="nm-vs-pct" data-vote-pct="D"></span></button>
+                <span class="fan-vote-total" data-vote-total>Loading votes…</span>
             </div>
-            <span class="fan-vote-total" data-vote-total>Loading votes…</span>
+            <button type="button" class="nm-vs-side nm-vs-home ft-vs-away" data-vote-choice="A">
+                {% if away_crest_url %}<img class="nm-crest-mark" src="{{ away_crest_url }}" alt="" aria-hidden="true">{% endif %}
+                <span class="ft-vs-crest">{% if away_crest_url %}<img src="{{ away_crest_url }}" alt="" loading="lazy">{% else %}{{ featured.away_name[:2]|upper }}{% endif %}</span>
+                <span class="nm-vs-team">{{ featured.away_name }}</span>
+                <span class="nm-vs-cta">Vote away</span>
+                <span class="nm-vs-pct" data-vote-pct="A"></span>
+            </button>
         </div>
-        <div class="fan-vote-options">
-            <button type="button" data-vote-choice="H">{{ featured.home_name }}</button>
-            <button type="button" data-vote-choice="D">Draw</button>
-            <button type="button" data-vote-choice="A">{{ featured.away_name }}</button>
-        </div>
-        <div class="fan-vote-results" data-vote-results hidden>
-            <div><span>Home</span><strong data-vote-pct="H">0%</strong></div>
-            <div><span>Draw</span><strong data-vote-pct="D">0%</strong></div>
-            <div><span>Away</span><strong data-vote-pct="A">0%</strong></div>
-        </div>
-        <div class="fan-vote-message" data-vote-message role="status" aria-live="polite">
-            One vote per browser. Voting closes at kickoff.
-        </div>
-        <div class="fan-vote-consent" data-vote-consent>
-            Fan voting is optional and uses a random browser identifier to prevent
-            duplicate votes. <a href="/privacy">Read the privacy notice</a>.
-            <button type="button" data-vote-enable>Enable fan voting</button>
+        <div class="nm-vs-bar ft-vs-bar" data-vote-results hidden aria-hidden="true"><span data-vote-bar="H"></span><span data-vote-bar="D"></span><span data-vote-bar="A"></span></div>
+        <div class="nm-vs-foot">
+            <div class="fan-vote-message" data-vote-message role="status" aria-live="polite">One vote per browser. Voting closes at kickoff.</div>
+            <div class="fan-vote-consent" data-vote-consent>
+                Fan voting is optional and uses a random browser identifier to prevent duplicate votes. <a href="/privacy">Privacy notice</a>.
+                <button type="button" data-vote-enable>Enable fan voting</button>
+            </div>
         </div>
     </section>
     {% endif %}
@@ -937,6 +944,8 @@
             const value = total ? Math.round((data.counts[choice] / total) * 100) : 0;
             const el = poll.querySelector(`[data-vote-pct="${choice}"]`);
             if (el) el.textContent = `${value}%`;
+            const bar = poll.querySelector(`[data-vote-bar="${choice}"]`);
+            if (bar) { bar.style.width = `${value}%`; bar.textContent = total && value ? `${value}%` : ""; }
         });
         if (data.has_voted) {
             buttons.forEach(function (button) { button.disabled = true; });
