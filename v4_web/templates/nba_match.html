@@ -231,6 +231,12 @@
     <div class="nm-shots-col">
       <div class="nm-head">
         <h2 class="hb-h2">Every shot</h2>
+        {% if m.replay %}
+        <div class="nm-seg nm-view-switch" role="group" aria-label="Shot map or court replay">
+          <button type="button" data-view="shots"{% if game.status != 'live' %} class="is-on"{% endif %}><i class="ti ti-target" aria-hidden="true"></i>Shot map</button>
+          <button type="button" data-view="replay"{% if game.status == 'live' %} class="is-on"{% endif %}><i class="ti ti-player-play" aria-hidden="true"></i>Replay</button>
+        </div>
+        {% endif %}
         <div class="nm-filters" role="group" aria-label="Filter the shot chart">
           <div class="nm-seg" data-filter="side">
             <button type="button" class="is-on" data-v="">Both</button>
@@ -245,7 +251,14 @@
         </div>
       </div>
       <div data-nm-slot="shots">{{ nm.shots(m, game, c) }}</div>
-      <p class="nm-fine">Glowing dots are made shots, ✕ are misses; free throws are not shown. Tap a play on the right, or a player in the box score, to pick out shots.</p>
+      {% if m.replay %}
+      <div class="rp" id="nm-replay" hidden data-live="{{ 1 if game.status == 'live' else 0 }}"
+           data-pick="{{ (game.home_tricode if game.home_win_prob >= 0.5 else game.away_tricode) if game.home_win_prob is not none else '' }}"
+           data-pick-p="{{ ((game.home_win_prob if game.home_win_prob >= 0.5 else 1 - game.home_win_prob) * 100)|round|int if game.home_win_prob is not none else '' }}"></div>
+      {% endif %}
+      <div data-nm-slot="replay" hidden>{{ nm.replay_data(m) }}</div>
+      <p class="nm-fine nm-shots-note">Glowing dots are made shots, ✕ are misses; free throws are not shown. Tap a play on the right, or a player in the box score, to pick out shots.</p>
+      {% if m.replay %}<p class="nm-fine nm-replay-note" hidden>Replay of ESPN's play-by-play: where each play happened, who was involved and the clock are real. Movement between plays is our animation, and the shot clock is our estimate (no feed publishes it). Tap a play on the right to jump to it.</p>{% endif %}
     </div>
     <div class="nm-pbp-col">
       <div class="nm-head">
@@ -1140,4 +1153,5 @@
 })();
 </script>
 {% endif %}
+<script src="{{ url_for('static', path='nba_replay.js') }}?v=20261205-3" defer></script>
 {% endblock %}

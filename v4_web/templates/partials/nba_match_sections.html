@@ -132,6 +132,10 @@
 {% endif %}
 {%- endmacro %}
 
+{% macro replay_data(m) -%}
+{% if m and m.replay %}<script type="application/json" data-nm-replay>{{ m.replay|tojson }}</script>{% endif %}
+{%- endmacro %}
+
 {% macro team_stats(m, game, c) -%}
 {% if m.comparison %}
 <ul class="nm-compare">
@@ -353,6 +357,7 @@
 <template data-nm-slot="tracker">{{ lead_tracker(m, game, c) }}</template>
 <template data-nm-slot="moments">{{ moments(m, game, c) }}</template>
 <template data-nm-slot="shots">{{ shots(m, game, c) }}</template>
+<template data-nm-slot="replay">{{ replay_data(m) }}</template>
 <template data-nm-slot="teamstats">{{ team_stats(m, game, c) }}</template>
 <template data-nm-slot="performers">{{ performer_cards(m, game, c) }}</template>
 <template data-nm-slot="box">{{ box_score(m, game, c) }}</template>

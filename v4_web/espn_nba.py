@@ -171,6 +171,15 @@ def _clock(value: str | None) -> str | None:
     return "0:00" if value in ("0.0", "0") else value
 
 
+def _spot(value) -> float | None:
+    """A court coordinate in feet, or None for ESPN's huge negative sentinel."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    return v if -20 <= v <= 100 else None
+
+
 def _plays(payload: dict, id_to_code: dict) -> list[dict]:
     wp = {w.get("playId"): w.get("homeWinPercentage") for w in payload.get("winprobability") or []}
     plays = []
@@ -179,6 +188,7 @@ def _plays(payload: dict, id_to_code: dict) -> list[dict]:
         text = play.get("text") or kind
         lower = kind.lower()
         shooting = bool(play.get("shootingPlay"))
+        coord = play.get("coordinate") or {}
         plays.append({
             "id": str(play.get("id") or ""), "period": (play.get("period") or {}).get("number"),
             "clock": _clock((play.get("clock") or {}).get("displayValue")), "text": text, "type": kind,
@@ -189,7 +199,11 @@ def _plays(payload: dict, id_to_code: dict) -> list[dict]:
             "free_throw": lower.startswith("free throw"),
             "shot": next((icon for word, icon in SHOT_ICON if word in lower), None) if shooting else None,
             "athletes": [str((x.get("athlete") or {}).get("id") or "") for x in play.get("participants") or []],
-            "espn_wp": wp.get(play.get("id"))})
+            "espn_wp": wp.get(play.get("id")),
+            # Court replay (replay plan R1): ESPN's half-court spot in feet (None when
+            # it sends its "no position" sentinel), the real-world time and the team.
+            "x": _spot(coord.get("x")), "y": _spot(coord.get("y")), "wall": play.get("wallclock"),
+            "team_id": str((play.get("team") or {}).get("id") or "") or None})
     return plays
 
 
@@ -310,7 +324,7 @@ def parse_summary(payload: dict) -> dict:
 
 
 def summary(event_id: str, fetch=None, block: bool = True) -> dict | None:
-    return _cached_parsed(f"nba:summary5:{event_id}",
+    return _cached_parsed(f"nba:summary6:{event_id}",
                           lambda p: 24 * 3600 if p.get("state") == "post" else 20 if p.get("state") == "in" else 600,
                           lambda f: parse_summary(f(f"{SITE}/summary?event={event_id}")), fetch, block=block)
 

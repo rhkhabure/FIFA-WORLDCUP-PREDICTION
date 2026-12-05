@@ -250,6 +250,10 @@ class PageRenderTests(unittest.TestCase):
             self.assertIn(needle, html, needle)
         self.assertNotIn("vote-onboarding", html)
         self.assertNotIn("espn_wp", html)                              # ESPN's own line is never sent
+        # Court replay (NBA replay plan): the switch, the stage, its data and script.
+        for needle in ('data-view="replay"', 'id="nm-replay"', "data-nm-replay", "nba_replay.js",
+                       'data-pick="MEM"', "the shot clock is our estimate"):
+            self.assertIn(needle, html, needle)
 
     def test_pre_game_page(self):
         html = self.render("pre", PRE, "MIA", "WAS")
@@ -266,7 +270,7 @@ class PageRenderTests(unittest.TestCase):
             m=mv.build(FULL, "DET", "MEM"), game=game, lines={"home": "#c8102e", "away": "#5d76a9"},
             live_refresh=True, request=type("R", (), {"url_for": lambda self, n, **p: "/x"})(),
             player_href=lambda name: None)
-        for slot in ("linescore", "tracker", "moments", "shots", "teamstats", "performers", "box", "feed"):
+        for slot in ("linescore", "tracker", "moments", "shots", "teamstats", "performers", "box", "feed", "replay"):
             self.assertIn(f'data-nm-slot="{slot}"', html)
         # Live feed: newest play first
         self.assertLess(html.index("End of Game"), html.index("Zach Edey vs. John Collins"))

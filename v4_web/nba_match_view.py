@@ -476,4 +476,12 @@ def build(summary: dict, home: str, away: str) -> dict | None:
         "rest": {code: rest_days((summary.get("last_five") or {}).get(code) or [], summary.get("date"))
                  for code in (home, away)},
         "length": length, "bands": chart_bands(length),
+        "replay": None if pre else _replay(plays, teams, box),
     }
+
+
+def _replay(plays: list[dict], teams: dict, box: dict) -> dict | None:
+    """The court replay timeline (NBA replay plan R1); imported here to
+    avoid a circular import (nba_replay uses this module's court helpers)."""
+    import nba_replay
+    return nba_replay.build(plays, teams, box)
