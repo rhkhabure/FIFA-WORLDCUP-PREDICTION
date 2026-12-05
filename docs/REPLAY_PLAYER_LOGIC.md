@@ -1,6 +1,6 @@
 # Court replay: player and ball logic (the rulebook)
 
-Status: **draft, waiting for the owner's approval (2026-12-05)**. No code until approved.
+Status: **approved by the owner (2026-12-05)** with the additions in section 14. Building L1–L5 and L7 first; the referee and the SportVU templates (L6) come after the player movement is right.
 
 This is the logic the "All ten" replay will follow: what every player and the ball do between and during the plays ESPN reports. It is built from two things:
 - **what the play-by-play says** (the facts we must respect);
@@ -225,3 +225,30 @@ Each must look right to the owner and pass the automatic checks (speeds, ball al
 - **R2 — Defence.** Man-to-man everywhere (recommended; the play-by-play can't tell us about zones), or try to guess zones?
 - **R3 — Labels.** Show a small tag for the possession type ("FAST BREAK", "HALF COURT") on the court (recommended), or keep it clean?
 - **R4 — Screens and cuts.** Draw illustrative screens and cuts only when the shot wording suggests them (recommended), or never?
+
+## 14. Owner decisions and additions (2026-12-05)
+
+- **R1–R4: yes.** Players may start moving early; man-to-man throughout; small possession tags on the court; screens and cuts only when the shot wording suggests them.
+- **Jump shots:** the shooter visibly jumps on every shot (a hop on jump shots and threes, a rise on layups and dunks).
+- **Referee (later):** a fifth ball state, "with the referee", for free throws and fouls, with the referee on court handing out the ball and his own movement. Built **after** the player movement is good.
+- **Easter eggs:**
+  - **Golden State, Stephen Curry makes a three:** the "elevator doors". Curry runs up from the paint between two teammates standing apart, and they close together behind him, shutting off his defender, as he catches and shoots. Tag: "ELEVATOR DOORS".
+  - **Lakers, any made three:** the big pop says **KOBE** instead of **3**.
+
+## 15. Progress
+
+- **L1–L5 and L7 built (2026-12-05).** `v4_web/nba_replay_motion.py` plans every possession and writes a timed script for all ten players and the ball:
+  - restarts and possession types (breakaway, fast break, early offence, half court);
+  - the ball states (held, in flight, loose, dead);
+  - shooter and assister routes from ESPN's wording;
+  - spacing and transition lanes;
+  - man-to-man with deny, help, close-outs and boxing out;
+  - the rebound scramble, with the named rebounder going to the ball, and leak-outs;
+  - free-throw, timeout and jump-ball line-ups, substitutions from the table;
+  - walk, jog, run and sprint speeds with acceleration;
+  - starting early;
+  - jumps, tags and both easter eggs.
+
+  `static/nba_replay.js` only plays the script back ("Players in the play" is unchanged).
+- **Checks** (`scripts/check_replay_motion.py`, and `tests/test_nba_replay_motion.py` on two saved games): no run faster than 28 ft/s (max 26.5); no position jumps between plays; the ball never has gaps; every throw from the holder and every catch by the receiver; every shooter on ESPN's spot at release; every holder on the court. Scene tests: the Castle → Harper breakaway (Harper leaks out on Kyrie's miss and finishes ahead of every Dallas player), rebounders collect the ball, inbounds from behind the baseline, every shooter jumps, the elevator doors.
+- **Next:** owner review of the test scenes; then the referee (section 14) and the SportVU templates (L6).

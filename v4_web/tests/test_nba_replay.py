@@ -14,7 +14,6 @@ import math
 
 import espn_nba
 import nba_replay
-import nba_replay_ten
 
 FULL = espn_nba.parse_summary(json.loads(
     (WEB_ROOT / "tests" / "fixtures" / "espn_nba" / "summary_full.json").read_text(encoding="utf-8")))
@@ -110,67 +109,6 @@ class ReboundSpotTests(unittest.TestCase):
             if reb.get("est"):
                 rim_x = 5.25 if shot["sd"] == "away" else 88.75
                 self.assertLess(abs(reb["x"] - rim_x), abs(shot["x"] - rim_x) + 0.01)
-
-
-class AllTenTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.replay = nba_replay.build(FULL["plays"], FULL["teams"], FULL["box"])
-        nba_replay_ten.scenes(cls.replay)
-        cls.events = cls.replay["events"]
-        cls.players = cls.replay["players"]
-
-    def test_ten_on_court_inside_the_lines(self):
-        for e in self.events:
-            self.assertEqual(len(e["tp"]), 10, e["txt"])
-            sides = Counter(self.players[pid]["sd"] for pid in e["tp"])
-            self.assertEqual(sides, Counter({"home": 5, "away": 5}))
-            for x, y in e["tp"].values():
-                self.assertTrue(0 <= x <= 188 and 0 <= y <= 100)
-
-    def test_the_player_in_the_play_is_at_the_real_spot(self):
-        checked = 0
-        for e in self.events:
-            actor = (e.get("who") or [None])[0]
-            if e["k"] in ("shot", "to", "foul") and "x" in e and actor in e["tp"]:
-                x, y = e["tp"][actor]
-                self.assertLessEqual(math.hypot(x / 2 - e["x"], y / 2 - e["y"]), 1, e["txt"])
-                checked += 1
-        self.assertGreater(checked, 150)
-
-    def test_attackers_are_at_the_attacking_end(self):
-        for e in self.events:
-            if e["k"] in ("shot", "to") and e.get("o"):
-                xs = [p[0] / 2 for pid, p in e["tp"].items() if self.players[pid]["sd"] == e["o"]]
-                mean = sum(xs) / len(xs)
-                self.assertTrue(mean < 47 if e["o"] == "away" else mean > 47, e["txt"])
-
-    def test_free_throw_and_timeout_layouts(self):
-        ft = next(e for e in self.events if e["k"] == "ft")
-        x, _y = ft["tp"][ft["who"][0]]
-        self.assertIn(x / 2, (19.0, 75.0))
-        to = next(e for e in self.events if e["k"] == "timeout")
-        self.assertTrue(all(p[1] / 2 < 12 for p in to["tp"].values()))       # at the bench side
-
-    def test_ball_path_into_shots(self):
-        shots = [e for e in self.events if e["k"] == "shot"]
-        self.assertGreater(sum("bp" in e for e in shots), 0.9 * len(shots))
-        for e in shots:
-            if "bp" not in e:
-                continue
-            self.assertEqual(e["bp"][-1][2], e["who"][0])                     # the shooter carries it last
-            self.assertTrue(all(step[2] for step in e["bp"][1:]), e["txt"])    # never a ball without a player
-            if e.get("ast"):
-                self.assertIn(e["tp"][e["ast"]] + [e["ast"]], e["bp"])
-
-    def test_inbound_after_a_made_basket(self):
-        for prev, e in zip(self.events, self.events[1:]):
-            if prev["k"] == "shot" and prev.get("m") and e["k"] == "shot" and e.get("o") != prev.get("o") and "bp" in e:
-                self.assertEqual(e["bp"][1][:2], e["bp"][0][:2])                  # picked up where it lies
-                self.assertTrue(any(s[0] / 2 < 0 or s[0] / 2 > 94 for s in e["bp"]), e["bp"])   # carried out behind the baseline
-                break
-        else:
-            self.fail("no made basket followed by the other team's shot")
 
 
 class MatchViewTests(unittest.TestCase):

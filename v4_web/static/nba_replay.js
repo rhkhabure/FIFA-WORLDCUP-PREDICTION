@@ -157,6 +157,7 @@
             </g></svg>`);
         stage.append(ball);
         stage.append(h('div', 'rp-outro'));
+        const tagPill = h('div', 'rp-tagpill'); tagPill.hidden = true; stage.append(tagPill);
         stage.append(h('div', 'rp-fx'));
         stage.append(h('div', 'rp-card', ''));
         const big = h('button', 'rp-bigplay', '<i class="ti ti-player-play" aria-hidden="true"></i><span>Play the game</span>');
@@ -481,6 +482,7 @@
         return n;
     }
     function moveBall(x, y, instant, ms, kind) {
+        if (scriptMode()) return;                          // the script drives the ball
         const ball = root.querySelector('.rp-ball');
         ball.classList.toggle('is-instant', !!instant || REDUCED);
         ball.classList.remove('is-dribble', 'is-pass', 'is-arc');
@@ -503,50 +505,13 @@
         requestAnimationFrame(follow);
     }
     requestAnimationFrame(follow);
-    // The ball's way into a play as legs: a pass when the carrier changes, a dribble when he keeps it.
-    function legsOf(e) {
-        if (!ten || !e.bp || e.bp.length < 2 || REDUCED) return { legs: [], ms: 0 };
-        const pace = speed === 'quick' ? 0.8 : 1;
-        const prevScene = (events[events.indexOf(e) - 1] || {}).tp || {};
-        const at = {};                                   // where each carrier is before his leg
-        // Where a player really is on screen right now (he may still be finishing his last run).
-        const box = root.querySelector('.rp-ten');
-        const onScreen = pid => {
-            const n = box && box.querySelector(`.rp-tchip[data-id="${CSS.escape(pid)}"]`);
-            if (!n || !box.clientWidth) return null;
-            const cs = getComputedStyle(n);
-            return [parseFloat(cs.left) / box.clientWidth * 100 - 3, parseFloat(cs.top) / box.clientHeight * 56 - 3];
-        };
-        const where = pid => at[pid] || onScreen(pid) || (prevScene[pid] ? [prevScene[pid][0] / 2, prevScene[pid][1] / 2] : null);
-        const runMs = (from, to) => from ? runTime(Math.hypot(to[0] - from[0], to[1] - from[1])) : 0;
-        const legs = [];
-        let total = 0;
-        for (let k = 1; k < e.bp.length; k++) {
-            const a = e.bp[k - 1], b = e.bp[k];
-            const to = [b[0] / 2, b[1] / 2];
-            const d = Math.hypot(to[0] - a[0] / 2, to[1] - a[1] / 2);
-            // pickup: a loose ball (off the rim, under the net) that a player runs to and grabs;
-            // pass: the ball waits for its receiver; dribble: the ball stays with its carrier.
-            const type = !a[2] ? 'pickup' : (b[2] !== a[2] ? 'pass' : 'dribble');
-            let ms, wait = 0, run;
-            if (type === 'pickup') {
-                ms = d < 1.5 ? 0 : Math.round((320 + d * 12) * pace);           // the bounce, if it moves
-                run = Math.max(ms + 200, runMs(where(b[2]), to));
-            } else if (type === 'pass') {
-                ms = Math.round((260 + d * 14) * pace);
-                wait = Math.max(0, runMs(where(b[2]), to) - ms);
-                run = ms + wait;
-            } else {
-                ms = runTime(d / 0.85);                                         // dribbling is a bit slower than running
-                run = ms;
-            }
-            legs.push({ to, pid: b[2], type, ms, wait, run, start: total });
-            if (b[2]) at[b[2]] = to;
-            total += type === 'pickup' ? run : ms + wait;
-        }
-        return { legs, ms: total };
-    }
     function arcBall(fromX, fromY, toX, toY, ms, after) {
+        if (scriptMode()) {                                // the script flies the ball; outcome when it reaches the rim
+            const mv = script.e.mv;
+            const wait = mv.hit != null ? Math.max(0, (mv.hit - mv.a) * TK / script.base * 1000) : 0;
+            if (after) setTimeout(() => { if (script && script.e === events[idx]) after(); }, wait);
+            return;
+        }
         dribbler = null;                                   // a ball in the air belongs to nobody
         const ball = root.querySelector('.rp-ball');
         moveBall(fromX, fromY, true);
@@ -665,7 +630,7 @@
             const x = e.x != null ? e.x : 47, y = e.y != null ? e.y : 25;
             const rim = RIM[side] || [47, 25];
             if (who) courtChip(who, x, y, side, k === 'ft' ? `FT ${e.ftn || ''}` : null);
-            if (e.ast && e.m) {
+            if (e.ast && e.m && !scriptMode()) {
                 const [px, py] = passFrom(e);
                 courtChip(e.ast, px, py, side, 'AST');
                 const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -684,7 +649,8 @@
                         pop(e.d === 'oop_dunk' ? 'ALLEY-OOP!' : 'SLAM!', side === 'away' ? 20 : 74, 12, 'is-huge is-slam');
                         sfx.thud(); sfx.roar();
                     } else if (e.th) {
-                        pop('3', side === 'away' ? 24 : 70, 25, 'is-three');
+                        // Easter egg (owner, 2026-12-05): a Lakers three says KOBE.
+                        pop((teams[side] || {}).code === 'LAL' ? 'KOBE' : '3', side === 'away' ? 24 : 70, 25, 'is-three' + ((teams[side] || {}).code === 'LAL' ? ' is-kobe' : ''));
                         sfx.swish(); sfx.roar();
                     } else {
                         pop(k === 'ft' ? '+1' : '+2', rim[0] + (side === 'away' ? 7 : -7), rim[1] - 9, 'is-plus');
@@ -792,6 +758,161 @@
         if (e.x != null) moveBall(e.x, e.y);
     }
 
+    // ── All ten: play the planner's script (nba_replay_motion.py, docs/REPLAY_PLAYER_LOGIC.md) ──
+    // The planner decides everything; this only draws it. Times are in 1/20 s, positions in half-feet.
+    const TK = 0.05;
+    let script = null;
+    function scriptMode() { return !!(ten && script); }
+    function scriptRates(e) {
+        const d = e.mv.d * TK;
+        const base = speed === 'quick' ? 1.25 : Number(speed);
+        const idleRate = speed === 'quick' ? 5 : base;            // Quick fast-forwards the waiting
+        const marks = [];
+        let s = 0;
+        (e.mv.idle || []).map(([a, b]) => [a * TK, b * TK]).sort((x, y) => x[0] - y[0]).forEach(([a, b]) => {
+            if (a > s) marks.push([s, a, base]);
+            if (b > Math.max(a, s)) marks.push([Math.max(a, s), b, idleRate]);
+            s = Math.max(s, b);
+        });
+        if (s < d) marks.push([s, d, base]);
+        return marks.filter(m => m[1] > m[0]);
+    }
+    function scriptLength(e) { return Math.max(0.3, scriptRates(e).reduce((acc, [a, b, r]) => acc + (b - a) / r, 0)); }
+    function scriptTime(ms) {
+        let left = ms / 1000;
+        for (const [a, b, r] of script.rates) {
+            const span = (b - a) / r;
+            if (left <= span) return a + left * r;
+            left -= span;
+        }
+        return script.e.mv.d * TK;
+    }
+    function segPos(s, t) {
+        const t0 = s[0] * TK, t1 = s[1] * TK;
+        let tt = s.length > 7 ? Math.min(t, s[7] * TK) : t;
+        const x0 = s[2] / 2, y0 = s[3] / 2, x1 = s[4] / 2, y1 = s[5] / 2;
+        if (tt <= t0) return [x0, y0];
+        if (tt >= t1) return [x1, y1];
+        const T = t1 - t0, k = Math.min(s[6] * TK, T / 2), u = tt - t0;
+        let f;
+        if (k <= 1e-6) f = u / T;
+        else {
+            const v = 1 / (T - k);
+            f = u < k ? v * u * u / (2 * k) : (u <= T - k ? v * (k / 2 + (u - k)) : 1 - v * (T - u) * (T - u) / (2 * k));
+        }
+        return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f];
+    }
+    function endPos(mv, pid) {
+        const segs = mv && mv.p[pid];
+        if (!segs || !segs.length) return null;
+        const d = mv.d * TK;
+        let p = null;
+        for (const s of segs) { if (s[0] * TK > d) break; p = segPos(s, d); }
+        return p || [segs[0][2] / 2, segs[0][3] / 2];
+    }
+    function startPos(i, pid) {
+        for (let j = i - 1; j >= Math.max(0, i - 120); j--) {
+            const p = endPos(events[j].mv, pid);
+            if (p) return p;
+        }
+        return [47, 25];
+    }
+    function trackPos(pid, t) {
+        const segs = script.e.mv.p[pid];
+        let p = script.start[pid] || null;
+        if (!segs) return p;
+        for (const s of segs) { if (s[0] * TK > t) break; p = segPos(s, t); }
+        return p || [segs[0][2] / 2, segs[0][3] / 2];
+    }
+    function ballAt(t) {
+        const b = script.e.mv.b;
+        let cur = b[0];
+        for (const kf of b) { if (kf[1] * TK <= t + 1e-9) cur = kf; else break; }
+        if (!cur) return null;
+        if (cur[0] === 'h') { const p = trackPos(cur[3], t) || [47, 25]; return { x: p[0], y: p[1], lift: 0, holder: cur[3], drib: cur[4] }; }
+        if (cur[0] === 'd') return { x: cur[3] / 2, y: cur[4] / 2, lift: 0 };
+        const t0 = cur[1] * TK, t1 = cur[2] * TK;
+        const f = t1 <= t0 ? 1 : Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+        const x = cur[3] / 2 + (cur[5] - cur[3]) / 2 * f, y = cur[4] / 2 + (cur[6] - cur[4]) / 2 * f;
+        if (cur[0] === 'f') {
+            const d = Math.hypot(cur[5] - cur[3], cur[6] - cur[4]) / 2;
+            return { x, y, lift: cur[7] * (6 + d * 0.9) * Math.sin(Math.PI * f), spin: f };
+        }
+        return { x, y, lift: Math.abs(Math.sin(Math.PI * f * 3)) * 7 * (1 - f), spin: f };     // loose: bouncing, dying down
+    }
+    function scriptStart(e, prev, animateIt) {
+        const box = root.querySelector('.rp-ten');
+        clearFx();
+        const on = lineupAt(idx);
+        const ids = [...(on.away || []), ...(on.home || [])];
+        const keep = new Set(ids);
+        box.querySelectorAll('.rp-tchip').forEach(n => { if (!keep.has(n.dataset.id)) n.remove(); });
+        const chips = {};
+        ids.forEach(id => {
+            let n = box.querySelector(`.rp-tchip[data-id="${CSS.escape(id)}"]`);
+            const p = player(id) || {};
+            if (!n) {
+                n = h('div', 'rp-tchip');
+                n.dataset.id = id;
+                n.style.setProperty('--tc', colour(p.sd));
+                n.style.setProperty('--sd', `${(-Math.random() * 2.6).toFixed(2)}s`);
+                n.innerHTML = p.h ? `<img src="${esc(p.h)}" alt="" loading="lazy">` : `<span>${esc(p.j || '')}</span>`;
+                n.title = `${p.f || ''} (position illustrative)`;
+                box.append(n);
+            }
+            n.getAnimations().forEach(a => a.cancel());
+            n.style.transition = 'none';
+            n.classList.remove('is-lit', 'has-ball', 'is-jump');
+            n.querySelectorAll('.rp-tlabel').forEach(x => x.remove());
+            chips[id] = n;
+        });
+        const start = {};
+        ids.forEach(id => { start[id] = startPos(idx, id); });
+        script = { e, prev, chips, start, fired: !animateIt, jumped: new Set(), rates: scriptRates(e),
+                   base: speed === 'quick' ? 1.25 : Number(speed) };
+        const pill = root.querySelector('.rp-tagpill');
+        if (pill) { pill.textContent = e.mv.tag || ''; pill.hidden = !e.mv.tag; pill.dataset.egg = e.mv.egg || ''; }
+        scriptFrame(animateIt ? 0 : e.mv.a * TK);
+    }
+    function scriptFrame(s) {
+        if (!script) return;
+        const mv = script.e.mv;
+        const stage = root.querySelector('.rp-stage');
+        const px = (stage ? stage.clientWidth : 1000) / 1000;
+        for (const [pid, n] of Object.entries(script.chips)) {
+            const p = trackPos(pid, s);
+            if (p) place(n, p[0], p[1]);
+        }
+        const b = ballAt(s);
+        const ball = root.querySelector('.rp-ball');
+        if (b && ball) {
+            ball.getAnimations().forEach(a => a.cancel());
+            ball.style.transition = 'none';
+            ball.classList.remove('is-arc', 'is-pass', 'is-dribble', 'is-instant');
+            let x = b.x, y = b.y, lift = b.lift;
+            if (b.holder) {
+                x += 0.8;
+                lift = b.drib && !REDUCED ? Math.abs(Math.sin(performance.now() / 150)) * 6 : 3;
+            }
+            place(ball, x, y);
+            const svg = ball.querySelector('svg');
+            if (svg) svg.style.transform = `translateY(${(-lift * px * 1.4).toFixed(1)}px) rotate(${((b.spin || 0) * 540).toFixed(0)}deg)`;
+            Object.entries(script.chips).forEach(([pid, n]) => n.classList.toggle('has-ball', pid === b.holder));
+        }
+        if (!script.fired && s >= mv.a * TK) {
+            script.fired = true;
+            animate(script.e, script.prev, Math.max(0.5, (mv.d - mv.a) * TK / script.base));
+        }
+        (mv.j || []).forEach(([pid, jt]) => {
+            const key = `${pid}:${jt}`;
+            if (s >= jt * TK && !script.jumped.has(key) && script.chips[pid]) {
+                script.jumped.add(key);
+                const n = script.chips[pid];
+                n.classList.remove('is-jump'); void n.offsetWidth; n.classList.add('is-jump');
+            }
+        });
+    }
+
     // ── Playback ───────────────────────────────────────────────────────
     function quickDur(e) {
         if (e.k === 'shot') return e.d === 'dunk' || e.d === 'oop_dunk' ? QUICK.dunk : (e.m && e.th ? QUICK.three : QUICK.shot);
@@ -802,8 +923,7 @@
     function slotFor(i) {
         const e = events[i], next = events[i + 1];
         let quick = quickDur(e);
-        if (ten) quick += (shownWay && shownWay.e === e ? shownWay.way : legsOf(e)).ms / 1000;   // the ball's way into the play
-        if (ten && next && next.o && e.o && next.o !== e.o && !next.bp) quick += 1.0;   // time to run to the other end
+        if (ten && e.mv) return scriptLength(e);
         if (speed === 'quick' || !next) return quick;
         let gap = (next.w != null && e.w != null) ? next.w - e.w : (next.q === e.q ? e.c - next.c : 30);
         gap = Math.min(Math.max(gap, 0), 240) / speed;
@@ -820,62 +940,11 @@
         drawCaption(e, prev);
         highlightFeed(e);
         root.querySelector('.rp-scrub input').value = idx;
-        const way = legsOf(e);
-        shownWay = { e, way };
-        const dur = slotFor(idx);
-        drawTen(e, animateIt ? Math.max(way.ms, Math.min(dur * 1000 * 0.5, 1400)) : 0);
+        if (ten && e.mv) { scriptStart(e, prev, animateIt); return; }
+        script = null;
+        drawTen(e, 0);
         if (!animateIt) { clearFx(); if (e.x != null) moveBall(e.x, e.y, true); return; }
-        if (ten && !way.legs.length && e.bl && ['sub', 'timeout', 'review', 'other', 'eject', 'qend'].includes(e.k)) {
-            moveBall(e.bl[0] / 2, e.bl[1] / 2, false, 500);           // dead ball: where play will restart
-        }
-        if (way.legs.length) {
-            clearFx();
-            moveBall(e.bp[0][0] / 2, e.bp[0][1] / 2, true);
-            const pace = speed === 'quick' ? 0.8 : 1;
-            const key = p => `${p[0]},${p[1]}`;
-            way.legs.forEach((leg, n) => setTimeout(() => {
-                if (ticket !== showTicket) return;
-                const chip = leg.pid && root.querySelector(`.rp-tchip[data-id="${CSS.escape(leg.pid)}"]`);
-                if (leg.type === 'pass' || (leg.type === 'pickup' && leg.ms > 0) || !chip) {
-                    setTimeout(() => {
-                        if (ticket !== showTicket) return;
-                        dribbler = null;                                   // the ball leaves his hands (or bounces)
-                        moveBall(leg.to[0], leg.to[1], false, leg.ms, 'pass');
-                    }, leg.wait);
-                } else if (leg.type === 'dribble') {
-                    const ball = root.querySelector('.rp-ball');
-                    ball.classList.remove('is-pass', 'is-arc', 'is-instant');
-                    ball.classList.add('is-dribble');
-                    dribbler = chip;
-                }
-                if (!chip) return;
-                if (leg.type === 'dribble' || chip.dataset.goal !== key(leg.to)) retarget(chip, leg.to[0], leg.to[1], leg.run);
-                chip.dataset.goal = key(leg.to);
-                const catchAndShoot = e.k === 'shot' && n === way.legs.length - 1;
-                if (leg.type === 'dribble') chip.classList.add('has-ball');
-                else if (!catchAndShoot) setTimeout(() => { if (ticket === showTicket) { dribbler = chip; chip.classList.add('has-ball'); } }, leg.run);
-                // Once he gives the ball up he heads straight for where he's needed next.
-                const next = way.legs[n + 1];
-                if (next && next.pid !== leg.pid) {
-                    const release = next.start + next.wait;
-                    const later = way.legs.findIndex((l, m) => m > n + 1 && l.pid === leg.pid);
-                    setTimeout(() => {
-                        if (ticket !== showTicket) return;
-                        chip.classList.remove('has-ball');
-                        if (later >= 0) {
-                            const L = way.legs[later];
-                            retarget(chip, L.to[0], L.to[1], Math.max(400, L.start + L.run - release));
-                            chip.dataset.goal = key(L.to);
-                        } else if (e.tp && e.tp[leg.pid]) {
-                            const t = [e.tp[leg.pid][0] / 2, e.tp[leg.pid][1] / 2];
-                            retarget(chip, t[0], t[1], Math.max(700, runTime(Math.hypot(t[0] - leg.to[0], t[1] - leg.to[1]))));
-                            chip.dataset.goal = key(t);
-                        }
-                    }, release - leg.start);
-                }
-            }, leg.start));
-            setTimeout(() => { if (ticket === showTicket) { dribbler = null; animate(e, prev, Math.max(0.6, dur - way.ms / 1000)); } }, way.ms);
-        } else animate(e, prev, dur);
+        animate(e, prev, slotFor(idx));
     }
     function seek(i, animateIt) {
         const big = root.querySelector('.rp-bigplay'); if (big) big.hidden = true;
@@ -886,6 +955,7 @@
         if (!playing) return;
         const e = events[idx], next = events[idx + 1];
         const f = Math.min(1, (now - slotStart) / (slotDur * 1000));
+        if (script && script.e === e) scriptFrame(scriptTime(now - slotStart));
         if (next && next.q === e.q) {
             const clock = e.c - f * (e.c - next.c);
             const shot = live ? null : Math.max(0, (e.sa != null ? e.sa : e.sc) - f * (e.c - next.c));

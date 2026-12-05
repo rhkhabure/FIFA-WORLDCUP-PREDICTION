@@ -484,7 +484,7 @@ def _replay(plays: list[dict], teams: dict, box: dict) -> dict | None:
     """The court replay timeline (NBA replay plan R1); imported here to
     avoid a circular import (nba_replay uses this module's court helpers)."""
     import nba_replay
-    import nba_replay_ten
+    import nba_replay_motion
     replay = nba_replay.build(plays, teams, box)
-    nba_replay_ten.scenes(replay)          # all ten, illustrative (replay plan section 11)
+    nba_replay_motion.plan(replay)         # all ten, illustrative (docs/REPLAY_PLAYER_LOGIC.md)
     return replay

@@ -4350,3 +4350,14 @@ th.nm-bx-name { align-items: center; display: flex; gap: 8px; min-width: 170px; 
 .rp-pop.is-shake-hands { font-size: 18px; text-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .rp-tchip img { animation: none; } }
 .rp-card.is-on.is-docked { top: 3%; transform: translate(-50%, 0) scale(.5); transform-origin: top center; transition: transform .8s ease, top .8s ease; }
+
+/* Court replay: possession tags, jumps, easter eggs (docs/REPLAY_PLAYER_LOGIC.md) */
+.rp-tagpill { background: #0f172a; border: 2px solid #fde047; border-radius: 99px; color: #fde047; font: 900 11px var(--font-mono, monospace); left: 50%;
+              letter-spacing: .14em; padding: 3px 12px; pointer-events: none; position: absolute; top: 8%; transform: translateX(-50%); z-index: 4; }
+.rp-tagpill[hidden] { display: none; }
+.rp-tagpill[data-egg="elevator"] { background: #1d428a; border-color: #ffc72c; color: #ffc72c; }
+.rp-tchip.is-jump img, .rp-tchip.is-jump > span:not(.rp-tlabel) { animation: rp-hop .55s ease-out; }
+@keyframes rp-hop { 40% { transform: translateY(-11px) scale(1.18); } 100% { transform: none; } }
+.rp-pop.is-three.is-kobe { color: #fdb927; font-size: clamp(60px, 10vw, 130px); -webkit-text-stroke: 4px #552583; text-shadow: 8px 8px 0 #552583; }
+.rp-ball.is-held svg { filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+@media (max-width: 700px) { .rp-tagpill { font-size: 8px; padding: 2px 8px; } }
