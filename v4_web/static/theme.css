@@ -4340,3 +4340,13 @@ th.nm-bx-name { align-items: center; display: flex; gap: 8px; min-width: 170px; 
   .wu-chip em { display: none; }
   .wu-ref span { height: 22px; width: 18px; font-size: 7px; line-height: 16px; }
 }
+
+/* Court replay: idle sway, the walk-off after the final */
+.rp-tchip img, .rp-tchip > span:not(.rp-tlabel) { animation: rp-sway 2.6s ease-in-out var(--sd, 0s) infinite alternate; }
+@keyframes rp-sway { 0% { transform: translate(-1.5px, 0); } 50% { transform: translate(0, -1.5px); } 100% { transform: translate(1.5px, 0); } }
+.rp-outro { inset: 0; pointer-events: none; position: absolute; z-index: 2; }
+.rp-tchip.is-outro { opacity: 1; transition: opacity 1s; }
+.rp-tchip.is-outro.is-gone { opacity: 0; }
+.rp-pop.is-shake-hands { font-size: 18px; text-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .rp-tchip img { animation: none; } }
+.rp-card.is-on.is-docked { top: 3%; transform: translate(-50%, 0) scale(.5); transform-origin: top center; transition: transform .8s ease, top .8s ease; }

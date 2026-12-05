@@ -166,8 +166,8 @@ class AllTenTests(unittest.TestCase):
     def test_inbound_after_a_made_basket(self):
         for prev, e in zip(self.events, self.events[1:]):
             if prev["k"] == "shot" and prev.get("m") and e["k"] == "shot" and e.get("o") != prev.get("o") and "bp" in e:
-                out_x = e["bp"][1][0] / 2
-                self.assertTrue(out_x < 0 or out_x > 94, e["bp"])                 # taken out behind the baseline
+                self.assertEqual(e["bp"][1][:2], e["bp"][0][:2])                  # picked up where it lies
+                self.assertTrue(any(s[0] / 2 < 0 or s[0] / 2 > 94 for s in e["bp"]), e["bp"])   # carried out behind the baseline
                 break
         else:
             self.fail("no made basket followed by the other team's shot")

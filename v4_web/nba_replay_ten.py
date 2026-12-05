@@ -232,13 +232,13 @@ def scenes(replay: dict) -> None:
         # Where the ball is after the play, who has it, and how play restarts.
         if k == "shot" and o:
             if ev.get("m"):
-                ball, holder, restart = court(-0.5, 25, o), None, ("inbound", other(o))     # through the net; the other team inbounds
+                ball, holder, restart = court(3.0, 25, o), None, ("inbound", other(o))     # through the net; the other team inbounds
             else:
                 ball, holder, restart = toward(rim(o), spot or rim(o), 0.25), None, None
         elif k == "ft" and o:
             last = (ev.get("ftn") or "1 of 1").split(" of ")
             if ev.get("m") and last[0] == last[-1]:
-                ball, holder, restart = court(-0.5, 25, o), None, ("inbound", other(o))
+                ball, holder, restart = court(3.0, 25, o), None, ("inbound", other(o))
             else:
                 ball, holder, restart = rim(o), None, None
         elif k == "reb" and spot:
@@ -280,7 +280,8 @@ def _carry(ev, o, on, players, new, ball, holder, restart, actor, spot) -> list:
             out_spot = (min(max(ball[0], 6), 88), -1.5 if ball[1] < 25 else 51.5)   # from the nearer sideline
             catch = toward(out_spot, (47, 25), 0.25)
         inbounder = big if big != pg else (by_pos[1] if len(by_pos) > 1 else None)
-        steps.append((out_spot[0], out_spot[1], inbounder))
+        steps.append((ball[0], ball[1], inbounder))               # he picks the ball up where it lies
+        steps.append((out_spot[0], out_spot[1], inbounder))       # carries it out
         steps.append((catch[0], catch[1], pg))
         steps.append((entry[0], entry[1], pg))
         holder = pg
@@ -292,9 +293,14 @@ def _carry(ev, o, on, players, new, ball, holder, restart, actor, spot) -> list:
         holder = pg or holder
     elif restart and restart[1] == o and restart[0] == "steal" and holder in own:
         steps.append((entry[0], entry[1], holder))
-    elif holder not in own and pg in new:
-        steps.append((new[pg][0], new[pg][1], pg))                 # whoever has it, the handler sets up
-        holder = pg
+    elif holder not in own and own:
+        # A loose ball: the nearest teammate goes and gets it, then the handler sets up.
+        pick = min((p for p in own if p in new), key=lambda p: dist(new[p], ball), default=None)
+        if pick:
+            steps.append((ball[0], ball[1], pick))
+            if pg and pg != pick and pg in new:
+                steps.append((new[pg][0], new[pg][1], pg))
+        holder = pg or pick
 
     if ev["k"] == "to" and ev.get("stl") in new and spot:
         stl = ev["stl"]

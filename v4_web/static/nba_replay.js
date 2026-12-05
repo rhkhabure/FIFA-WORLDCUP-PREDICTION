@@ -38,6 +38,10 @@
     const place = (node, x, y) => { const p = pct(x, y); node.style.left = p.left; node.style.top = p.top; };
     // Re-aim a moving marker. Freeze it where it is first: if only one axis gets a new target,
     // browsers keep the old (slow) transition running on the other one.
+    // Running speeds, feet a second on average (a sprint peaks a little higher).
+    const runSpeed = () => (speed === 'quick' ? 22 : 18);
+    const RUN_EASE = 'cubic-bezier(.4, .1, .6, .9)';      // gentle start and finish, no mid-run spike
+    const runTime = d => Math.round(250 + d / runSpeed() * 1000);
     // Web Animations: always starts from where the marker really is (CSS transitions could
     // skip to the end when re-aimed mid-flight, which made players teleport).
     const halt = node => {
@@ -51,7 +55,7 @@
         const from = halt(node);
         place(node, x, y);
         if (!ms || REDUCED) return;
-        node.animate([from, { left: node.style.left, top: node.style.top }], { duration: ms, easing: easing || 'ease-in-out' });
+        node.animate([from, { left: node.style.left, top: node.style.top }], { duration: ms, easing: easing || RUN_EASE });
     };
     const fmtClock = s => {
         s = Math.max(0, s);
@@ -100,6 +104,10 @@
             swish() { const c = on(); if (!c) return; const n = noise(c, 0.5), f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 0.8; n.connect(f); env(c, f, 0.35, 0.02, 0.06, 0.3); n.start(); },
             clang() { const c = on(); if (!c) return; tone(c, 'square', 620, 0.08, 0.005, 0.02, 0.35); tone(c, 'triangle', 933, 0.1, 0.005, 0.02, 0.45); },
             whistle() { const c = on(); if (!c) return; const o = tone(c, 'sine', 2900, 0.12, 0.02, 0.32, 0.08); const lfo = c.createOscillator(), g = c.createGain(); lfo.frequency.value = 38; g.gain.value = 90; lfo.connect(g); g.connect(o.frequency); lfo.start(); lfo.stop(c.currentTime + 0.5); },
+            horn() {            // the end-of-quarter horn: a loud, slightly rough chord
+                const c = on(); if (!c) return;
+                [[233, 'sawtooth', 0.1], [294, 'square', 0.05], [349, 'sawtooth', 0.06], [117, 'square', 0.05]].forEach(([f, type, peak]) => tone(c, type, f, peak, 0.03, 1.5, 0.3));
+            },
             buzzer() { const c = on(); if (!c) return; tone(c, 'sawtooth', 196, 0.12, 0.01, 0.9, 0.15); tone(c, 'sawtooth', 199, 0.08, 0.01, 0.9, 0.15); },
             roar() { const c = on(); if (!c) return; const n = noise(c, 1.8), f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.6; n.connect(f); env(c, f, 0.22, 0.25, 0.6, 0.9); n.start(); },
             thud() { const c = on(); if (!c) return; tone(c, 'sine', 120, 0.3, 0.005, 0.04, 0.25, 60); },
@@ -148,6 +156,7 @@
               <path d="M6 4.6 C11 9.5 11 22.5 6 27.4"/><path d="M26 4.6 C21 9.5 21 22.5 26 27.4"/>
             </g></svg>`);
         stage.append(ball);
+        stage.append(h('div', 'rp-outro'));
         stage.append(h('div', 'rp-fx'));
         stage.append(h('div', 'rp-card', ''));
         const big = h('button', 'rp-bigplay', '<i class="ti ti-player-play" aria-hidden="true"></i><span>Play the game</span>');
@@ -400,8 +409,11 @@
         if (!ten || !e.tp) { box.innerHTML = ''; return; }
         const keep = new Set(Object.keys(e.tp));
         box.querySelectorAll('.rp-tchip').forEach(n => { if (!keep.has(n.dataset.id)) n.remove(); });
-        box.querySelectorAll('.rp-tchip').forEach(n => { n.classList.remove('is-lit', 'has-ball'); n.querySelectorAll('.rp-tlabel').forEach(x => x.remove()); });
+        box.querySelectorAll('.rp-tchip').forEach(n => { n.classList.remove('is-lit', 'has-ball'); delete n.dataset.goal; n.querySelectorAll('.rp-tlabel').forEach(x => x.remove()); });
         const moveMs = Math.max(200, dur);
+        const prevScene = (events[events.indexOf(e) - 1] || {}).tp || {};
+        const topSpeed = runSpeed();                              // feet a second: nobody outruns that
+        root.querySelector('.rp-outro') && (root.querySelector('.rp-outro').innerHTML = '');
         for (const [id, xy] of Object.entries(e.tp)) {
             let n = box.querySelector(`.rp-tchip[data-id="${CSS.escape(id)}"]`);
             const p = player(id) || {};
@@ -411,12 +423,19 @@
                 n.style.setProperty('--tc', colour(p.sd));
                 n.innerHTML = p.h ? `<img src="${esc(p.h)}" alt="" loading="lazy">` : `<span>${esc(p.j || '')}</span>`;
                 n.title = `${p.f || ''} (position illustrative)`;
+                n.style.setProperty('--sd', `${(-Math.random() * 2.6).toFixed(2)}s`);   // idle sway, out of step
                 n.style.transition = 'none';
                 place(n, xy[0] / 2, xy[1] / 2);
                 box.append(n);
                 void n.offsetWidth;
             }
-            retarget(n, xy[0] / 2, xy[1] / 2, dur ? moveMs : 0);
+            let ms = moveMs;
+            if (box.clientWidth) {                       // from where he really is on screen
+                const cs = getComputedStyle(n);
+                const wx = parseFloat(cs.left) / box.clientWidth * 100 - 3, wy = parseFloat(cs.top) / box.clientHeight * 56 - 3;
+                ms = Math.max(moveMs, Math.round(Math.hypot(xy[0] / 2 - wx, xy[1] / 2 - wy) / topSpeed * 1000));
+            }
+            retarget(n, xy[0] / 2, xy[1] / 2, dur ? ms : 0);
         }
     }
     function drawNote() {
@@ -429,6 +448,7 @@
 
     function clearFx() {
         dribbler = null;
+        const outroLayer = root.querySelector('.rp-outro'); if (outroLayer) outroLayer.innerHTML = '';
         const b = root.querySelector('.rp-ball'); if (b) b.classList.remove('is-dribble');
         root.querySelector('.rp-layer').innerHTML = '';
         root.querySelector('.rp-fx').innerHTML = '';
@@ -471,6 +491,7 @@
     // A dribbled ball is glued to its dribbler, frame by frame, so it can't drift away from him.
     let dribbler = null;
     let showTicket = 0;
+    let shownWay = null;
     function follow() {
         const ball = root.querySelector('.rp-ball');
         if (dribbler && dribbler.isConnected && ball && !ball.classList.contains('is-arc')) {
@@ -488,25 +509,40 @@
         const pace = speed === 'quick' ? 0.8 : 1;
         const prevScene = (events[events.indexOf(e) - 1] || {}).tp || {};
         const at = {};                                   // where each carrier is before his leg
+        // Where a player really is on screen right now (he may still be finishing his last run).
+        const box = root.querySelector('.rp-ten');
+        const onScreen = pid => {
+            const n = box && box.querySelector(`.rp-tchip[data-id="${CSS.escape(pid)}"]`);
+            if (!n || !box.clientWidth) return null;
+            const cs = getComputedStyle(n);
+            return [parseFloat(cs.left) / box.clientWidth * 100 - 3, parseFloat(cs.top) / box.clientHeight * 56 - 3];
+        };
+        const where = pid => at[pid] || onScreen(pid) || (prevScene[pid] ? [prevScene[pid][0] / 2, prevScene[pid][1] / 2] : null);
+        const runMs = (from, to) => from ? runTime(Math.hypot(to[0] - from[0], to[1] - from[1])) : 0;
         const legs = [];
         let total = 0;
         for (let k = 1; k < e.bp.length; k++) {
             const a = e.bp[k - 1], b = e.bp[k];
             const to = [b[0] / 2, b[1] / 2];
             const d = Math.hypot(to[0] - a[0] / 2, to[1] - a[1] / 2);
-            const pass = b[2] !== a[2];
-            let ms = Math.round((pass ? 260 + d * 14 : 250 + d * 55) * pace);
-            // A pass waits for its receiver to get there (the ball sits, e.g. under the rim).
-            let run = ms, wait = 0;
-            if (pass && b[2]) {
-                const from = at[b[2]] || (prevScene[b[2]] ? [prevScene[b[2]][0] / 2, prevScene[b[2]][1] / 2] : null);
-                if (from) run = Math.round((250 + Math.hypot(to[0] - from[0], to[1] - from[1]) * 40) * pace);
-                wait = Math.max(0, Math.min(run - ms, 1800));
+            // pickup: a loose ball (off the rim, under the net) that a player runs to and grabs;
+            // pass: the ball waits for its receiver; dribble: the ball stays with its carrier.
+            const type = !a[2] ? 'pickup' : (b[2] !== a[2] ? 'pass' : 'dribble');
+            let ms, wait = 0, run;
+            if (type === 'pickup') {
+                ms = d < 1.5 ? 0 : Math.round((320 + d * 12) * pace);           // the bounce, if it moves
+                run = Math.max(ms + 200, runMs(where(b[2]), to));
+            } else if (type === 'pass') {
+                ms = Math.round((260 + d * 14) * pace);
+                wait = Math.max(0, runMs(where(b[2]), to) - ms);
                 run = ms + wait;
+            } else {
+                ms = runTime(d / 0.85);                                         // dribbling is a bit slower than running
+                run = ms;
             }
-            legs.push({ to, pid: b[2], pass, ms, wait, run, start: total });
+            legs.push({ to, pid: b[2], type, ms, wait, run, start: total });
             if (b[2]) at[b[2]] = to;
-            total += ms + wait;
+            total += type === 'pickup' ? run : ms + wait;
         }
         return { legs, ms: total };
     }
@@ -546,6 +582,67 @@
             p.style.setProperty('--dx', `${(Math.random() - 0.5) * 120}px`);
             fx.append(p);
         }
+    }
+
+    // After the final: handshakes, a minute of mingling, then both teams walk off to the tunnel
+    // until the court is empty (owner, 2026-12-05). Pure animation.
+    function outro(e) {
+        const layer = root.querySelector('.rp-outro');
+        if (!layer || REDUCED) return;
+        const ticket = showTicket;
+        const alive = () => ticket === showTicket;
+        layer.innerHTML = '';
+        const on = lineupAt(events.indexOf(e));
+        const tenBox = root.querySelector('.rp-ten');
+        const scale = speed === 'quick' ? 0.4 : 1;               // about a minute at 1x, ~25 s on Quick
+        const chips = {};
+        ['away', 'home'].forEach(side => (on[side] || []).forEach((id, n) => {
+            const p = player(id) || {};
+            const node = h('div', 'rp-tchip is-outro');
+            node.style.setProperty('--tc', colour(side));
+            node.style.setProperty('--sd', `${(-Math.random() * 2.6).toFixed(2)}s`);
+            node.innerHTML = p.h ? `<img src="${esc(p.h)}" alt="">` : `<span>${esc(p.j || '')}</span>`;
+            const old = tenBox && tenBox.querySelector(`.rp-tchip[data-id="${CSS.escape(id)}"]`);
+            const startAt = old ? [parseFloat(old.style.left) - 3, (parseFloat(old.style.top) / 100) * 56 - 3] : [side === 'away' ? 30 + n * 3 : 64 - n * 3, 46];
+            place(node, startAt[0], startAt[1]);
+            layer.append(node);
+            chips[id] = { node, side, n, at: startAt };
+        }));
+        if (tenBox) tenBox.innerHTML = '';
+        setTimeout(() => {                      // the final card moves out of the way of the court
+            if (!alive()) return;
+            root.querySelector('.rp-card').classList.add('is-docked');
+            root.querySelector('.rp-stage').classList.remove('is-dim');
+        }, 4500 * scale);
+        const go = (c, x, y, ms) => { c.at = [x, y]; retarget(c.node, x, y, ms * scale); };
+        // 1. Handshake line at half court: each player meets his opposite number.
+        (on.away || []).forEach((a, k) => {
+            const b = (on.home || [])[k];
+            const y = 11 + k * 7;
+            if (chips[a]) go(chips[a], 45.6, y, 3500);
+            if (chips[b]) go(chips[b], 48.4, y, 3500);
+        });
+        setTimeout(() => { if (alive()) for (let k = 0; k < 5; k++) pop('🤝', 47, 11 + k * 7, 'is-shake-hands'); }, 3600 * scale);
+        // 2. Mingle: small groups drift around, a few hugs and chats.
+        for (let round = 0; round < 6; round++) {
+            setTimeout(() => {
+                if (!alive()) return;
+                Object.values(chips).forEach(c => {
+                    const x = Math.min(80, Math.max(14, c.at[0] + (Math.random() - 0.5) * 16));
+                    const y = Math.min(46, Math.max(4, c.at[1] + (Math.random() - 0.5) * 12));
+                    go(c, x, y, 3800 + Math.random() * 1500);
+                });
+            }, (5500 + round * 5200) * scale);
+        }
+        // 3. Walk off to the tunnel, a few at a time, and fade out.
+        const tunnel = { away: [-2, 2], home: [96, 2] };
+        Object.values(chips).forEach((c, k) => {
+            setTimeout(() => {
+                if (!alive()) return;
+                go(c, tunnel[c.side][0], tunnel[c.side][1] + (k % 3), 7000);
+                setTimeout(() => { if (alive()) c.node.classList.add('is-gone'); }, 6400 * scale);
+            }, (37000 + k * 1600) * scale);
+        });
     }
 
     function animate(e, prev, dur) {
@@ -684,10 +781,11 @@
                 const pickLine = pick ? `<p class="rp-pick ${pick === (teams[win] || {}).code ? 'is-right' : 'is-wrong'}">Our pick: ${esc(pick)} ${esc(root.dataset.pickP)}% · ${pick === (teams[win] || {}).code ? 'right' : 'wrong'}</p>` : '';
                 card(`<span class="rp-card-flag" style="background:${colour(win)}">FINAL</span><b>${esc((teams[win] || {}).code || '')} win ${Math.max(e.h, e.a)}–${Math.min(e.h, e.a)}</b><table class="rp-qtable">${head}${rows}</table><div class="rp-leaders">${leaders}</div>${pickLine}`, 'is-final');
                 confetti(win);
-                sfx.buzzer(); setTimeout(() => sfx.roar(), 500);
+                sfx.horn(); setTimeout(() => sfx.roar(), 500);
+                outro(e);
             } else {
                 card(`<span class="rp-card-flag">END OF ${esc(qName(e.q).toUpperCase())}</span><table class="rp-qtable">${head}${rows}</table><div class="rp-leaders">${leaders}</div>`, 'is-qend');
-                sfx.buzzer();
+                sfx.horn();
             }
             return;
         }
@@ -704,7 +802,7 @@
     function slotFor(i) {
         const e = events[i], next = events[i + 1];
         let quick = quickDur(e);
-        if (ten) quick += legsOf(e).ms / 1000;                               // the ball's way into the play
+        if (ten) quick += (shownWay && shownWay.e === e ? shownWay.way : legsOf(e)).ms / 1000;   // the ball's way into the play
         if (ten && next && next.o && e.o && next.o !== e.o && !next.bp) quick += 1.0;   // time to run to the other end
         if (speed === 'quick' || !next) return quick;
         let gap = (next.w != null && e.w != null) ? next.w - e.w : (next.q === e.q ? e.c - next.c : 30);
@@ -722,8 +820,9 @@
         drawCaption(e, prev);
         highlightFeed(e);
         root.querySelector('.rp-scrub input').value = idx;
-        const dur = slotFor(idx);
         const way = legsOf(e);
+        shownWay = { e, way };
+        const dur = slotFor(idx);
         drawTen(e, animateIt ? Math.max(way.ms, Math.min(dur * 1000 * 0.5, 1400)) : 0);
         if (!animateIt) { clearFx(); if (e.x != null) moveBall(e.x, e.y, true); return; }
         if (ten && !way.legs.length && e.bl && ['sub', 'timeout', 'review', 'other', 'eject', 'qend'].includes(e.k)) {
@@ -732,38 +831,47 @@
         if (way.legs.length) {
             clearFx();
             moveBall(e.bp[0][0] / 2, e.bp[0][1] / 2, true);
-            const lastLeg = {};
-            way.legs.forEach((leg, n) => { if (leg.pid) lastLeg[leg.pid] = n; });
+            const pace = speed === 'quick' ? 0.8 : 1;
+            const key = p => `${p[0]},${p[1]}`;
             way.legs.forEach((leg, n) => setTimeout(() => {
                 if (ticket !== showTicket) return;
                 const chip = leg.pid && root.querySelector(`.rp-tchip[data-id="${CSS.escape(leg.pid)}"]`);
-                if (leg.pass || !chip) {
+                if (leg.type === 'pass' || (leg.type === 'pickup' && leg.ms > 0) || !chip) {
                     setTimeout(() => {
                         if (ticket !== showTicket) return;
-                        dribbler = null;                                   // the pass leaves his hands
+                        dribbler = null;                                   // the ball leaves his hands (or bounces)
                         moveBall(leg.to[0], leg.to[1], false, leg.ms, 'pass');
                     }, leg.wait);
-                } else {
+                } else if (leg.type === 'dribble') {
                     const ball = root.querySelector('.rp-ball');
                     ball.classList.remove('is-pass', 'is-arc', 'is-instant');
                     ball.classList.add('is-dribble');
                     dribbler = chip;
                 }
-                if (chip) {                                   // the carrier gets there as the ball does
-                    retarget(chip, leg.to[0], leg.to[1], leg.run);
-                    // He holds a pass he catches, unless it's the shot itself (catch and shoot).
-                    if (leg.pass && n < way.legs.length - 1) setTimeout(() => { if (ticket === showTicket) dribbler = chip; }, leg.run);
-                    chip.classList.add('has-ball');
-                    if (lastLeg[leg.pid] === n && e.tp && e.tp[leg.pid] && n < way.legs.length - 1) {
-                        // He keeps the ball (dribbling in place) until the pass actually leaves his
-                        // hands, i.e. after the receiver has got there; then back to his own spot.
-                        const next = way.legs[n + 1];
-                        setTimeout(() => {
-                            if (ticket !== showTicket) return;
-                            chip.classList.remove('has-ball');
-                            retarget(chip, e.tp[leg.pid][0] / 2, e.tp[leg.pid][1] / 2, 700);
-                        }, leg.run + (next ? next.wait + Math.round(next.ms * 0.3) : 0));
-                    }
+                if (!chip) return;
+                if (leg.type === 'dribble' || chip.dataset.goal !== key(leg.to)) retarget(chip, leg.to[0], leg.to[1], leg.run);
+                chip.dataset.goal = key(leg.to);
+                const catchAndShoot = e.k === 'shot' && n === way.legs.length - 1;
+                if (leg.type === 'dribble') chip.classList.add('has-ball');
+                else if (!catchAndShoot) setTimeout(() => { if (ticket === showTicket) { dribbler = chip; chip.classList.add('has-ball'); } }, leg.run);
+                // Once he gives the ball up he heads straight for where he's needed next.
+                const next = way.legs[n + 1];
+                if (next && next.pid !== leg.pid) {
+                    const release = next.start + next.wait;
+                    const later = way.legs.findIndex((l, m) => m > n + 1 && l.pid === leg.pid);
+                    setTimeout(() => {
+                        if (ticket !== showTicket) return;
+                        chip.classList.remove('has-ball');
+                        if (later >= 0) {
+                            const L = way.legs[later];
+                            retarget(chip, L.to[0], L.to[1], Math.max(400, L.start + L.run - release));
+                            chip.dataset.goal = key(L.to);
+                        } else if (e.tp && e.tp[leg.pid]) {
+                            const t = [e.tp[leg.pid][0] / 2, e.tp[leg.pid][1] / 2];
+                            retarget(chip, t[0], t[1], Math.max(700, runTime(Math.hypot(t[0] - leg.to[0], t[1] - leg.to[1]))));
+                            chip.dataset.goal = key(t);
+                        }
+                    }, release - leg.start);
                 }
             }, leg.start));
             setTimeout(() => { if (ticket === showTicket) { dribbler = null; animate(e, prev, Math.max(0.6, dur - way.ms / 1000)); } }, way.ms);
