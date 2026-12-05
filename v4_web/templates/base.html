@@ -39,7 +39,7 @@
     <link rel="preload" href="{{ url_for('static', path='vendor/fonts/Inter-400-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ url_for('static', path='vendor/fonts/fonts.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='tailwind.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', path='theme.css') }}?v=20261205-4">
+    <link rel="stylesheet" href="{{ url_for('static', path='theme.css') }}?v=20261205-5">
     <link rel="stylesheet" href="{{ url_for('static', path='vendor/tabler/tabler-icons-subset.css') }}?v={{ asset_version('vendor/tabler/tabler-icons-subset.css') if asset_version is defined else '1' }}">
     <style>
         /* ── NBA theme (official red / blue / white) ──────────── */
@@ -214,26 +214,6 @@
         <a href="/nba/history" class="nav-item" data-page="nba-history"><span class="nav-icon"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="nav-label">Prediction history</span></a>
         <a href="/nba/teams"   class="nav-item" data-page="nba-teams">  <span class="nav-icon"><i class="ti ti-users-group" aria-hidden="true"></i></span><span class="nav-label">Teams</span></a>
 
-        <div class="nav-dropdown">
-            <button type="button" class="nav-dropdown-trigger" aria-haspopup="true">
-                <span class="nav-icon"><i class="ti ti-sitemap" aria-hidden="true"></i></span>
-                <span class="nav-label">Conferences</span>
-            </button>
-            <div class="nav-dropdown-menu" role="menu">
-                <a href="/nba/teams#East" class="nav-dropdown-item" role="menuitem">
-                    <span class="league-nav-dot" style="background:#1D428A"></span>
-                    Eastern
-                </a>
-                <a href="/nba/teams#West" class="nav-dropdown-item" role="menuitem">
-                    <span class="league-nav-dot" style="background:#C8102E"></span>
-                    Western
-                </a>
-            </div>
-        </div>
-
-        <div class="nav-section-label">Coming later</div>
-        <span class="nav-item" style="opacity:0.35;cursor:default"><span class="nav-icon"><i class="ti ti-list-numbers" aria-hidden="true"></i></span><span class="nav-label">Standings · Layer 2</span></span>
-        <span class="nav-item" style="opacity:0.35;cursor:default"><span class="nav-icon"><i class="ti ti-tournament" aria-hidden="true"></i></span><span class="nav-label">Playoffs · Layer 3</span></span>
     {% else %}
         <a href="/"       class="nav-item" data-page="home">    <span class="nav-icon"><i class="ti ti-layout-dashboard" aria-hidden="true"></i></span><span class="nav-label">Hub</span></a>
         <a href="/match?league={{ league|default('pl') }}" class="nav-item" data-page="match"><span class="nav-icon"><i class="ti ti-ball-football" aria-hidden="true"></i></span><span class="nav-label">Match dashboard</span></a>

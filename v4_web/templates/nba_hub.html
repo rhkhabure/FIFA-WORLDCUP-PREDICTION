@@ -16,18 +16,12 @@
 {% block content %}
 <main class="hb-page nb-page">
 
-  <header class="hb-header">
+  <header class="hb-header nb-head">
     <div>
-      <h1 class="hb-title">NBA hub</h1>
-      <p class="hb-sub">{{ now_eat }} · all times EAT · pre-game odds from our Elo model, live odds from our live model</p>
+      <p class="nb-head-kicker"><span class="nb-pill"><i class="ti ti-ball-basketball" aria-hidden="true"></i>NBA · 2026-27</span><span class="nb-head-date">{{ now_eat }} · all times EAT</span></p>
+      <h1 class="hb-title nb-head-title">NBA hub</h1>
+      <p class="hb-sub nb-head-sub">Live scores, tonight's slate with our picks, last night's results, the night in shots, power rankings, league leaders and the standings. Pre-game odds come from our Elo ratings; in-game odds from our live model.</p>
     </div>
-    {% if pre %}
-    <a class="hb-next nb-next" href="/nba/match?game_id={{ pre[0].game_id }}">
-      <span class="hb-next-label">Next tip-off</span>
-      <strong>{{ pre[0].away_tricode }} @ {{ pre[0].home_tricode }}</strong>
-      <span>{{ pre[0].tip_off_eat }}</span>
-    </a>
-    {% endif %}
   </header>
 
   <!-- Five loud headline tiles (round 3, 2026-12-04): flat poster colours, hard shadows, watermarks;
@@ -181,7 +175,7 @@
 
   <!-- Last night -->
   {% if finals %}
-  <section class="pp-card" aria-labelledby="nb-last">
+  <section class="pp-card nb-dark" style="--acc:#00b86b" aria-labelledby="nb-last">
     <h2 id="nb-last" class="pp-section-title"><i class="ti ti-list-check" aria-hidden="true"></i>{{ finals_label }}: results and our calls
       {% if night.called %}<span class="hb-score-chip">{{ night.right }}/{{ night.called }} right</span>{% endif %}</h2>
     {% if night.upset %}{% set u = night.upset %}
@@ -303,7 +297,7 @@
 
   <div class="nb-row">
     <!-- Power rankings -->
-    <section class="pp-card" aria-labelledby="nb-power">
+    <section class="pp-card nb-dark" style="--acc:#2f6bff" aria-labelledby="nb-power">
       <h2 id="nb-power" class="pp-section-title"><i class="ti ti-chart-bar" aria-hidden="true"></i>Power rankings · our Elo</h2>
       <ol class="nb-power">
         {% for r in power %}
@@ -324,7 +318,7 @@
     </section>
 
     <!-- League leaders -->
-    <section class="pp-card" aria-labelledby="nb-leaders">
+    <section class="pp-card nb-dark" style="--acc:#ff1f4b" aria-labelledby="nb-leaders">
       <h2 id="nb-leaders" class="pp-section-title"><i class="ti ti-trophy" aria-hidden="true"></i>League leaders</h2>
       {% if leaders %}
       <div class="nb-leaders">
@@ -351,7 +345,7 @@
   <!-- Standings side by side -->
   <section class="nb-standings" aria-label="Conference standings">
     {% for conf in ("East", "West") %}
-    <div class="pp-card">
+    <div class="pp-card nb-dark" style="--acc:{{ '#1d428a' if conf == 'East' else '#c8102e' }}">
       <h2 class="pp-section-title"><i class="ti ti-list-numbers" aria-hidden="true"></i>{{ conf }}ern Conference</h2>
       <div class="pp-table-wrap">
         <table class="pp-table nb-table">

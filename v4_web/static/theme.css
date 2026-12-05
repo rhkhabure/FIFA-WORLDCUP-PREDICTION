@@ -3820,3 +3820,56 @@ th.nm-bx-name { align-items: center; display: flex; gap: 8px; min-width: 170px; 
 .np-fav b { font-size: 20px; font-weight: 950; }
 .np-fav small { font: 700 11px var(--font-mono, monospace); }
 .np-fav .nt-br-label { color: inherit; opacity: .75; }
+
+/* ── NBA hub lower half in the poster theme (2026-12-05) ───────────────────── */
+.nb-head-kicker { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 6px; }
+.nb-head-kicker .nb-pill { background: #fde047; color: #0f172a; }
+.nb-head-kicker .nb-pill .ti { color: #0f172a; }
+.nb-head-date { color: var(--text-muted); font: 800 12px var(--font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; }
+.nb-head-title { font-size: clamp(36px, 4.4vw, 60px); letter-spacing: -.03em; text-shadow: 4px 4px 0 #fde047; }
+.nb-head-sub { max-width: 920px; }
+.nb-page .nb-dark { --surface: #0f172a; --surface-2: rgba(255,255,255,.07); --border: rgba(255,255,255,.13); --text-muted: rgba(255,255,255,.62);
+                    --text-primary: #fff; background: #0f172a !important; border: 3px solid #0f172a !important; border-radius: 22px !important;
+                    box-shadow: 8px 8px 0 var(--acc, #fde047) !important; color: #fff; isolation: isolate; position: relative; }
+.nb-page .nb-dark::before { background-image: radial-gradient(circle, rgba(255,255,255,.13) 1.6px, transparent 1.8px); background-size: 12px 12px; border-radius: 20px;
+                            content: ""; inset: 0; mask-image: linear-gradient(200deg, #000 6%, transparent 40%); -webkit-mask-image: linear-gradient(200deg, #000 6%, transparent 40%);
+                            pointer-events: none; position: absolute; z-index: -1; }
+.nb-page .nb-dark .pp-section-title { align-items: center; background: #fde047; border-radius: 99px; color: #0f172a; display: inline-flex; font: 900 12px var(--font-mono, monospace);
+                                      gap: 7px; letter-spacing: .12em; padding: 6px 14px; text-transform: uppercase; }
+.nb-page .nb-dark .pp-section-title .ti { color: #0f172a; }
+.nb-page .nb-dark .pp-note, .nb-page .nb-dark .pp-empty, .nb-page .nb-dark .pp-sub { color: rgba(255,255,255,.62); }
+.nb-page .nb-dark a { color: #fff; }
+.nb-page .nb-dark .hb-score-chip { background: #16a34a; color: #fff; }
+/* results and calls */
+.nb-page .nb-dark .nb-call-col { background: rgba(255,255,255,.05) !important; border: 2px solid rgba(255,255,255,.12) !important; color: #fff; }
+.nb-page .nb-dark .nb-call-right { border-color: #16a34a !important; box-shadow: inset 0 4px 0 #16a34a; }
+.nb-page .nb-dark .nb-call-wrong { border-color: #dc2626 !important; box-shadow: inset 0 4px 0 #dc2626; }
+.nb-page .nb-dark .nb-call-head { color: #fff; }
+.nb-page .nb-dark .nb-final { background: rgba(255,255,255,.07) !important; border-color: rgba(255,255,255,.15) !important; color: #fff; }
+.nb-page .nb-dark .nb-final:hover { border-color: #fde047 !important; }
+.nb-page .nb-dark .nb-line th, .nb-page .nb-dark .nb-line td { color: rgba(255,255,255,.85); }
+.nb-page .nb-dark .nb-line tr.nb-won th, .nb-page .nb-dark .nb-line tr.nb-won td { color: #fde047; }
+.nb-page .nb-dark .nb-final-foot { color: rgba(255,255,255,.65); }
+/* power rankings */
+.nb-page .nb-dark .nb-power li { border-color: rgba(255,255,255,.08); }
+.nb-page .nb-dark .nb-power li:nth-child(-n+3) .nb-rank { background: #fde047; color: #0f172a; }
+.nb-page .nb-dark .nb-rank { background: rgba(255,255,255,.1); border-radius: 6px; color: #fff; }
+.nb-page .nb-dark .nb-elo-bar { background: rgba(255,255,255,.1); }
+.nb-page .nb-dark .nb-elo-bar span { background: linear-gradient(90deg, #2f6bff, #fde047); }
+.nb-page .nb-dark .nb-power b { color: #fde047; }
+.nb-page .nb-dark .nb-power small { color: rgba(255,255,255,.6); }
+/* leaders */
+.nb-page .nb-dark .nb-leader-cat h3 { background: #ff1f4b; border-radius: 99px; color: #fff; display: inline-block; font: 900 11px var(--font-mono, monospace); letter-spacing: .1em; padding: 3px 10px; }
+.nb-page .nb-dark .nb-leaders li { border-color: rgba(255,255,255,.08); }
+.nb-page .nb-dark .nb-leaders li b { color: #fde047; }
+.nb-page .nb-dark .nb-lead-top { background: rgba(253,224,71,.12); border-radius: 10px; }
+.nb-page .nb-dark .nb-lead-name small { color: rgba(255,255,255,.6); }
+.nb-page .nb-dark .nb-leaders img { background: #fff; }
+/* standings */
+.nb-page .nb-dark .pp-table thead th { background: rgba(255,255,255,.06); color: rgba(255,255,255,.65); }
+.nb-page .nb-dark .pp-table td, .nb-page .nb-dark .pp-table th { border-color: rgba(255,255,255,.08); color: #fff; }
+.nb-page .nb-dark .pp-table tbody tr:hover td { background: rgba(253,224,71,.08); }
+.nb-page .nb-dark .pp-table-team { color: #fff; }
+.nb-page .nb-dark .nb-w { color: #4ade80 !important; }
+.nb-page .nb-dark .nb-l { color: #fb7185 !important; }
+.nb-page .nb-dark .nb-zones span { color: rgba(255,255,255,.7); }
