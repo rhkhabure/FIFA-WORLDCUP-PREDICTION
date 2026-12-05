@@ -1,6 +1,6 @@
 # Court replay, movement v2: plan (and reuse for football)
 
-Status: **draft, waiting for the owner's approval (2026-12-05)**.
+Status: **direction approved (2026-12-05)**; the player logic is specified first in `docs/REPLAY_PLAYER_LOGIC.md`, then built.
 
 ## 1. Where we are
 
@@ -110,3 +110,10 @@ So a football replay is honestly a **"key moments on the pitch"** replay: each f
 - **M1 — The 2015–16 tracking data.** It was published for public use in 2015–16 and is widely mirrored for research. Its terms today aren't clearly stated. Recommended: use it **offline only**, to derive aggregate templates, never ship or show the raw data, and credit "movement patterns learned from 2015–16 NBA tracking data". Or, if you'd rather avoid any doubt, skip V1 and do V3–V5 on rules alone (less realistic).
 - **M2 — Shared engine now?** Split into core and adapters as part of this work (recommended; it costs a little now and saves a rebuild for football), or keep NBA-only and split later.
 - **M3 — Football scope, later:** the "key moments on the pitch" replay described above (recommended), or wait until a richer football data source is available.
+
+## 6. Owner decisions (2026-12-05)
+
+- **M1:** Use the 2015–16 tracking data **offline only**, to build templates. **Also** keep our own rulebook for common, known interactions, written from what the play-by-play says and basic coaching practice (`docs/REPLAY_PLAYER_LOGIC.md`).
+- **M2:** Split into a shared core **later**, once the NBA version is set up and running.
+- **M3:** Football waits for richer football data.
+- **Next:** plan the players' logic in full before any code (owner: "first need to plan out our logic of the players for the replay before we begin to code it out").
