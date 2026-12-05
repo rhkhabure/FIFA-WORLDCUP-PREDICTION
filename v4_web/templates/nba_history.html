@@ -222,7 +222,7 @@
   </section>
 
   {% if unverified %}
-  <details class="pp-card nh-old">
+  <details class="pp-card nb-dark nh-old" style="--acc:#64748b">
     <summary><i class="ti ti-archive" aria-hidden="true"></i><b>{{ unverified|length }} older picks, not counted</b><span>Saved before we recorded when each pick was made, so we can't prove they came before tip-off.</span></summary>
     <ul class="nh-old-list">
       {% for g in unverified %}

@@ -4038,3 +4038,43 @@ th.nm-bx-name { align-items: center; display: flex; gap: 8px; min-width: 170px; 
 .nh-weeks .nh-wk-bar span { background: hsl(var(--hue) 78% 50%); border-top: 3px solid #0f172a; display: block; width: 100%; }
 .nh-weeks b { font: 950 15px var(--font-mono, monospace); }
 .nh-weeks small { color: rgba(255,255,255,.6); font: 700 10px var(--font-mono, monospace); text-align: center; }
+
+/* ── NBA shell in the poster theme: top bar and footer (2026-12-05) ───── */
+[data-league="nba"] #sidebar { background: #0f172a; border-bottom: 4px solid #fde047; box-shadow: 0 5px 0 #0f172a; isolation: isolate; }
+[data-league="nba"] #sidebar::before { /* halftone corners */
+  background-image: radial-gradient(circle, rgba(253,224,71,.22) 1.5px, transparent 1.7px); background-size: 11px 11px; content: ""; inset: 0;
+  mask-image: linear-gradient(90deg, #000 0, transparent 22%, transparent 70%, #000 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0, transparent 22%, transparent 70%, #000 100%); pointer-events: none; position: absolute; z-index: -1; }
+[data-league="nba"] .broadcast-header { border-bottom: 2px solid rgba(255,255,255,.08); }
+[data-league="nba"] .broadcast-brand .sidebar-wordmark { font: 950 16px var(--font-sans); letter-spacing: .02em; text-shadow: 3px 3px 0 #2f6bff; }
+[data-league="nba"] .broadcast-header .sport-toggle-wrap { border-left: 2px solid rgba(255,255,255,.16); }
+[data-league="nba"] .broadcast-header .sport-labels a { font-family: var(--font-mono); font-weight: 900; letter-spacing: .12em; }
+[data-league="nba"] .broadcast-header .sport-labels a.on { color: #fde047; }
+[data-league="nba"] .page-identity-logo { border: 3px solid #0f172a; border-radius: 12px; box-shadow: 4px 4px 0 #fde047; height: 44px; object-position: center; padding: 4px; width: 44px; }
+[data-league="nba"] .page-identity-kicker { color: #fde047; font-weight: 900; }
+[data-league="nba"] .page-identity-title { font: 900 15px var(--font-sans); }
+[data-league="nba"] .broadcast-context .topbar-date { background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.14); border-radius: 99px;
+  color: #fff; font: 800 11px var(--font-mono); letter-spacing: .06em; padding: 5px 12px; }
+[data-league="nba"] .live-badge { background: #ff1f4b; border: 2px solid #0f172a; border-radius: 99px; box-shadow: 3px 3px 0 #fde047; color: #fff; font-weight: 900; }
+[data-league="nba"] #sidebar > nav { gap: 8px; padding: 9px 16px 11px !important; }
+[data-league="nba"] #sidebar > nav .nav-item { border: 2px solid transparent; border-radius: 99px; color: rgba(255,255,255,.82); font-weight: 800;
+  min-height: 38px; padding: 7px 15px; transition: background .15s, transform .15s, box-shadow .15s; }
+[data-league="nba"] #sidebar > nav .nav-item:hover { background: rgba(255,255,255,.1); color: #fff; }
+[data-league="nba"] #sidebar > nav .nav-item.active { background: #fde047; border-color: #0f172a; box-shadow: 3px 3px 0 #2f6bff; color: #0f172a; transform: translate(-1px, -1px); }
+[data-league="nba"] #sidebar > nav .nav-item.active .nav-icon, [data-league="nba"] #sidebar > nav .nav-item.active .ti { color: #0f172a; }
+
+[data-league="nba"] .site-footer { background: #0f172a; border: 3px solid #0f172a; border-radius: 22px; box-shadow: 8px 8px 0 #fde047; color: rgba(255,255,255,.78);
+  isolation: isolate; margin: 40px 8px 12px 0; overflow: hidden; padding: 22px 24px 20px; position: relative; }
+[data-league="nba"] .site-footer::before { background-image: radial-gradient(circle, rgba(255,255,255,.13) 1.6px, transparent 1.8px); background-size: 12px 12px; content: "";
+  inset: 0; mask-image: linear-gradient(200deg, #000 6%, transparent 45%); -webkit-mask-image: linear-gradient(200deg, #000 6%, transparent 45%); pointer-events: none;
+  position: absolute; z-index: -1; }
+[data-league="nba"] .site-footer > p:first-child { margin: 0; max-width: 980px; }
+[data-league="nba"] .site-footer > p:first-child strong { background: #fde047; border-radius: 99px; color: #0f172a; display: inline-block; font: 900 11px var(--font-mono);
+  letter-spacing: .12em; margin-right: 6px; padding: 3px 10px; text-transform: uppercase; }
+[data-league="nba"] .site-footer a { color: #fff; }
+[data-league="nba"] .site-footer-links { gap: 8px; margin-top: 16px; }
+[data-league="nba"] .site-footer-links a { background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.14); border-radius: 99px; font: 800 12px var(--font-mono);
+  padding: 5px 12px; text-decoration: none; }
+[data-league="nba"] .site-footer-links a:hover { background: #fde047; border-color: #0f172a; color: #0f172a; }
+[data-league="nba"] .site-footer-copyright { color: rgba(255,255,255,.6); margin-top: 16px; }
+[data-league="nba"] .site-footer-meta { background: #2f6bff; border-radius: 99px; color: #fff; display: inline-block; font-weight: 900; margin-top: 8px; padding: 3px 10px; }
