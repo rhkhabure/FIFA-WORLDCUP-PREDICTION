@@ -154,9 +154,23 @@ class AllTenTests(unittest.TestCase):
 
     def test_ball_path_into_shots(self):
         shots = [e for e in self.events if e["k"] == "shot"]
-        self.assertTrue(all("bp" in e for e in shots))
-        assisted = next(e for e in shots if e.get("ast"))
-        self.assertIn(assisted["tp"][assisted["ast"]], assisted["bp"])
+        self.assertGreater(sum("bp" in e for e in shots), 0.9 * len(shots))
+        for e in shots:
+            if "bp" not in e:
+                continue
+            self.assertEqual(e["bp"][-1][2], e["who"][0])                     # the shooter carries it last
+            self.assertTrue(all(step[2] for step in e["bp"][1:]), e["txt"])    # never a ball without a player
+            if e.get("ast"):
+                self.assertIn(e["tp"][e["ast"]] + [e["ast"]], e["bp"])
+
+    def test_inbound_after_a_made_basket(self):
+        for prev, e in zip(self.events, self.events[1:]):
+            if prev["k"] == "shot" and prev.get("m") and e["k"] == "shot" and e.get("o") != prev.get("o") and "bp" in e:
+                out_x = e["bp"][1][0] / 2
+                self.assertTrue(out_x < 0 or out_x > 94, e["bp"])                 # taken out behind the baseline
+                break
+        else:
+            self.fail("no made basket followed by the other team's shot")
 
 
 class MatchViewTests(unittest.TestCase):

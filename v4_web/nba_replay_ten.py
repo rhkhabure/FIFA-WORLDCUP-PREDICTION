@@ -147,6 +147,7 @@ def scenes(replay: dict) -> None:
     pos: dict = {}
     held = None
     ball = (47.0, 25.0)
+    holder, restart = None, None
     for ev in replay.get("events") or []:
         if ev.get("on"):
             on = ev["on"]
@@ -209,31 +210,96 @@ def scenes(replay: dict) -> None:
                     new[pid] = pos.get(pid) or HUDDLE[side]
         new = {pid: clamp(p) for pid, p in new.items() if pid in on.get("away", []) + on.get("home", [])}
 
-        # The ball's path into the play.
-        if k == "shot" and spot and o and actor:
-            handler = next(iter(_guard_first(on.get(o, []), players)), None)
-            path = [ball]
-            if handler and handler != actor and handler in new and ev.get("ast") != handler:
-                path.append(new[handler])
-            if ev.get("ast") and ev["ast"] in new:
-                path.append(new[ev["ast"]])
-            path.append(spot)
-            ev["bp"] = [[round(x * 2), round(y * 2)] for x, y in _dedupe(path)]
-            ball = rim(o) if ev.get("m") else toward(rim(o), spot, 0.25)
-        elif k == "to" and spot:
-            ev["bp"] = [[round(x * 2), round(y * 2)] for x, y in _dedupe([ball, spot])]
-            ball = new.get(ev.get("stl")) or spot
+        # The ball's path into the play, each step with the player carrying it
+        # (owner feedback 2026-12-05: no ball without a player, inbounds after baskets).
+        if k in ("shot", "to") and o and (spot or k == "shot"):
+            path = _carry(ev, o, on, players, new, ball, holder, restart, actor, spot)
+            if len(path) > 1:
+                ev["bp"] = [[round(x * 2), round(y * 2), pid or ""] for x, y, pid in path]
         elif k == "reb" and spot:
-            ball = spot
-        elif k == "ft" and actor in new:
-            ball = rim(o) if o else ball
+            ev["bp"] = [[round(ball[0] * 2), round(ball[1] * 2), ""], [round(spot[0] * 2), round(spot[1] * 2), actor or ""]]
+
+        # Where the ball is after the play, who has it, and how play restarts.
+        if k == "shot" and o:
+            if ev.get("m"):
+                ball, holder, restart = court(-0.5, 25, o), None, ("inbound", other(o))     # through the net; the other team inbounds
+            else:
+                ball, holder, restart = toward(rim(o), spot or rim(o), 0.25), None, None
+        elif k == "ft" and o:
+            last = (ev.get("ftn") or "1 of 1").split(" of ")
+            if ev.get("m") and last[0] == last[-1]:
+                ball, holder, restart = court(-0.5, 25, o), None, ("inbound", other(o))
+            else:
+                ball, holder, restart = rim(o), None, None
+        elif k == "reb" and spot:
+            ball, holder = spot, actor
+            restart = ("outlet", other(o)) if ev.get("d") == "def" and actor else None
+        elif k == "to":
+            if ev.get("stl"):
+                holder = ev["stl"]
+                ball = new.get(holder, spot or ball)
+                restart = ("steal", other(o))
+            else:
+                ball, holder, restart = spot or ball, None, ("sideline", other(o))
         elif k == "jump":
-            ball = (47.0, 25.0)
+            ball, holder, restart = (47.0, 25.0), ev.get("gain"), None
 
         ev["tp"] = {pid: [round(x * 2), round(y * 2)] for pid, (x, y) in new.items()}
         ev["o"] = o
         pos = new
         held = o
+
+
+def _carry(ev, o, on, players, new, ball, holder, restart, actor, spot) -> list:
+    """The ball's way into a shot or turnover as (x, y, carrier) steps:
+    the restart (inbound, outlet, steal), the bring-up, the assist, the play."""
+    own = on.get(o, [])
+    by_pos = _guard_first(own, players)
+    pg = by_pos[0] if by_pos else None
+    big = by_pos[-1] if by_pos else None
+    defending = other(o)                                     # the basket the attack starts from
+    steps = [(ball[0], ball[1], holder if holder in own else None)]
+    entry = court(34, 18 if (pg and new.get(pg, (0, 25))[1] < 25) else 32, o)
+
+    if restart and restart[1] == o and restart[0] in ("inbound", "sideline"):
+        if restart[0] == "inbound":
+            out_spot = court(-1.5, 21, defending)                # behind the baseline the other team scored on
+            catch = court(13, 13, defending)
+        else:
+            out_spot = (min(max(ball[0], 6), 88), -1.5 if ball[1] < 25 else 51.5)   # from the nearer sideline
+            catch = toward(out_spot, (47, 25), 0.25)
+        inbounder = big if big != pg else (by_pos[1] if len(by_pos) > 1 else None)
+        steps.append((out_spot[0], out_spot[1], inbounder))
+        steps.append((catch[0], catch[1], pg))
+        steps.append((entry[0], entry[1], pg))
+        holder = pg
+    elif restart and restart[1] == o and restart[0] == "outlet" and holder in own:
+        outlet = court(24, 6 if ball[1] > 25 else 44, defending)
+        if pg and pg != holder:
+            steps.append((outlet[0], outlet[1], pg))
+        steps.append((entry[0], entry[1], pg or holder))
+        holder = pg or holder
+    elif restart and restart[1] == o and restart[0] == "steal" and holder in own:
+        steps.append((entry[0], entry[1], holder))
+    elif holder not in own and pg in new:
+        steps.append((new[pg][0], new[pg][1], pg))                 # whoever has it, the handler sets up
+        holder = pg
+
+    ast = ev.get("ast")
+    if ast and ast in new:
+        steps.append((new[ast][0], new[ast][1], ast))
+    target = spot or (new.get(actor) if actor else None)
+    if target and actor:
+        steps.append((target[0], target[1], actor))
+    return _dedupe_steps(steps)
+
+
+def _dedupe_steps(steps):
+    out = []
+    for s in steps:
+        if not out or dist(out[-1][:2], s[:2]) > 1.5 or out[-1][2] != s[2]:
+            out.append(s)
+    return out
 
 
 def _dedupe(path):

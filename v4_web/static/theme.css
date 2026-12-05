@@ -4303,7 +4303,17 @@ th.nm-bx-name { align-items: center; display: flex; gap: 8px; min-width: 170px; 
 .rp-tchip { --tc: #64748b; height: 30px; margin: -15px 0 0 -15px; opacity: .55; position: absolute; width: 30px; }
 .rp-tchip img, .rp-tchip span { background: #fff; border: 3px solid var(--tc); border-radius: 50%; display: block; height: 100%; object-fit: cover; object-position: top; width: 100%; }
 .rp-tchip span { color: #0f172a; font: 900 11px/24px var(--font-mono, monospace); text-align: center; }
-.rp-tchip.is-actor { opacity: 0; }
+.rp-tchip.has-ball { opacity: .95; z-index: 2; }
+.rp-tchip.is-lit { height: 46px; margin: -23px 0 0 -23px; opacity: 1; width: 46px; z-index: 3; }
+.rp-tchip.is-lit img, .rp-tchip.is-lit span:not(.rp-tlabel) { box-shadow: 0 0 0 3px #fde047, 3px 3px 0 #0f172a; }
+.rp-tlabel { align-items: center; display: flex; flex-direction: column; left: 50%; position: absolute; top: 100%; transform: translateX(-50%); white-space: nowrap; }
+.rp-tchip .rp-tlabel { background: none; border: 0; height: auto; width: auto; }
+.rp-tlabel em { background: #0f172a; border-radius: 99px; color: #fff; font: 800 11px var(--font-sans); font-style: normal; padding: 1px 7px; }
+.rp-tlabel b { background: #fde047; border: 2px solid #0f172a; border-radius: 99px; color: #0f172a; font: 900 10px var(--font-mono, monospace); margin-top: 2px; padding: 0 6px; }
+.rp-ball.is-pass svg { animation: rp-pass var(--arc-ms, 400ms) ease-in-out; }
+@keyframes rp-pass { 50% { transform: translateY(-9px) scale(1.12) rotate(180deg); } }
+.rp-ball.is-dribble svg { animation: rp-dribble .32s ease-in-out infinite; }
+@keyframes rp-dribble { 0%, 100% { transform: translate(7px, -6px) scale(1); } 50% { transform: translate(7px, 4px) scale(.85); } }
 .rp-mode small { font-size: 10px; opacity: .75; }
 @media (max-width: 700px) { .rp-tchip { height: 20px; margin: -10px 0 0 -10px; width: 20px; } .rp-tchip img, .rp-tchip span { border-width: 2px; } .rp-mode button { padding: 6px 8px; } }
 

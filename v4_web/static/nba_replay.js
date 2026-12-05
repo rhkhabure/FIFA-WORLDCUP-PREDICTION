@@ -383,8 +383,8 @@
         if (!ten || !e.tp) { box.innerHTML = ''; return; }
         const keep = new Set(Object.keys(e.tp));
         box.querySelectorAll('.rp-tchip').forEach(n => { if (!keep.has(n.dataset.id)) n.remove(); });
-        const actors = new Set([...(e.who || []), e.ast, e.stl, e.blk].filter(Boolean));
-        const moveMs = Math.max(200, Math.min(dur * 1000 * 0.55, 2600));
+        box.querySelectorAll('.rp-tchip').forEach(n => { n.classList.remove('is-lit', 'has-ball'); n.querySelectorAll('.rp-tlabel').forEach(x => x.remove()); });
+        const moveMs = Math.max(200, dur);
         for (const [id, xy] of Object.entries(e.tp)) {
             let n = box.querySelector(`.rp-tchip[data-id="${CSS.escape(id)}"]`);
             const p = player(id) || {};
@@ -401,7 +401,6 @@
             }
             n.style.transition = dur ? `left ${moveMs}ms ease-in-out, top ${moveMs}ms ease-in-out, opacity .3s` : 'none';
             place(n, xy[0] / 2, xy[1] / 2);
-            n.classList.toggle('is-actor', actors.has(id) && ['shot', 'ft', 'reb', 'to', 'foul', 'violation'].includes(e.k));
         }
     }
     function drawNote() {
@@ -421,6 +420,14 @@
         root.querySelector('.rp-stage').classList.remove('is-dim', 'is-shake');
     }
     function courtChip(id, x, y, side, tag) {
+        const own = ten && root.querySelector(`.rp-tchip[data-id="${CSS.escape(String(id))}"]`);
+        if (own) {
+            const p = player(id) || {};
+            own.classList.add('is-lit');
+            own.querySelectorAll('.rp-tlabel').forEach(n => n.remove());
+            own.insertAdjacentHTML('beforeend', `<span class="rp-tlabel"><em>${esc(p.n || '')}</em>${tag ? `<b>${esc(tag)}</b>` : ''}</span>`);
+            return own;
+        }
         const layer = root.querySelector('.rp-layer');
         const node = h('div', 'rp-onchip');
         node.innerHTML = chipHtml(id, side) + (tag ? `<span class="rp-tag">${esc(tag)}</span>` : '');
@@ -435,10 +442,41 @@
         fx.append(n);
         return n;
     }
-    function moveBall(x, y, instant) {
+    function moveBall(x, y, instant, ms, kind) {
         const ball = root.querySelector('.rp-ball');
         ball.classList.toggle('is-instant', !!instant || REDUCED);
+        ball.classList.remove('is-dribble', 'is-pass', 'is-arc');
+        ball.style.transition = ms && !instant ? `left ${ms}ms ${kind === 'pass' ? 'linear' : 'ease-in-out'}, top ${ms}ms ${kind === 'pass' ? 'linear' : 'ease-in-out'}` : '';
+        if (kind) { void ball.offsetWidth; ball.style.setProperty('--arc-ms', `${ms}ms`); ball.classList.add(kind === 'pass' ? 'is-pass' : 'is-dribble'); }
         place(ball, x, y);
+    }
+    // The ball's way into a play as legs: a pass when the carrier changes, a dribble when he keeps it.
+    function legsOf(e) {
+        if (!ten || !e.bp || e.bp.length < 2 || REDUCED) return { legs: [], ms: 0 };
+        const pace = speed === 'quick' ? 0.8 : 1;
+        const prevScene = (events[events.indexOf(e) - 1] || {}).tp || {};
+        const at = {};                                   // where each carrier is before his leg
+        const legs = [];
+        let total = 0;
+        for (let k = 1; k < e.bp.length; k++) {
+            const a = e.bp[k - 1], b = e.bp[k];
+            const to = [b[0] / 2, b[1] / 2];
+            const d = Math.hypot(to[0] - a[0] / 2, to[1] - a[1] / 2);
+            const pass = b[2] !== a[2];
+            let ms = Math.round((pass ? 260 + d * 14 : 250 + d * 55) * pace);
+            // A pass waits for its receiver to get there (the ball sits, e.g. under the rim).
+            let run = ms, wait = 0;
+            if (pass && b[2]) {
+                const from = at[b[2]] || (prevScene[b[2]] ? [prevScene[b[2]][0] / 2, prevScene[b[2]][1] / 2] : null);
+                if (from) run = Math.round((250 + Math.hypot(to[0] - from[0], to[1] - from[1]) * 40) * pace);
+                wait = Math.max(0, Math.min(run - ms, 1800));
+                run = ms + wait;
+            }
+            legs.push({ to, pid: b[2], pass, ms, wait, run, start: total });
+            if (b[2]) at[b[2]] = to;
+            total += ms + wait;
+        }
+        return { legs, ms: total };
     }
     function arcBall(fromX, fromY, toX, toY, ms, after) {
         const ball = root.querySelector('.rp-ball');
@@ -633,8 +671,8 @@
     function slotFor(i) {
         const e = events[i], next = events[i + 1];
         let quick = quickDur(e);
-        if (ten && e.bp) quick += 0.25 * e.bp.length;                       // the ball's way into the play
-        if (ten && next && next.o && e.o && next.o !== e.o) quick += 1.2;    // time to run to the other end
+        if (ten) quick += legsOf(e).ms / 1000;                               // the ball's way into the play
+        if (ten && next && next.o && e.o && next.o !== e.o && !next.bp) quick += 1.0;   // time to run to the other end
         if (speed === 'quick' || !next) return quick;
         let gap = (next.w != null && e.w != null) ? next.w - e.w : (next.q === e.q ? e.c - next.c : 30);
         gap = Math.min(Math.max(gap, 0), 240) / speed;
@@ -651,16 +689,34 @@
         highlightFeed(e);
         root.querySelector('.rp-scrub input').value = idx;
         const dur = slotFor(idx);
-        drawTen(e, animateIt ? dur : 0);
+        const way = legsOf(e);
+        drawTen(e, animateIt ? Math.max(way.ms, Math.min(dur * 1000 * 0.5, 1400)) : 0);
         if (!animateIt) { clearFx(); if (e.x != null) moveBall(e.x, e.y, true); return; }
-        if (ten && e.bp && e.bp.length > 1 && !REDUCED) {
-            // The ball's path into the play (outlet, handler, assist), then the play itself.
+        if (way.legs.length) {
             clearFx();
-            const legs = e.bp.slice(1);
-            const legMs = 220;
             moveBall(e.bp[0][0] / 2, e.bp[0][1] / 2, true);
-            legs.forEach((pt, n) => setTimeout(() => { if (events[idx] === e) moveBall(pt[0] / 2, pt[1] / 2); }, (n + 1) * legMs));
-            setTimeout(() => { if (events[idx] === e) animate(e, prev, Math.max(0.6, dur - (legs.length + 1) * legMs / 1000)); }, (legs.length + 1) * legMs);
+            const lastLeg = {};
+            way.legs.forEach((leg, n) => { if (leg.pid) lastLeg[leg.pid] = n; });
+            way.legs.forEach((leg, n) => setTimeout(() => {
+                if (events[idx] !== e) return;
+                setTimeout(() => { if (events[idx] === e) moveBall(leg.to[0], leg.to[1], false, leg.ms, leg.pass ? 'pass' : 'dribble'); }, leg.wait);
+                const chip = leg.pid && root.querySelector(`.rp-tchip[data-id="${CSS.escape(leg.pid)}"]`);
+                if (chip) {                                   // the carrier gets there as the ball does
+                    chip.style.transition = `left ${leg.run}ms ease-in-out, top ${leg.run}ms ease-in-out`;
+                    place(chip, leg.to[0], leg.to[1]);
+                    chip.classList.add('has-ball');
+                    if (lastLeg[leg.pid] === n && e.tp && e.tp[leg.pid] && n < way.legs.length - 1) {
+                        // passed it on: back to his own spot
+                        setTimeout(() => {
+                            if (events[idx] !== e) return;
+                            chip.classList.remove('has-ball');
+                            chip.style.transition = 'left 700ms ease-in-out, top 700ms ease-in-out';
+                            place(chip, e.tp[leg.pid][0] / 2, e.tp[leg.pid][1] / 2);
+                        }, leg.run);
+                    }
+                }
+            }, leg.start));
+            setTimeout(() => { if (events[idx] === e) animate(e, prev, Math.max(0.6, dur - way.ms / 1000)); }, way.ms);
         } else animate(e, prev, dur);
     }
     function seek(i, animateIt) {
@@ -690,14 +746,14 @@
     }
     function play() {
         if (!events.length) return;
-        if (idx >= events.length - 1 && !live) show(0, true);
+        if (idx >= events.length - 1 && !live) idx = 0;
         playing = true;
         root.classList.add('is-playing');
         const pp = root.querySelector('.rp-pp');
         pp.innerHTML = '<i class="ti ti-player-pause" aria-hidden="true"></i>'; pp.setAttribute('aria-label', 'Pause');
         const big = root.querySelector('.rp-bigplay'); if (big) big.hidden = true;
+        show(idx, true);                 // the ball's way in, then the play (same as during playback)
         startSlot();
-        animate(events[idx], events[idx - 1], slotDur);
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(tick);
     }
