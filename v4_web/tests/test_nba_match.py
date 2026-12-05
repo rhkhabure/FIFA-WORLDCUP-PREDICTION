@@ -252,7 +252,7 @@ class PageRenderTests(unittest.TestCase):
         self.assertNotIn("espn_wp", html)                              # ESPN's own line is never sent
         # Court replay (NBA replay plan): the switch, the stage, its data and script.
         for needle in ('data-view="replay"', 'id="nm-replay"', "data-nm-replay", "nba_replay.js",
-                       'data-pick="MEM"', "the shot clock is our estimate"):
+                       'data-pick="MEM"', "rebound spots and the shot clock are our estimates"):
             self.assertIn(needle, html, needle)
 
     def test_pre_game_page(self):

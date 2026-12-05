@@ -29,6 +29,7 @@
     let live = root.dataset.live === '1', following = live;
     let muted = localStorage.getItem('nmReplayMute') === '1' || live;
     let built = false;
+    let ten = localStorage.getItem('nmReplayTen') === '1';     // All ten (illustrative), owner decision E1: off by default
 
     // ── Helpers ─────────────────────────────────────────────────────────
     const h = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
@@ -120,6 +121,7 @@
             svg.append(lines);
             stage.append(svg);
         }
+        stage.append(h('div', 'rp-ten'));
         stage.append(h('div', 'rp-layer'));
         const ball = h('div', 'rp-ball', `<svg viewBox="0 0 32 32" aria-hidden="true">
             <defs><radialGradient id="rp-ball-g" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffb35c"/><stop offset=".55" stop-color="#e8691c"/><stop offset="1" stop-color="#a5400c"/></radialGradient></defs>
@@ -154,6 +156,7 @@
             <button type="button" data-act="nextq" aria-label="Next quarter"><i class="ti ti-player-skip-forward" aria-hidden="true"></i></button>
           </div>
           <div class="rp-opts">
+            <div class="rp-speed rp-mode" role="group" aria-label="Who is on the court"><button type="button" data-ten="0"${ten ? '' : ' class="is-on"'}>Players in the play</button><button type="button" data-ten="1"${ten ? ' class="is-on"' : ''}>All ten <small>(illustrative)</small></button></div>
             <div class="rp-speed" role="group" aria-label="Speed">${SPEEDS.map(([v, l]) => `<button type="button" data-speed="${v}"${v === speed ? ' class="is-on"' : ''}>${l}</button>`).join('')}</div>
             <button type="button" class="rp-mute" data-act="mute"></button>
             <button type="button" class="rp-golive" data-act="golive" hidden><span class="hb-pulse" aria-hidden="true"></span>Back to live</button>
@@ -165,6 +168,15 @@
         deck.addEventListener('click', ev => {
             const b = ev.target.closest('button');
             if (!b) return;
+            if (b.dataset.ten) {
+                ten = b.dataset.ten === '1';
+                localStorage.setItem('nmReplayTen', ten ? '1' : '0');
+                deck.querySelectorAll('[data-ten]').forEach(x => x.classList.toggle('is-on', x === b));
+                root.classList.toggle('is-ten', ten);
+                drawNote();
+                show(idx, false);
+                return;
+            }
             if (b.dataset.speed) {
                 speed = b.dataset.speed === 'quick' ? 'quick' : Number(b.dataset.speed);
                 deck.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('is-on', x === b));
@@ -189,6 +201,8 @@
             else if (ev.key === 'ArrowLeft') { pause(); seek(idx - 1, true); }
         });
         root.tabIndex = 0;
+        root.classList.toggle('is-ten', ten);
+        drawNote();
         root.classList.toggle('is-live', live);   // no shot clock live (owner decision D3)
         drawMute();
     }
@@ -362,6 +376,42 @@
     }
 
     // ── Animation of one play (R3) ─────────────────────────────────────
+    // All ten (illustrative): persistent see-through chips that move between plays (plan 11, E2).
+    function drawTen(e, dur) {
+        const box = root.querySelector('.rp-ten');
+        if (!box) return;
+        if (!ten || !e.tp) { box.innerHTML = ''; return; }
+        const keep = new Set(Object.keys(e.tp));
+        box.querySelectorAll('.rp-tchip').forEach(n => { if (!keep.has(n.dataset.id)) n.remove(); });
+        const actors = new Set([...(e.who || []), e.ast, e.stl, e.blk].filter(Boolean));
+        const moveMs = Math.max(200, Math.min(dur * 1000 * 0.55, 2600));
+        for (const [id, xy] of Object.entries(e.tp)) {
+            let n = box.querySelector(`.rp-tchip[data-id="${CSS.escape(id)}"]`);
+            const p = player(id) || {};
+            if (!n) {
+                n = h('div', 'rp-tchip');
+                n.dataset.id = id;
+                n.style.setProperty('--tc', colour(p.sd));
+                n.innerHTML = p.h ? `<img src="${esc(p.h)}" alt="" loading="lazy">` : `<span>${esc(p.j || '')}</span>`;
+                n.title = `${p.f || ''} (position illustrative)`;
+                n.style.transition = 'none';
+                place(n, xy[0] / 2, xy[1] / 2);
+                box.append(n);
+                void n.offsetWidth;
+            }
+            n.style.transition = dur ? `left ${moveMs}ms ease-in-out, top ${moveMs}ms ease-in-out, opacity .3s` : 'none';
+            place(n, xy[0] / 2, xy[1] / 2);
+            n.classList.toggle('is-actor', actors.has(id) && ['shot', 'ft', 'reb', 'to', 'foul', 'violation'].includes(e.k));
+        }
+    }
+    function drawNote() {
+        const note = document.querySelector('.nm-replay-note');
+        if (!note) return;
+        note.textContent = ten
+            ? "All ten: only the player in each play is at a real spot (ESPN's). The other nine, the passes and the runs are our illustration, not tracking data; rebound spots and the shot clock are our estimates."
+            : "Replay of ESPN's play-by-play: where each play happened, who was involved and the clock are real. Movement between plays is our animation, rebound spots and the shot clock are our estimates (no feed publishes them). Tap a play in the list to jump to it.";
+    }
+
     function clearFx() {
         root.querySelector('.rp-layer').innerHTML = '';
         root.querySelector('.rp-fx').innerHTML = '';
@@ -406,6 +456,7 @@
         c.innerHTML = html;
     }
     function passFrom(e) {
+        if (ten && e.tp && e.ast && e.tp[e.ast]) return [e.tp[e.ast][0] / 2, e.tp[e.ast][1] / 2];
         // We know who passed, not from where: a sensible spot, drawn faded (plan section 2).
         const left = e.sd === 'away';
         const depth = e.th ? 30 : 26;
@@ -581,7 +632,9 @@
     }
     function slotFor(i) {
         const e = events[i], next = events[i + 1];
-        const quick = quickDur(e);
+        let quick = quickDur(e);
+        if (ten && e.bp) quick += 0.25 * e.bp.length;                       // the ball's way into the play
+        if (ten && next && next.o && e.o && next.o !== e.o) quick += 1.2;    // time to run to the other end
         if (speed === 'quick' || !next) return quick;
         let gap = (next.w != null && e.w != null) ? next.w - e.w : (next.q === e.q ? e.c - next.c : 30);
         gap = Math.min(Math.max(gap, 0), 240) / speed;
@@ -597,9 +650,23 @@
         drawCaption(e, prev);
         highlightFeed(e);
         root.querySelector('.rp-scrub input').value = idx;
-        if (animateIt) animate(e, prev, slotFor(idx)); else { clearFx(); if (e.x != null) moveBall(e.x, e.y, true); }
+        const dur = slotFor(idx);
+        drawTen(e, animateIt ? dur : 0);
+        if (!animateIt) { clearFx(); if (e.x != null) moveBall(e.x, e.y, true); return; }
+        if (ten && e.bp && e.bp.length > 1 && !REDUCED) {
+            // The ball's path into the play (outlet, handler, assist), then the play itself.
+            clearFx();
+            const legs = e.bp.slice(1);
+            const legMs = 220;
+            moveBall(e.bp[0][0] / 2, e.bp[0][1] / 2, true);
+            legs.forEach((pt, n) => setTimeout(() => { if (events[idx] === e) moveBall(pt[0] / 2, pt[1] / 2); }, (n + 1) * legMs));
+            setTimeout(() => { if (events[idx] === e) animate(e, prev, Math.max(0.6, dur - (legs.length + 1) * legMs / 1000)); }, (legs.length + 1) * legMs);
+        } else animate(e, prev, dur);
     }
-    function seek(i, animateIt) { show(i, animateIt); if (playing) startSlot(); }
+    function seek(i, animateIt) {
+        const big = root.querySelector('.rp-bigplay'); if (big) big.hidden = true;
+        show(i, animateIt); if (playing) startSlot();
+    }
     function startSlot() { slotStart = performance.now(); slotDur = slotFor(idx); }
     function tick(now) {
         if (!playing) return;

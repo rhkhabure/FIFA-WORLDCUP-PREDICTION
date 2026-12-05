@@ -119,3 +119,84 @@ On the match page, **the "Every shot" court gets a switch: Shot map / Replay**, 
   - in step with the play-by-play list: tap a play to jump there.
   Checked at 1600 px and 390 px with no script errors; reduced-motion users get still frames.
 - **R4 (live) built, waiting for a real live game.** New plays from the live refresh animate in order, then the replay waits. There is no shot clock live, sound is off until the user turns it on, and "Back to live" appears after looking back. A simulated live feed on PHI @ ATL played the four new plays in order and stopped on the newest. **Not built yet:** the pre-game countdown with both starting fives. The match page has no court section before tip-off, so this needs the section to show pre-game; left for a follow-up.
+
+## 11. Addition: "All ten" mode (illustrative positions)
+
+Status: **approved by the owner (2026-12-05)** with E1–E3 as recommended, plus the pre-game warm-up in section 12. Building.
+
+The owner asked whether all ten players could be on the court, with their positions and the ball's movement worked out from the play-by-play. They can, as an **illustrative** mode: the replay stays the same, with nine of the ten positions at any moment placed by basketball rules rather than data.
+
+### 11.1 What it can be based on (checked on PHI @ ATL)
+
+| Fact | From | Used for |
+|---|---|---|
+| The ten on the floor at every play | Lineups (always 5 against 5) | Who to draw |
+| Each player's position: G, F or C (11 G, 9 F, 4 C in that game) | ESPN box score | Where each one sets up |
+| Which team has the ball | Every shot, rebound, turnover and steal | Which end everyone is at; who runs back |
+| The real spot of 375 of the 444 plays | ESPN | The player in the play goes exactly there |
+| The passer on assisted baskets | ESPN | Pass from assister to shooter |
+| Plays are about 2.5 game-seconds apart (median), up to 29 | Clock | How long each movement takes |
+
+What it **cannot** know: where the other nine were, any pass except the assist, screens, cuts and who guarded whom. Those are ours.
+
+### 11.2 The rules
+
+- **Half-court offence:** five spots at the attacking end. Guards at the top and wings, forwards on the wings and corners, centres at the dunker spot or elbow. With two centres it becomes four-out one-in, with none five-out. When the player in the play goes to his real spot, teammates take the nearest free spots, and each player keeps close to where he was so nobody jumps across the court.
+- **Defence:** each defender matched to an attacker by position (guard on guard, big on big), kept for the whole possession. Each defender stands between his man and the rim, a little more than a third of the way back. The man guarding the ball is tighter, and a defender whose man is far from the ball sags towards the paint.
+- **Transition:** after a defensive rebound, steal, turnover or made basket, all ten run to the other end over about three seconds. The point guard brings the ball up, and defenders get back ahead of the play.
+- **Rebounds:** players converge near the rim; the rebounder goes to the real spot.
+- **Free throws:** the real NBA line-up. Shooter at the line, two defenders and one attacker on each side of the lane, the rest behind the arc.
+- **Jump ball:** the standard centre-circle alignment.
+- **Timeouts and quarter breaks:** players walk to their bench side and come back out (decision E3).
+
+### 11.3 The ball
+
+- Defensive rebound → outlet pass to the point guard → dribbled up the court.
+- Assisted basket → passed from the assister to the shooter, then shot. The pass line is real in who, invented in where.
+- Unassisted basket → the ball-handler dribbles to the shooter's spot (or the ball goes to the shooter first if he isn't the handler).
+- Steal → from the player who lost it to the stealer. Inbound after a made basket or a dead ball → from the baseline or sideline.
+
+### 11.4 How it looks
+
+- A switch in the replay controls: **Players in the play** (today's view) / **All ten (illustrative)**.
+- In "All ten", the player in the play stays as he is now: full size, name, gold ring. The other nine are smaller, slightly see-through and without names, so it's obvious they're placed by us. (Decision E2.)
+- The line under the court changes to: "All ten: positions other than the player in each play are our illustration, not tracking data."
+- Possession changes get a little extra time in Quick mode, so the run to the other end is visible.
+
+### 11.5 Where it is worked out
+
+In Python (`nba_replay.py`), next to the timeline, so the rules can be tested like the rest of the site. Positions are sent compactly (half-feet, only when they change), adding roughly 80–100 KB to a finished game's replay. The page animates between them. Live games get the same, play by play.
+
+### 11.6 Build order
+
+| Step | What | Check |
+|---|---|---|
+| **T1** | Possession and phase for every play, the formations, spot assignment, defence matching, free-throw and jump-ball line-ups, bench walk-offs | Tests: always five per side on court; the player in the play at his real spot; everyone at the right end after a change of possession; nobody moves impossibly far between two plays |
+| **T2** | Animation of all ten and the ball path (outlets, assist passes, dribbles, steals), the switch, the illustrative look | PHI @ ATL watched at Quick and 4×, desktop and phone |
+| **T3** | Tuning: spacing, transition timing, crowded paint on rebounds, overtime, live | A second game checked, and a live game |
+
+### 11.7 Decisions for the owner
+
+- **E1 — Default view:** "Players in the play" stays the default with "All ten" as a switch (recommended), or "All ten" by default?
+- **E2 — Look:** the nine placed players smaller and see-through without names (recommended), or drawn the same as the real one?
+- **E3 — Timeouts and quarter breaks:** players walk to their bench side (recommended), or stay frozen on court?
+
+### 11.8 Owner decisions (2026-12-05)
+
+- **E1:** "Players in the play" stays the default; "All ten" is a switch.
+- **E2:** The nine placed players are smaller and see-through.
+- **E3:** Players walk to their bench side at timeouts and quarter breaks.
+- No shot clock in live mode (as D3).
+
+## 12. Addition: pre-game warm-up and tip-off (owner, 2026-12-05)
+
+The court shows before the game too, in Replay's place (there is nothing to replay yet):
+
+- **Until 5 minutes before tip-off:** the empty court with both crests, a countdown, and the two fives on the sidelines.
+- **From 5 minutes before:** warm-up. Players wander around their half, some sit on the bench side, and some take practice shots that go in or miss at random. A line under the court says it's a warm-up animation, not real.
+- **About 30 seconds before tip-off:** everyone takes their tip-off positions around the centre circle, and the referee walks to the centre with the ball.
+- **At tip-off time:** the referee tosses the ball up, the centres jump, and the game starts. From then on the live replay takes over as each play arrives. ESPN's feed is 10–30 seconds behind TV, so the first real play shows a little after that.
+- **Who:** the announced starters from NBA.com when it lists them (usually close to tip-off); until then each team's likely five, meaning the top five by minutes this season, leaving out injured players, labelled "likely starters".
+- No shot clock and no sound unless the user turns sound on (as live).
+
+Build step **W**, after T1–T2.

@@ -9,7 +9,9 @@ What is real and what is ours (plan section 2):
   real      play type, court spot (when ESPN sends one), players, clocks,
             score, substitutions, timeouts
   filled    spots for plays ESPN sends without one (free throws at the line,
-            rebounds by the rim, fouls at the previous spot)
+            rebounds by the rim, fouls at the previous spot), and rebounds:
+            ESPN copies the missed shot's coordinates onto almost every
+            rebound, so those are placed between the rim and the shot ("est")
   estimated the shot clock: ESPN and NBA.com don't publish it. We restart it
             from the rules (24 on a change of possession, 14 after an
             offensive rebound or a defensive foul late in the clock). The page
@@ -134,7 +136,8 @@ def players_of(box: dict, teams: dict) -> dict:
         for p in block.get("players") or []:
             if p.get("id"):
                 out[p["id"]] = {"n": p.get("short") or p.get("name"), "f": p.get("name"), "h": p.get("headshot"),
-                                "j": p.get("jersey"), "sd": side, "st": bool(p.get("starter"))}
+                                "j": p.get("jersey"), "sd": side, "st": bool(p.get("starter")),
+                                "pos": (p.get("position") or "F")[:1].upper()}
     return out
 
 
@@ -189,6 +192,7 @@ def build(plays: list[dict], teams: dict, box: dict) -> dict | None:
     first_wall = next((w for w in (_wall(p.get("wall")) for p in plays) if w is not None), None)
     shot_reset_t, shot_reset_v = 0.0, 24.0
     last_spot = None
+    last_shot = None
     tip_done = False
     personal: dict[str, int] = {}
 
@@ -254,6 +258,12 @@ def build(plays: list[dict], teams: dict, box: dict) -> dict | None:
         if kind == "reb" and detail == "def" or kind == "foul" and detail in DEFENSIVE_FOULS or kind == "violation":
             offense = _other(side)
         spot = place(p.get("x"), p.get("y"), offense) if kind in ("shot", "reb", "to", "foul", "violation") else None
+        if kind == "reb" and spot and last_shot and spot == last_shot and offense:
+            # ESPN copies the shot's coordinates onto the rebound (91 of 93 in one game), so
+            # it is not where the ball was caught: ours, between the rim and the shot.
+            rx, ry = _spot(RIM_FROM_BASELINE, COURT_W / 2, offense)
+            spot = (round(rx + (spot[0] - rx) * 0.3, 1), round(ry + (spot[1] - ry) * 0.3, 1))
+            ev["est"] = 1
         if spot is None and offense:
             if kind == "ft":
                 spot = _spot(FT_LINE_DEPTH, COURT_W / 2, offense)
@@ -264,6 +274,8 @@ def build(plays: list[dict], teams: dict, box: dict) -> dict | None:
         if spot:
             ev["x"], ev["y"] = spot
             last_spot = spot
+        if kind == "shot":
+            last_shot = spot
         if kind == "jump":
             ev["x"], ev["y"] = FULL_COURT / 2, COURT_W / 2
 

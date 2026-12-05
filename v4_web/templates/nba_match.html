@@ -258,7 +258,7 @@
       {% endif %}
       <div data-nm-slot="replay" hidden>{{ nm.replay_data(m) }}</div>
       <p class="nm-fine nm-shots-note">Glowing dots are made shots, ✕ are misses; free throws are not shown. Tap a play on the right, or a player in the box score, to pick out shots.</p>
-      {% if m.replay %}<p class="nm-fine nm-replay-note" hidden>Replay of ESPN's play-by-play: where each play happened, who was involved and the clock are real. Movement between plays is our animation, and the shot clock is our estimate (no feed publishes it). Tap a play on the right to jump to it.</p>{% endif %}
+      {% if m.replay %}<p class="nm-fine nm-replay-note" hidden>Replay of ESPN's play-by-play: where each play happened, who was involved and the clock are real. Movement between plays is our animation, rebound spots and the shot clock are our estimates (no feed publishes them). Tap a play in the list to jump to it.</p>{% endif %}
     </div>
     <div class="nm-pbp-col">
       <div class="nm-head">
@@ -1153,5 +1153,5 @@
 })();
 </script>
 {% endif %}
-<script src="{{ url_for('static', path='nba_replay.js') }}?v=20261205-4" defer></script>
+<script src="{{ url_for('static', path='nba_replay.js') }}?v=20261205-6" defer></script>
 {% endblock %}
