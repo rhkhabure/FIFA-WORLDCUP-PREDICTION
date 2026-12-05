@@ -148,9 +148,19 @@ def scenes(replay: dict) -> None:
     held = None
     ball = (47.0, 25.0)
     holder, restart = None, None
+    first_ball = {}
     for ev in replay.get("events") or []:
+        if ev["q"] not in first_ball and ev["k"] in ("shot", "to", "foul", "reb", "ft"):
+            first_ball[ev["q"]] = offence_of(ev, None)
+    period = None
+    for ev in replay.get("events") or []:
+        if ev["q"] != period:
+            period = ev["q"]
+            if period > 1:      # quarters after the first start with a sideline inbound at half court
+                ball, holder, restart = (47.0, -1.5), None, ("sideline", first_ball.get(period))
         if ev.get("on"):
             on = ev["on"]
+        ev["bl"] = [round(ball[0] * 2), round(ball[1] * 2)]       # where the ball is as the play starts
         k = ev["k"]
         actor = (ev.get("who") or [None])[0]
         spot = (ev["x"], ev["y"]) if "x" in ev else None
@@ -237,7 +247,8 @@ def scenes(replay: dict) -> None:
         elif k == "to":
             if ev.get("stl"):
                 holder = ev["stl"]
-                ball = new.get(holder, spot or ball)
+                last = ev.get("bp", [])[-1:] or None
+                ball = (last[0][0] / 2, last[0][1] / 2) if last else (spot or ball)
                 restart = ("steal", other(o))
             else:
                 ball, holder, restart = spot or ball, None, ("sideline", other(o))
@@ -284,6 +295,19 @@ def _carry(ev, o, on, players, new, ball, holder, restart, actor, spot) -> list:
     elif holder not in own and pg in new:
         steps.append((new[pg][0], new[pg][1], pg))                 # whoever has it, the handler sets up
         holder = pg
+
+    if ev["k"] == "to" and ev.get("stl") in new and spot:
+        stl = ev["stl"]
+        if "pass" in (ev.get("txt") or "").lower():          # intercepted: he steps into the passing lane
+            if actor in own and actor in new:                # the ball gets to the passer first
+                steps.append((new[actor][0], new[actor][1], actor))
+            steps.append((spot[0], spot[1], stl))
+        else:                                                # stripped off the dribble
+            if actor in own:
+                steps.append((spot[0], spot[1], actor))
+            toward_x = 1.5 if defending == "home" else -1.5   # the stealer's team attacks ``defending``'s basket
+            steps.append((spot[0] + toward_x, spot[1], stl))
+        return _dedupe_steps(steps)
 
     ast = ev.get("ast")
     if ast and ast in new:

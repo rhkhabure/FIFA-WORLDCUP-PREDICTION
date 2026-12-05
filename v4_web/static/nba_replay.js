@@ -38,13 +38,20 @@
     const place = (node, x, y) => { const p = pct(x, y); node.style.left = p.left; node.style.top = p.top; };
     // Re-aim a moving marker. Freeze it where it is first: if only one axis gets a new target,
     // browsers keep the old (slow) transition running on the other one.
-    const retarget = (node, x, y, ms, easing) => {
+    // Web Animations: always starts from where the marker really is (CSS transitions could
+    // skip to the end when re-aimed mid-flight, which made players teleport).
+    const halt = node => {
         const cs = getComputedStyle(node);
+        const from = { left: cs.left, top: cs.top };
+        node.getAnimations().forEach(a => a.cancel());
         node.style.transition = 'none';
-        node.style.left = cs.left; node.style.top = cs.top;
-        void node.offsetWidth;
-        node.style.transition = ms ? `left ${ms}ms ${easing || 'ease-in-out'}, top ${ms}ms ${easing || 'ease-in-out'}` : 'none';
+        return from;
+    };
+    const retarget = (node, x, y, ms, easing) => {
+        const from = halt(node);
         place(node, x, y);
+        if (!ms || REDUCED) return;
+        node.animate([from, { left: node.style.left, top: node.style.top }], { duration: ms, easing: easing || 'ease-in-out' });
     };
     const fmtClock = s => {
         s = Math.max(0, s);
@@ -409,8 +416,7 @@
                 box.append(n);
                 void n.offsetWidth;
             }
-            n.style.transition = dur ? `left ${moveMs}ms ease-in-out, top ${moveMs}ms ease-in-out, opacity .3s` : 'none';
-            place(n, xy[0] / 2, xy[1] / 2);
+            retarget(n, xy[0] / 2, xy[1] / 2, dur ? moveMs : 0);
         }
     }
     function drawNote() {
@@ -460,13 +466,15 @@
         ball.classList.remove('is-dribble', 'is-pass', 'is-arc');
         if (kind) { void ball.offsetWidth; ball.style.setProperty('--arc-ms', `${ms}ms`); ball.classList.add(kind === 'pass' ? 'is-pass' : 'is-dribble'); }
         if (ms && !instant) retarget(ball, x, y, ms, kind === 'pass' ? 'linear' : 'ease-in-out');
-        else { ball.style.transition = ''; place(ball, x, y); }
+        else { ball.getAnimations().forEach(a => a.cancel()); ball.style.transition = ''; place(ball, x, y); }
     }
     // A dribbled ball is glued to its dribbler, frame by frame, so it can't drift away from him.
     let dribbler = null;
+    let showTicket = 0;
     function follow() {
-        if (dribbler && dribbler.isConnected) {
-            const ball = root.querySelector('.rp-ball');
+        const ball = root.querySelector('.rp-ball');
+        if (dribbler && dribbler.isConnected && ball && !ball.classList.contains('is-arc')) {
+            if (ball.getAnimations().length) ball.getAnimations().forEach(a => a.cancel());
             const cs = getComputedStyle(dribbler);
             ball.style.transition = 'none';
             ball.style.left = cs.left; ball.style.top = cs.top;
@@ -503,6 +511,7 @@
         return { legs, ms: total };
     }
     function arcBall(fromX, fromY, toX, toY, ms, after) {
+        dribbler = null;                                   // a ball in the air belongs to nobody
         const ball = root.querySelector('.rp-ball');
         moveBall(fromX, fromY, true);
         void ball.offsetWidth;
@@ -703,6 +712,7 @@
         return Math.max(gap, Math.min(quick, 0.6));
     }
     function show(i, animateIt) {
+        const ticket = ++showTicket;        // timers from an earlier start of a play stand down
         if (!events.length) return;
         idx = Math.max(0, Math.min(events.length - 1, i));
         const e = events[idx], prev = events[idx - 1];
@@ -716,17 +726,20 @@
         const way = legsOf(e);
         drawTen(e, animateIt ? Math.max(way.ms, Math.min(dur * 1000 * 0.5, 1400)) : 0);
         if (!animateIt) { clearFx(); if (e.x != null) moveBall(e.x, e.y, true); return; }
+        if (ten && !way.legs.length && e.bl && ['sub', 'timeout', 'review', 'other', 'eject', 'qend'].includes(e.k)) {
+            moveBall(e.bl[0] / 2, e.bl[1] / 2, false, 500);           // dead ball: where play will restart
+        }
         if (way.legs.length) {
             clearFx();
             moveBall(e.bp[0][0] / 2, e.bp[0][1] / 2, true);
             const lastLeg = {};
             way.legs.forEach((leg, n) => { if (leg.pid) lastLeg[leg.pid] = n; });
             way.legs.forEach((leg, n) => setTimeout(() => {
-                if (events[idx] !== e) return;
+                if (ticket !== showTicket) return;
                 const chip = leg.pid && root.querySelector(`.rp-tchip[data-id="${CSS.escape(leg.pid)}"]`);
                 if (leg.pass || !chip) {
                     setTimeout(() => {
-                        if (events[idx] !== e) return;
+                        if (ticket !== showTicket) return;
                         dribbler = null;                                   // the pass leaves his hands
                         moveBall(leg.to[0], leg.to[1], false, leg.ms, 'pass');
                     }, leg.wait);
@@ -738,21 +751,22 @@
                 }
                 if (chip) {                                   // the carrier gets there as the ball does
                     retarget(chip, leg.to[0], leg.to[1], leg.run);
-                    if (leg.pass) setTimeout(() => { if (events[idx] === e) dribbler = chip; }, leg.run);
+                    // He holds a pass he catches, unless it's the shot itself (catch and shoot).
+                    if (leg.pass && n < way.legs.length - 1) setTimeout(() => { if (ticket === showTicket) dribbler = chip; }, leg.run);
                     chip.classList.add('has-ball');
                     if (lastLeg[leg.pid] === n && e.tp && e.tp[leg.pid] && n < way.legs.length - 1) {
                         // He keeps the ball (dribbling in place) until the pass actually leaves his
                         // hands, i.e. after the receiver has got there; then back to his own spot.
                         const next = way.legs[n + 1];
                         setTimeout(() => {
-                            if (events[idx] !== e) return;
+                            if (ticket !== showTicket) return;
                             chip.classList.remove('has-ball');
                             retarget(chip, e.tp[leg.pid][0] / 2, e.tp[leg.pid][1] / 2, 700);
                         }, leg.run + (next ? next.wait + Math.round(next.ms * 0.3) : 0));
                     }
                 }
             }, leg.start));
-            setTimeout(() => { if (events[idx] === e) { dribbler = null; animate(e, prev, Math.max(0.6, dur - way.ms / 1000)); } }, way.ms);
+            setTimeout(() => { if (ticket === showTicket) { dribbler = null; animate(e, prev, Math.max(0.6, dur - way.ms / 1000)); } }, way.ms);
         } else animate(e, prev, dur);
     }
     function seek(i, animateIt) {
