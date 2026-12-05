@@ -20,6 +20,7 @@
 <img class="nk-photo" src="{{ p.headshot }}" alt="" loading="lazy" style="width:{{ size }}px;height:{{ size }}px" onerror="this.style.visibility='hidden'">
 {%- endmacro %}
 
+{% import "partials/nba_shot_sections.html" as shots_ui with context %}
 {% block content %}
 <main class="nk-page" style="--tc:{{ tc }};--ti:{{ ti }};--t2:{{ T.secondary }}">
 
@@ -138,85 +139,7 @@
   {% endif %}
 
   {# ── 4. Who's best at which shot + 5. the season shot chart ──────────── #}
-  <div class="nk-two">
-    <section class="nt-frame nk-zones" aria-labelledby="nk-zone-h">
-      <h2 id="nk-zone-h" class="nb-pill"><i class="ti ti-target" aria-hidden="true"></i>Who's best at which shot</h2>
-      {% if zones %}
-      {% set Z = {} %}{% for z in zones %}{% set _ = Z.update({z.key: z}) %}{% endfor %}
-      {% macro zfill(z) -%}{% if z.diff is none %}rgba(255,255,255,.06){% elif z.diff >= 0 %}rgba(255,80,60,{{ [0.18 + z.diff / 18, 0.85]|min }}){% else %}rgba(70,140,255,{{ [0.18 - z.diff / 18, 0.85]|min }}){% endif %}{%- endmacro %}
-      <figure class="nk-zone-court">
-        <svg viewBox="-1 -1 52 49" role="img" aria-label="Team shooting by zone against the league: red is hotter than the league, blue colder">
-          <defs>
-            <clipPath id="nk-arc"><path d="M3,0 L3,14 A23.75,23.75 0 0 0 47,14 L47,0 Z"/></clipPath>
-            <clipPath id="nk-left"><rect x="0" y="0" width="17" height="47"/></clipPath>
-            <clipPath id="nk-mid"><rect x="17" y="0" width="16" height="47"/></clipPath>
-            <clipPath id="nk-right"><rect x="33" y="0" width="17" height="47"/></clipPath>
-          </defs>
-          <rect x="0" y="0" width="50" height="47" fill="#dba56c"/>
-          <path d="M0,14 L3,14 A23.75,23.75 0 0 0 47,14 L50,14 L50,47 L0,47 Z" fill="{{ zfill(Z.ATB) }}" class="nk-z"><title>{{ Z.ATB.label }}: {{ Z.ATB.made }}/{{ Z.ATB.att }} ({{ Z.ATB.pct }}%, league {{ Z.ATB.league }}%)</title></path>
-          <rect x="0" y="0" width="3" height="14" fill="{{ zfill(Z.C3_L) }}" class="nk-z"><title>{{ Z.C3_L.label }}: {{ Z.C3_L.pct }}% (league {{ Z.C3_L.league }}%)</title></rect>
-          <rect x="47" y="0" width="3" height="14" fill="{{ zfill(Z.C3_R) }}" class="nk-z"><title>{{ Z.C3_R.label }}: {{ Z.C3_R.pct }}% (league {{ Z.C3_R.league }}%)</title></rect>
-          <g clip-path="url(#nk-arc)">
-            <rect x="0" y="0" width="17" height="47" fill="{{ zfill(Z.MID_L) }}" class="nk-z"><title>{{ Z.MID_L.label }}: {{ Z.MID_L.pct }}%</title></rect>
-            <rect x="17" y="0" width="16" height="47" fill="{{ zfill(Z.MID_C) }}" class="nk-z"><title>{{ Z.MID_C.label }}: {{ Z.MID_C.pct }}%</title></rect>
-            <rect x="33" y="0" width="17" height="47" fill="{{ zfill(Z.MID_R) }}" class="nk-z"><title>{{ Z.MID_R.label }}: {{ Z.MID_R.pct }}%</title></rect>
-          </g>
-          <rect x="17" y="0" width="16" height="19" fill="#c98b4f"/><rect x="17" y="0" width="16" height="19" fill="{{ zfill(Z.PAINT) }}" class="nk-z"><title>{{ Z.PAINT.label }}: {{ Z.PAINT.pct }}%</title></rect>
-          <path d="M21,0 L21,5.25 A4,4 0 0 0 29,5.25 L29,0 Z" fill="#c98b4f"/><path d="M21,0 L21,5.25 A4,4 0 0 0 29,5.25 L29,0 Z" fill="{{ zfill(Z.RA) }}" class="nk-z"><title>{{ Z.RA.label }}: {{ Z.RA.pct }}%</title></path>
-          <g class="nb-ln"><rect x="0" y="0" width="50" height="47"/><rect x="17" y="0" width="16" height="19"/><circle cx="25" cy="19" r="6"/><path d="M3,0 L3,14 A23.75,23.75 0 0 0 47,14 L47,0"/><path d="M21,5.25 A4,4 0 0 0 29,5.25"/></g>
-          <circle cx="25" cy="5.25" r="0.75" class="nb-rim"/>
-          {% for key, x, y in [('RA', 25, 3.2), ('PAINT', 25, 13.5), ('MID_L', 9, 9), ('MID_C', 25, 25.5), ('MID_R', 41, 9), ('C3_L', 1.5, 9.5), ('C3_R', 48.5, 9.5), ('ATB', 25, 38)] %}{% set z = Z[key] %}
-          <g class="nk-zl">
-            <text x="{{ x }}" y="{{ y }}" text-anchor="middle" class="nk-zl-pct">{{ z.pct|round|int if z.pct is not none else '–' }}%</text>
-            {% if key not in ('C3_L', 'C3_R') %}<text x="{{ x }}" y="{{ y + 2.4 }}" text-anchor="middle" class="nk-zl-sub">{{ '%+.1f'|format(z.diff) if z.diff is not none else '' }} v lg</text>{% endif %}
-          </g>
-          {% endfor %}
-        </svg>
-      </figure>
-      <ol class="nk-zone-list">
-        {% for z in zones %}{% set lead = z.top[0] if z.top else none %}
-        <li>
-          <span class="nk-zone-dot" style="background:{{ zfill(z) }}"></span>
-          <div class="nk-zone-text"><b>{{ z.label }}</b><small>{{ z.made }}/{{ z.att }} · {{ z.pct }}% (league {{ z.league }}%) · {{ z.share }}% of shots</small></div>
-          {% if lead %}
-          <div class="nk-zone-lead" title="{% for t in z.top %}{{ t.player.name }} {{ t.made }}/{{ t.att }} ({{ t.pct }}%){{ '; ' if not loop.last }}{% endfor %}">
-            {% if lead.player.headshot %}<img src="{{ lead.player.headshot }}" alt="" loading="lazy">{% endif %}
-            <span><b>{{ lead.player.name.split(' ')[-1] }}</b><small>{{ lead.made }}/{{ lead.att }} · {{ lead.pct }}%{% if not z.qualified %} · most makes{% endif %}</small></span>
-          </div>
-          {% endif %}
-        </li>
-        {% endfor %}
-      </ol>
-      <p class="nt-foot-note">Red zones are hotter than the league average, blue colder. Zone leaders need 25 attempts (otherwise the most makes). Hover a leader for the top three. Shots: NBA.com.</p>
-      {% else %}{{ state('shots') }}{% endif %}
-    </section>
-
-    <section class="nt-frame nk-bins" aria-labelledby="nk-bins-h">
-      <h2 id="nk-bins-h" class="nb-pill"><i class="ti ti-grid-dots" aria-hidden="true"></i>Season shot chart</h2>
-      {% if shot_points %}
-      <label class="nk-select">Player
-        <select id="nk-bin-player">
-          <option value="">Whole team ({{ shot_points|length }} shots)</option>
-          {% for p in shot_players %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
-        </select>
-      </label>
-      <figure class="nk-bin-court">
-        <svg id="nk-bin-svg" viewBox="-1 -1 52 49" role="img" aria-label="Shots in two-foot squares: colour is field-goal %, size is volume">
-          <rect x="0" y="0" width="50" height="47" fill="#1e293b"/>
-          <g class="nb-ln nk-bin-lines"><rect x="0" y="0" width="50" height="47"/><rect x="17" y="0" width="16" height="19"/><circle cx="25" cy="19" r="6"/><path d="M3,0 L3,14 A23.75,23.75 0 0 0 47,14 L47,0"/><path d="M21,5.25 A4,4 0 0 0 29,5.25"/></g>
-          <g id="nk-bin-layer"></g>
-          <circle cx="25" cy="5.25" r="0.75" class="nb-rim"/>
-        </svg>
-      </figure>
-      <p class="nk-bin-key"><span class="nk-k-cold"></span>cold <span class="nk-k-mid"></span>average <span class="nk-k-hot"></span>hot (against a typical make rate for the distance) · 3-foot squares, bigger = more shots, grey dots = fewer than 3 · <b id="nk-bin-summary"></b></p>
-      <div class="nk-bin-extra">
-        <div><p class="nt-br-label">Shot types</p><ul class="nk-types" id="nk-types"></ul></div>
-        <div><p class="nt-br-label">By quarter</p><ul class="nk-types nk-periods" id="nk-periods"></ul></div>
-      </div>
-      <script type="application/json" id="nk-shot-data">{{ shot_points|tojson }}</script>
-      {% else %}{{ state('shots') }}{% endif %}
-    </section>
-  </div>
+  {{ shots_ui.shot_sections(zones, shot_points, shot_players, status) }}
 
   {# ── 6. Game log + upcoming ─────────────────────────────────────────── #}
   <section class="nt-frame nk-log-frame" aria-labelledby="nk-log-h">
@@ -472,75 +395,7 @@
     [...roster.children].sort((a, z) => parseFloat(z.dataset[key]) - parseFloat(a.dataset[key])).forEach(c => roster.append(c));
   }));
 
-  // Binned shot chart
-  const dataEl = document.getElementById('nk-shot-data');
-  if (!dataEl) return;
-  const shots = JSON.parse(dataEl.textContent);
-  const layer = document.getElementById('nk-bin-layer');
-  const select = document.getElementById('nk-bin-player');
-  const summary = document.getElementById('nk-bin-summary');
-  const ns = 'http://www.w3.org/2000/svg';
-  const SIZE = 3;
-  function colour(pct, expected) {
-    const d = Math.max(-0.25, Math.min(0.25, pct - expected)) / 0.25;   // -1 cold .. +1 hot
-    if (d >= 0) return `rgb(${Math.round(250)}, ${Math.round(210 - 150 * d)}, ${Math.round(70 - 40 * d)})`;
-    return `rgb(${Math.round(250 + 170 * d)}, ${Math.round(210 + 0 * d)}, ${Math.round(70 - 185 * d)})`;
-  }
-  function draw() {
-    const pid = select.value;
-    const mine = pid ? shots.filter(s => String(s[3]) === pid) : shots;
-    const bins = new Map();
-    mine.forEach(([x, y, made]) => {
-      const key = `${Math.floor(x / SIZE)},${Math.floor(y / SIZE)}`;
-      const b = bins.get(key) || [0, 0];
-      b[0] += made; b[1] += 1; bins.set(key, b);
-    });
-    const most = Math.max(1, ...[...bins.values()].map(b => b[1]));
-    const made = mine.reduce((n, s) => n + s[2], 0);
-    layer.replaceChildren();
-    bins.forEach(([m, a], key) => {
-      const [bx, by] = key.split(',').map(Number);
-      const cx = bx * SIZE + SIZE / 2, cy = by * SIZE + SIZE / 2;
-      const dist = Math.hypot(cx - 25, cy - 5.25);
-      const expected = dist < 4 ? 0.62 : dist < 14 ? 0.42 : dist < 22 ? 0.40 : 0.36;
-      const side = a >= 3 ? Math.max(0.5, Math.sqrt(a / most)) * SIZE * 0.95 : SIZE * 0.3;
-      const r = document.createElementNS(ns, 'rect');
-      r.setAttribute('x', cx - side / 2); r.setAttribute('y', cy - side / 2);
-      r.setAttribute('width', side); r.setAttribute('height', side); r.setAttribute('rx', 0.25);
-      r.setAttribute('fill', a >= 3 ? colour(m / a, expected) : 'rgba(255,255,255,.28)');
-      const t = document.createElementNS(ns, 'title'); t.textContent = `${m}/${a} · ${Math.round(100 * m / a)}%`;
-      r.append(t); layer.append(r);
-    });
-    summary.textContent = mine.length ? `${made}/${mine.length} · ${Math.round(100 * made / mine.length)}%` : 'no shots';
-    // Shot types and quarters for the same selection
-    function table(target, groups, limit, keepOrder) {
-      const el = document.getElementById(target);
-      if (!el) return;
-      el.replaceChildren();
-      const rows = (keepOrder ? [...groups.entries()] : [...groups.entries()].sort((a, b) => b[1][1] - a[1][1])).slice(0, limit);
-      const top = Math.max(1, ...rows.map(r => r[1][1]));
-      rows.forEach(([name, [m, a]]) => {
-        const li = document.createElement('li');
-        const label = document.createElement('span'); label.textContent = name;
-        const bar = document.createElement('span'); bar.className = 'nk-type-bar';
-        const fill = document.createElement('span'); fill.style.width = `${Math.round(100 * a / top)}%`; bar.append(fill);
-        const val = document.createElement('b'); val.textContent = `${m}/${a}`;
-        const pct = document.createElement('em'); pct.textContent = `${Math.round(100 * m / a)}%`;
-        li.append(label, bar, val, pct); el.append(li);
-      });
-    }
-    const types = new Map(), periods = new Map();
-    mine.forEach(([, , m, , type, period]) => {
-      const t = (type || 'Other').replace(' Shot', '');
-      const g = types.get(t) || [0, 0]; g[0] += m; g[1] += 1; types.set(t, g);
-      const p = period > 4 ? 'OT' : `Q${period}`;
-      const h = periods.get(p) || [0, 0]; h[0] += m; h[1] += 1; periods.set(p, h);
-    });
-    table('nk-types', types, 8);
-    table('nk-periods', new Map([...periods.entries()].sort((a, b) => (a[0] === 'OT') - (b[0] === 'OT') || a[0].localeCompare(b[0]))), 5, true);
-  }
-  select.addEventListener('change', draw);
-  draw();
 })();
 </script>
+{{ shots_ui.shot_script() }}
 {% endblock %}

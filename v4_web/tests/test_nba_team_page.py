@@ -185,3 +185,4 @@ class HeadshotParseTests(unittest.TestCase):
                                          {"displayName": "B Two", "headshot": {"href": "https://a/2.png"}},
                                          {"displayName": "C Three"}]}}
         self.assertEqual(league.parse_team_headshots(payload), {"a one": "https://a/1.png", "b two": "https://a/2.png"})
+        self.assertEqual(league.name_key("Luka Dončić"), league.name_key("Luka Doncic"))

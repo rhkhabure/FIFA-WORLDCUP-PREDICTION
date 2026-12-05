@@ -74,7 +74,8 @@ def player_lines(players: list[dict] | None, clutch_rows: list[dict] | None, ros
     shooting, clutch totals, roster facts and injury status."""
     clutch_by = {r["PLAYER_ID"]: r for r in clutch_rows or []}
     roster_by = {r.get("PLAYER_ID"): r for r in (roster or {}).get("players") or []}
-    hurt = {(i.get("name") or "").lower(): i.get("status") for i in injuries or []}
+    from espn_nba_league import name_key
+    hurt = {name_key(i.get("name")): i.get("status") for i in injuries or []}
     lines = []
     for r in players or []:
         pid = r["PLAYER_ID"]
@@ -91,7 +92,7 @@ def player_lines(players: list[dict] | None, clutch_rows: list[dict] | None, ros
             "clutch_fg": f"{c.get('FGM', 0)}-{c.get('FGA', 0)}" if c else None,
             "num": ro.get("NUM"), "pos": ro.get("POSITION"), "height": ro.get("HEIGHT"), "age": ro.get("AGE") or r.get("AGE"),
             "exp": ro.get("EXP"), "school": ro.get("SCHOOL"),
-            "injury": hurt.get(r["PLAYER_NAME"].lower()),
+            "injury": hurt.get(name_key(r["PLAYER_NAME"])),
         })
     lines.sort(key=lambda p: -p["pts"])
     return lines

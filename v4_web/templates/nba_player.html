@@ -1,459 +1,351 @@
 {% extends "base.html" %}
+{#
+  nba_player.html — /nba/player/{id} (NBA player page plan P3, 2026-12-05).
+  Context: routes/nba.py → _nba_player_context.
+#}
+{% set tc = team.primary if team else '#1d428a' %}
+{% set ti = ink(tc) %}
+{% import "partials/nba_shot_sections.html" as shots_ui with context %}
+
+{% macro crest(tid, size=30) -%}
+<span class="nm-logo" style="width:{{ size }}px;height:{{ size }}px"><img src="{{ url_for('static', path='logos/nba/' ~ tid ~ '.svg') }}" alt="" aria-hidden="true" loading="lazy"></span>
+{%- endmacro %}
+{% macro crest_code(code, size=22) -%}{% set tid = code_ids.get(code) %}{% if tid %}{{ crest(tid, size) }}{% endif %}{%- endmacro %}
+{% macro down(key) -%}{% if status.get(key) == 'unavailable' %}<span class="nk-state is-down"><i class="ti ti-plug-connected-x" aria-hidden="true"></i>Source unavailable right now · retrying</span>{% endif %}{%- endmacro %}
+{% macro pctbar(p) -%}<span class="np-pct-bar"><span style="width:{{ p }}%"></span></span>{%- endmacro %}
+
 {% block content %}
-<style>
-  .player-page{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
-               color:#1f2937;font-size:14px}
-  .player-card{background:var(--surface,#fff);border:1.5px solid var(--border,#e2e8f0);
-               border-radius:12px;padding:18px}
-  .player-photo{width:132px;height:132px;object-fit:cover;object-position:top;
-                border-radius:12px;background:#e2e8f0}
-  .player-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-  .player-stat{padding:14px 10px;border:1px solid var(--border,#e2e8f0);
-               border-radius:10px;text-align:center}
-  .player-stat-label{font:11px var(--font-mono);text-transform:uppercase;
-                     color:#475569}
-  .player-stat-value{font-size:21px;font-weight:900;margin-top:5px}
-  .player-table-note{font-size:12px;color:#475569;margin-top:10px}
-  .player-header{display:grid!important;grid-template-columns:minmax(0,1.2fr) minmax(360px,1fr);gap:24px!important}
-  .player-identity{display:flex;align-items:center;gap:20px;min-width:0}
-  .player-information{min-width:0;border-left:1px solid var(--border);padding-left:22px}
-  .player-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .player-info-item{padding:9px 10px;background:var(--surface-2);border-radius:8px;min-width:0}
-  .player-info-item img[alt]{width:20px;height:15px;margin-right:5px}
-  .player-experience{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-  .experience-ball{width:38px;height:38px;border-radius:50%;display:inline-flex;
-                   justify-content:center;align-items:center;border:2px solid currentColor}
-  .experience-ball i{font-size:22px}
-  .tier-rookie{color:#166534;background:#DCFCE7}
-  .tier-early{color:#1D4ED8;background:#DBEAFE}
-  .tier-established{color:#6D28D9;background:#EDE9FE}
-  .tier-veteran{color:#B45309;background:#FEF3C7}
-  .tier-long{color:#B91C1C;background:#FEE2E2}
-  .tier-career{color:#0F766E;background:#CCFBF1}
-  .player-honors{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
-  .honor-tile{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px}
-  .honor-icon{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;
-              color:#92400E;background:#FEF3C7;font-size:20px;flex:none}
-  .championship-honor{align-items:flex-start}
-  .championship-content{flex:1;min-width:0}
-  .championship-summary{display:flex;align-items:baseline;gap:8px}
-  .championship-summary strong{font-size:23px;line-height:1}
-  .championship-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
-    gap:7px;margin-top:11px}
-  .championship-entry{display:flex;align-items:center;gap:9px;min-width:0;padding:7px 9px;
-    background:var(--surface-2);border:1px solid var(--border);border-radius:9px}
-  .championship-crest{width:30px;height:30px;object-fit:contain;flex:none}
-  .championship-crest-fallback{width:30px;height:30px;display:grid;place-items:center;
-    flex:none;border-radius:50%;background:#FEF3C7;color:#92400E;font-size:16px}
-  .championship-crest-fallback[hidden]{display:none}
-  .championship-season{font:700 11px var(--font-mono);color:#475569}
-  .championship-team{font-size:12px;font-weight:800;color:#1f2937;line-height:1.2}
-  .career-timeline{display:flex;gap:0;overflow-x:auto;padding:10px 0 4px}
-  .timeline-season{position:relative;min-width:118px;text-align:center;padding:0 10px}
-  .timeline-season:not(:last-child)::after{content:"";position:absolute;height:2px;
-    background:var(--border-strong);left:calc(50% + 24px);right:calc(-50% + 24px);top:22px}
-  .timeline-logos{position:relative;z-index:1;display:flex;justify-content:center;gap:3px;
-    min-height:46px;align-items:center}
-  .timeline-logos img{width:38px;height:38px;object-fit:contain;background:#fff;
-    border-radius:50%;border:1px solid var(--border);padding:3px}
-  .timeline-season-label{font:700 11px var(--font-mono);margin-top:7px}
-  .loyalty-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;
-    background:#ECFDF5;color:#166534;border:1px solid #86EFAC;border-radius:99px;
-    font-size:11px;font-weight:800}
-  .player-page [style*="color:var(--text-muted"]{color:#475569!important}
-  .player-page [style*="font:700 10px"]{font-size:11px!important;color:#475569!important}
-  .player-page [style*="font-size:11px"]{font-size:12px!important}
-  .player-page [style*="font-size:10px"]{font-size:11px!important}
-  .player-page table{font-size:13px!important}
-  .player-page table thead tr{font-size:11px!important;color:#475569!important}
-  @media(max-width:760px){.player-header{grid-template-columns:1fr}
-    .player-information{border-left:0;border-top:1px solid var(--border);padding:16px 0 0}
-    .player-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media(max-width:500px){.player-identity{align-items:flex-start;flex-direction:column}
-    .player-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .player-honors{grid-template-columns:1fr}}
-</style>
+<main class="nk-page np-page" style="--tc:{{ tc }};--ti:{{ ti }};--t2:{{ team.secondary if team else '#0f172a' }}">
+{% if unavailable %}
+  <p class="nk-state is-down">We couldn't load this player right now. Try again in a minute.</p>
+{% else %}
 
-<main class="player-page">
-  {% if unavailable %}
-  <section class="player-card" style="text-align:center;padding:32px">
-    <div style="font-size:15px;font-weight:800">Player profile unavailable</div>
-    <p style="font-size:12px;color:var(--text-muted,#64748b)">
-      The NBA player information feed did not return a profile. Please try again later.
-    </p>
-    <a href="/nba/teams" style="font-weight:700;color:var(--league-primary)">Browse NBA teams</a>
-  </section>
-  {% else %}
-  <section class="player-card">
-    <div class="player-header">
-      <div class="player-identity">
-        <img class="player-photo"
-             src="https://cdn.nba.com/headshots/nba/latest/260x190/{{ player_id }}.png"
-             alt="{{ player.get('DISPLAY_FIRST_LAST', 'NBA player') }}"
-             onerror="this.style.display='none'">
-        <div style="flex:1">
-          <div style="font-size:26px;font-weight:900;line-height:1.1">
-            {{ player.get('DISPLAY_FIRST_LAST', 'NBA Player') }}
-          </div>
-          <div style="font-size:13px;color:var(--text-muted,#64748b);margin-top:7px">
-            {{ player.get('POSITION') or 'Position unavailable' }}
-            {% if player.get('JERSEY') %} · #{{ player.get('JERSEY') }}{% endif %}
-            {% if player.get('TEAM_CITY') and player.get('TEAM_NAME') %}
-            · {{ player.get('TEAM_CITY') }} {{ player.get('TEAM_NAME') }}
-            {% endif %}
-          </div>
-          {% if team_id %}
-          <a href="/nba/team/{{ team_id }}"
-             style="display:inline-block;margin-top:10px;font-size:12px;font-weight:800;color:var(--league-primary)">
-            View team roster
-          </a>
-          {% endif %}
-        </div>
+  {# ── 1. Poster header ─────────────────────────────────────────────── #}
+  <section class="nk-hero np-hero" aria-label="{{ name }}">
+    {% if team_id %}<img class="nm-crest-mark nk-hero-mark" src="{{ url_for('static', path='logos/nba/' ~ team_id ~ '.svg') }}" alt="" aria-hidden="true">{% endif %}
+    <div class="np-hero-main">
+      <img class="np-face" src="{{ headshot }}" alt="{{ name }}" onerror="this.style.visibility='hidden'">
+      <div class="nk-hero-text">
+        <p class="nk-kicker">{% if team %}{{ team.city }} {{ team.name }}{% endif %}{% if info.JERSEY %} · #{{ info.JERSEY }}{% endif %}{% if info.POSITION %} · {{ info.POSITION }}{% endif %}</p>
+        <h1 class="nk-name">{{ name }}</h1>
+        <p class="nk-chips">
+          {% if injury %}<span class="nk-chip np-inj">{{ injury.status }}</span>{% endif %}
+          {% if age %}<span class="nk-chip">{{ age }} years old</span>{% endif %}
+          {% if info.HEIGHT %}<span class="nk-chip">{{ info.HEIGHT }}{% if info.WEIGHT %} · {{ info.WEIGHT }} lb{% endif %}</span>{% endif %}
+          {% if info.COUNTRY %}<span class="nk-chip">{{ flag|safe if flag }} {{ info.COUNTRY }}</span>{% endif %}
+          {% if info.DRAFT_YEAR and info.DRAFT_YEAR != 'Undrafted' %}<span class="nk-chip is-strong">{{ info.DRAFT_YEAR }} draft · round {{ info.DRAFT_ROUND }}, pick {{ info.DRAFT_NUMBER }}</span>
+          {% elif info.DRAFT_YEAR %}<span class="nk-chip">Undrafted</span>{% endif %}
+          {% if info.SCHOOL %}<span class="nk-chip">{{ info.SCHOOL }}</span>{% endif %}
+          {% if info.SEASON_EXP is not none %}<span class="nk-chip">{{ info.SEASON_EXP }} NBA season{{ 's' if info.SEASON_EXP != 1 }} before this one</span>{% endif %}
+          {% if team_rank %}<span class="nk-chip is-strong">#{{ team_rank.rank }} of {{ team_rank.of }} in the {{ code }} MVP race</span>{% endif %}
+        </p>
       </div>
-      <div class="player-information">
-        <div style="font:700 10px var(--font-mono);text-transform:uppercase;letter-spacing:.12em;
-                    color:var(--text-muted,#64748b);margin-bottom:10px">Player information</div>
-        <div class="player-experience">
-          {% if experience.available %}
-          <span class="experience-ball tier-{{ experience.key }}" title="{{ experience.label }}">
-            <i class="ti ti-ball-basketball" aria-hidden="true"></i>
-          </span>
-          <span>
-            <span style="display:block;font-size:13px;font-weight:900">{{ experience.label }}</span>
-            <span style="display:block;font-size:11px;color:var(--text-muted)"> {{ experience.seasons_played }} NBA seasons played</span>
-          </span>
-          {% else %}
-          <span style="font-size:11px;color:var(--text-muted)">Experience level unavailable</span>
-          {% endif %}
+      <div class="nk-record np-line">
+        {% set s = season_line %}
+        <div class="np-line-grid">
+          <span><b>{{ s.pts if s.pts is not none else '–' }}</b><small>PTS</small></span>
+          <span><b>{{ s.reb if s.reb is not none else '–' }}</b><small>REB</small></span>
+          <span><b>{{ s.ast if s.ast is not none else '–' }}</b><small>AST</small></span>
         </div>
-        <div class="player-info-grid">
-          {% for label, key in [('Height', 'HEIGHT'), ('Weight', 'WEIGHT'), ('Country', 'COUNTRY')] %}
-          <div class="player-info-item">
-            <div class="player-stat-label">{{ label }}</div>
-            <div style="font-size:13px;font-weight:700;margin-top:4px">
-              {% if key == 'COUNTRY' and country_flag %}{{ country_flag|safe }}{% endif %}
-              {{ player.get(key) if player.get(key) is not none else '—' }}
-            </div>
-          </div>
-          {% endfor %}
-          <div class="player-info-item">
-            <div class="player-stat-label">Draft year</div>
-            <div style="font-size:12px;font-weight:700;margin-top:4px">
-              {{ player.get('DRAFT_YEAR') if player.get('DRAFT_YEAR') not in (none, '', 'Undrafted') else '—' }}
-            </div>
-          </div>
-        </div>
+        <small>{% if s.gp %}{{ s.gp }} games · {{ s.min }} minutes a game · 2026-27{% else %}No games this season yet{% endif %}</small>
       </div>
     </div>
+    {% if next_game %}{% set nx = next_game %}
+    <aside class="nk-next" aria-label="Next game">
+      <p class="nk-next-h">Next game</p>
+      <div class="nk-next-teams">{% if team_id %}{{ crest(team_id, 40) }}{% endif %}<b>{{ code }}</b><span>{{ 'v' if nx.home else '@' }}</span><b>{{ nx.opp }}</b>{{ crest(nx.opp_id, 40) }}</div>
+      <p class="nk-next-when">{{ nx.date }}</p>
+      {% if nx.p is not none %}
+      <div class="nk-next-bar"><span style="width:{{ nx.p }}%">{{ code }} {{ nx.p }}%</span><span style="width:{{ 100 - nx.p }}%">{{ 100 - nx.p }}%</span></div>
+      <p class="nk-next-note">our pre-game Elo pick for his team</p>
+      {% with caveat_chip = true %}{% include "_nba_pregame_caveat.html" %}{% endwith %}
+      {% endif %}
+    </aside>
+    {% endif %}
   </section>
 
-  <section class="player-card">
-    <div style="font:700 10px var(--font-mono);text-transform:uppercase;letter-spacing:.12em;
-                color:var(--text-muted,#64748b);margin-bottom:12px">
-      NBA headline stats{% if headline.get('TimeFrame') %} · {{ headline.get('TimeFrame') }}{% endif %}
+  <nav class="np-jump" aria-label="Jump to a section">
+    {% for id, label in [('np-ranks', 'Ranks'), ('np-dna', 'DNA'), ('np-scoring', 'How he scores'), ('np-shots', 'Shots'), ('np-form', 'Form'),
+                         ('np-splits', 'Splits'), ('np-ww', 'With / without'), ('np-career', 'Career'), ('np-honours', 'Honours'), ('np-history', 'History')] %}
+    <a href="#{{ id }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {# ── 2. League-rank tiles ─────────────────────────────────────────── #}
+  <section id="np-ranks" class="hb-tiles nb-tiles" aria-label="League ranks">
+    {% for tl in tiles %}
+    <div class="nb-t nk-t" style="--bg:{{ tl.colour }}{% if tl.colour == '#ffc21a' %};--ink:#111827{% endif %}">
+      <p class="nb-t-top">{{ tl.label }}</p>
+      <div class="nb-t-num">{{ tl.value }}</div>
+      <p class="nb-t-text">{{ tl.unit }}</p>
+      {% if tl.st and tl.qualified %}
+      <p class="nk-rank-badge{{ ' is-top' if tl.st.rank <= 10 else ' is-low' if tl.st.pct < 20 else '' }}"><b>#{{ tl.st.rank }}</b><span>of {{ tl.st.pool }}</span></p>
+      <p class="nb-t-text"><b>better than {{ tl.st.pct }}%</b> of qualified players</p>
+      {% elif tl.st %}<p class="nb-t-text">Not yet qualified (10 games, 15 minutes a game)</p>{% endif %}
     </div>
-    <div class="player-stat-grid">
-      {% for label, key in [('Points', 'PTS'), ('Rebounds', 'REB'), ('Assists', 'AST'), ('PIE', 'PIE')] %}
-      <div class="player-stat">
-        <div class="player-stat-label">{{ label }}</div>
-        <div class="player-stat-value">{{ headline.get(key) if headline.get(key) is not none else '—' }}</div>
-      </div>
+    {% else %}<p>{{ down('league') }}</p>{% endfor %}
+  </section>
+
+  {# ── 3. Player DNA ────────────────────────────────────────────────── #}
+  {% if dna %}
+  <section id="np-dna" class="nt-frame np-dna" aria-labelledby="np-dna-h">
+    <h2 id="np-dna-h" class="nb-pill"><i class="ti ti-dna" aria-hidden="true"></i>Player DNA · percentiles against {{ dna[0].pool }} qualified players</h2>
+    <ul class="np-dna-list">
+      {% for d in dna %}
+      <li class="{{ 'is-elite' if d.pct >= 90 else 'is-low' if d.pct < 25 else '' }}">
+        <span class="np-dna-label"><b>{{ d.label }}</b><small>{{ d.value }} · {{ d.unit }}</small></span>
+        <span class="np-dna-bar"><span style="width:{{ [d.pct, 2]|max }}%"></span><i style="left:50%"></i></span>
+        <span class="np-dna-pct">{{ d.pct }}<small>th</small></span>
+      </li>
       {% endfor %}
-      <div class="player-honors">
-        {% if honors.available %}
-        <div class="honor-tile championship-honor">
-          <span class="honor-icon"><i class="ti ti-trophy" aria-hidden="true"></i></span>
-          <div class="championship-content">
-            <div class="championship-summary">
-              <strong>{{ honors.championships }}</strong>
-              <span style="font-size:12px;font-weight:700;color:var(--text-muted)">
-                NBA championship{{ '' if honors.championships == 1 else 's' }}
-              </span>
-            </div>
-            {% if honors.championship_seasons %}
-            <div class="championship-list" aria-label="NBA championship seasons and teams">
-              {% for title in honors.championship_seasons %}
-              <div class="championship-entry">
-                {% if title.team_id %}
-                <img src="https://cdn.nba.com/logos/nba/{{ title.team_id }}/global/L/logo.svg"
-                     class="championship-crest" alt="{{ title.team_name }} logo"
-                     title="{{ title.team_name }}" loading="lazy"
-                     onerror="this.hidden=true;this.nextElementSibling.hidden=false">
-                <span class="championship-crest-fallback" hidden aria-hidden="true">
-                  <i class="ti ti-trophy"></i>
-                </span>
-                {% else %}
-                <span class="championship-crest-fallback" aria-hidden="true">
-                  <i class="ti ti-trophy"></i>
-                </span>
-                {% endif %}
-                <span>
-                  <span class="championship-season">{{ title.season }}</span>
-                  <span class="championship-team" style="display:block">
-                    {{ title.team_name or title.tricode or 'Team unavailable' }}
-                  </span>
-                </span>
-              </div>
-              {% endfor %}
-            </div>
-            {% endif %}
-          </div>
+    </ul>
+    <p class="nt-foot-note">Percentile: the share of qualified players (10+ games, 15+ minutes a game) he is better than. The tick marks the league middle. Stats: NBA.com.</p>
+  </section>
+  {% endif %}
+
+  {# ── 4. How he scores (tracking) + shooting splits ───────────────── #}
+  <section id="np-scoring" class="nt-frame np-track" aria-labelledby="np-tr-h">
+    <h2 id="np-tr-h" class="nb-pill"><i class="ti ti-chart-dots" aria-hidden="true"></i>How he plays · NBA.com tracking</h2>
+    {% if tracking %}
+    <div class="np-track-grid">
+      {% for c in tracking %}
+      <article class="np-track-card">
+        <p class="np-track-title"><i class="ti {{ c.icon }}" aria-hidden="true"></i>{{ c.title }}</p>
+        {% for i in c['items'] %}
+        <div class="np-track-row">
+          <b>{{ i.value }}</b><span>{{ i.label }}</span>
+          {% if i.pct is not none %}{{ pctbar(i.pct) }}<em>{{ i.pct }}th</em>{% endif %}
         </div>
-        <div class="honor-tile">
-          <span class="honor-icon"><i class="ti ti-award" aria-hidden="true"></i></span>
-          <span><strong style="display:block;font-size:18px">{{ honors.mvps }}</strong>
-            <span style="font-size:11px;color:var(--text-muted)">Regular-season MVPs</span></span>
-        </div>
-        {% else %}
-        <div class="player-table-note" style="margin:0">Career honors are temporarily unavailable from NBA Stats.</div>
+        {% endfor %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}{{ down('tracking') }}{% endif %}
+    {% set sh = shooting %}
+    {% if sh %}
+    <div class="np-shoot-grid">
+      <div>
+        <p class="nt-br-label">Shot distance</p>
+        {% set dmax = (sh.distance|map(attribute='a')|max) if sh.distance else 1 %}
+        <ul class="np-dist">
+          {% for d in sh.distance %}
+          <li><span>{{ d.label }}</span><span class="np-dist-bar"><span style="width:{{ (100 * d.a / dmax)|round|int }}%"></span></span><b>{{ d.m }}/{{ d.a }}</b><em>{{ d.pct|round|int }}%</em></li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div>
+        <p class="nt-br-label">Made shots: assisted or on his own</p>
+        {% if sh.assisted_pct is not none %}
+        <div class="np-assist"><span style="width:{{ sh.assisted_pct }}%">Assisted {{ sh.assisted_pct }}%</span><span style="width:{{ 100 - sh.assisted_pct }}%">On his own {{ 100 - sh.assisted_pct }}%</span></div>
+        <p class="nt-foot-note">{{ sh.assisted }} assisted · {{ sh.unassisted }} unassisted makes</p>
+        {% endif %}
+        {% if sh.assisted_by %}
+        <p class="nt-br-label">Who sets him up</p>
+        <ol class="np-by">{% for b in sh.assisted_by %}<li><a href="/nba/player/{{ b.id }}">{{ b.name }}</a><b>{{ b.fgm }}</b><small>{{ b.fg3m }} threes</small></li>{% endfor %}</ol>
         {% endif %}
       </div>
     </div>
-    {% if not headline %}
-    <div style="font-size:11px;color:var(--text-muted,#64748b);margin-top:12px">
-      Headline statistics are not available from the current NBA feed.
-    </div>
     {% endif %}
   </section>
 
-  <section class="player-card">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+  {# ── 5. Shots ─────────────────────────────────────────────────────── #}
+  <div id="np-shots">
+    {{ shots_ui.shot_sections(zones, shot_points, shot_players, status, "Where he scores · zones v the league", "Every shot this season", false) }}
+  </div>
+
+  {# ── 6. Form and game log ────────────────────────────────────────── #}
+  <section id="np-form" class="nt-frame nk-log-frame" aria-labelledby="np-log-h">
+    <h2 id="np-log-h" class="nb-pill"><i class="ti ti-list-details" aria-hidden="true"></i>Form · 2026-27 game log</h2>
+    {% set L = log %}
+    {% if L.games %}
+    {% set n = L.games|length %}
+    <svg class="np-pts-chart" viewBox="0 0 {{ n * 20 }} 120" preserveAspectRatio="none" role="img" aria-label="Points in every game with a five-game rolling average">
+      <line x1="0" x2="{{ n * 20 }}" y1="{{ 116 - L.avg / L.max * 104 }}" y2="{{ 116 - L.avg / L.max * 104 }}" class="np-avg-line"/>
+      {% for g in L.games %}{% set h = g.pts / L.max * 104 %}
+      <rect x="{{ loop.index0 * 20 + 3 }}" y="{{ 116 - h }}" width="14" height="{{ h }}" class="{{ 'is-w' if g.won else 'is-l' }}{{ ' is-best' if g.id in L.best }}"><title>{{ g.date }} {{ 'v' if g.home else '@' }} {{ g.opp }}: {{ g.pts }} pts</title></rect>
+      {% endfor %}
+      <polyline class="np-roll" points="{% for g in L.games %}{{ loop.index0 * 20 + 10 }},{{ 116 - g.roll / L.max * 104 }} {% endfor %}"/>
+    </svg>
+    <p class="nk-bin-key"><span class="nk-k-for"></span>points (win) <span class="nk-k-against"></span>points (loss) · yellow line: five-game average · dashed: season average {{ L.avg }} · gold edge: his three best games</p>
+    {% if form %}
+    <div class="np-form">
+      {% for f in form %}
+      <div class="{{ 'is-season' if f.label == 'Season' }}">
+        <p>{{ f.label }}</p><b>{{ f.pts }}</b><small>{{ f.reb }} reb · {{ f.ast }} ast · {{ f.fg }}% FG · {{ '%+.1f'|format(f.pm) }}</small>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="np-log-wrap" tabindex="0" aria-label="Game log, scrolls sideways">
+    <table class="np-log">
+      <thead><tr><th scope="col">Date</th><th scope="col">Opp</th><th scope="col">W/L</th><th scope="col">MIN</th><th scope="col">PTS</th><th scope="col">REB</th><th scope="col">AST</th><th scope="col">STL</th><th scope="col">BLK</th><th scope="col">TO</th><th scope="col">FG</th><th scope="col">3PT</th><th scope="col">FT</th><th scope="col">+/-</th><th scope="col">GmSc</th></tr></thead>
+      <tbody>
+        {% for g in L.games|reverse %}
+        <tr class="{{ 'is-best' if g.id in L.best }}">
+          <td>{{ g.date }}</td>
+          <th scope="row">{{ 'v' if g.home else '@' }} {{ crest_code(g.opp, 20) }}{{ g.opp }}</th>
+          <td class="{{ 'is-w' if g.won else 'is-l' }}">{{ 'W' if g.won else 'L' }}</td>
+          <td>{{ g.min }}</td>
+          <td class="np-heat-{{ g.heat }}"><b>{{ g.pts }}</b></td>
+          <td>{{ g.reb }}</td><td>{{ g.ast }}</td><td>{{ g.stl }}</td><td>{{ g.blk }}</td><td>{{ g.tov }}</td>
+          <td>{{ g.fg }}</td><td>{{ g.fg3 }}</td><td>{{ g.ft }}</td>
+          <td class="{{ 'is-pos' if g.pm > 0 else 'is-neg' if g.pm < 0 else '' }}">{{ '%+d'|format(g.pm) }}</td>
+          <td>{{ g.gs }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}{{ down('log') }}<p class="nt-foot-note">No games this season yet.</p>{% endif %}
+  </section>
+
+  {# ── 7. Splits, clutch, with/without ─────────────────────────────── #}
+  <div class="nk-two" id="np-splits">
+    <section class="nt-frame" aria-labelledby="np-sp-h">
+      <h2 id="np-sp-h" class="nb-pill"><i class="ti ti-arrows-split-2" aria-hidden="true"></i>Splits · per game</h2>
+      {% if splits.rows %}
+      <table class="nk-table np-splits">
+        <thead><tr><th scope="col"></th><th scope="col">GP</th><th scope="col">PTS</th><th scope="col">REB</th><th scope="col">AST</th><th scope="col">FG%</th><th scope="col">+/-</th></tr></thead>
+        <tbody>{% for r in splits.rows %}<tr class="{{ 'is-minor' if r.minor }}"><th scope="row">{{ r.label }}</th><td>{{ r.gp }}</td><td><b>{{ r.pts }}</b></td><td>{{ r.reb }}</td><td>{{ r.ast }}</td><td>{{ r.fg }}</td><td>{{ '%+.1f'|format(r.pm) }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% endif %}
+      {% if splits.clutch %}{% set c = splits.clutch %}
+      <div class="np-clutch">
+        <p class="np-clutch-h"><i class="ti ti-hourglass-high" aria-hidden="true"></i>Clutch time</p>
+        <div><b>{{ c.pts }}</b><span>points</span></div>
+        <div><b>{{ c.fg }}</b><span>FG{% if c.fg_pct is not none %} · {{ c.fg_pct }}%{% endif %}</span></div>
+        <div><b>{{ '%+d'|format(c.pm) }}</b><span>plus-minus</span></div>
+        <div><b>{{ c.w }}–{{ c.l }}</b><span>in {{ c.gp }} clutch games</span></div>
+        <p class="nt-foot-note">Last five minutes of the fourth quarter or overtime with the score within five (the NBA's definition). Season totals.</p>
+      </div>
+      {% endif %}
+    </section>
+    <section id="np-ww" class="nt-frame np-ww" aria-labelledby="np-ww-h">
+      <h2 id="np-ww-h" class="nb-pill"><i class="ti ti-scale" aria-hidden="true"></i>With and without him</h2>
+      {% set w = with_without %}
+      {% if w and w.with %}
+      <div class="np-ww-grid">
+        {% for key, label in [('with', 'With ' ~ name.split(' ')[-1]), ('without', 'Without him')] %}{% set r = w[key] %}
+        <div class="np-ww-card is-{{ key }}">
+          <p>{{ label }}</p>
+          {% if r %}
+          <b>{{ r.w }}–{{ r.l }}</b>
+          <span class="np-ww-pct">{{ r.pct }}% wins</span>
+          <dl><div><dt>Scored</dt><dd>{{ r.pf }}</dd></div><div><dt>Allowed</dt><dd>{{ r.pa }}</dd></div><div><dt>Margin</dt><dd class="{{ 'is-pos' if r.diff > 0 else 'is-neg' }}">{{ '%+.1f'|format(r.diff) }}</dd></div></dl>
+          {% else %}<b>—</b><span class="np-ww-pct">hasn't missed a game</span>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% if w.without %}
+      {% set gap = w.with.pct - w.without.pct %}
+      <p class="np-ww-verdict">{{ code }} win {{ gap|abs }} percentage points {{ 'more' if gap >= 0 else 'less' }} often with him{% if w.without.gp < 5 %} · only {{ w.without.gp }} game{{ 's' if w.without.gp != 1 }} without him, so read this lightly{% endif %}.</p>
+      {% endif %}
+      <p class="nt-foot-note">Simple records since his first game for {{ code }} this season, not cause and effect: opponents, injuries and rest all differ.</p>
+      {% else %}<p class="nt-foot-note">Appears once he has played for his current team this season.</p>{% endif %}
+      {% if big_nights %}
+      <p class="nt-br-label">When he goes off · his team's record</p>
+      <ul class="nk-splits np-nights">
+        {% for b in big_nights %}
+        <li><span>{{ b.label }}</span><span class="nk-split-bar"><span style="width:{{ b.pct }}%"></span></span><b>{{ b.w }}–{{ b.l }}</b><em>{{ b.pct }}%</em></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+  </div>
+
+  {# ── 8. Career ──────────────────────────────────────────────────── #}
+  {% set C = career %}
+  <section id="np-career" class="nt-frame np-career" aria-labelledby="np-ca-h">
+    <h2 id="np-ca-h" class="nb-pill"><i class="ti ti-timeline" aria-hidden="true"></i>Career</h2>
+    {% if C.seasons %}
+    <div class="np-career-top">
+      <div class="np-ppg-chart" role="img" aria-label="Points per game every season">
+        {% for s in C.seasons %}
+        <span class="np-ppg" style="--c:{{ s.colour }};height:{{ (100 * s.ppg / [C.max_ppg, 1]|max)|round|int }}%" title="{{ s.season }} · {{ s.teams|join('/') }} · {{ s.ppg }} ppg">
+          <b>{{ s.ppg|round|int }}</b><small>{{ s.season[2:] }}</small>
+        </span>
+        {% endfor %}
+      </div>
+      <div class="np-career-side">
+        {% if C.totals %}
+        <div class="np-totals">
+          <div><b>{{ C.totals.ppg }}</b><span>career ppg</span></div><div><b>{{ C.totals.rpg }}</b><span>rpg</span></div><div><b>{{ C.totals.apg }}</b><span>apg</span></div>
+          <div><b>{{ '{:,}'.format(C.totals.pts) }}</b><span>career points</span></div><div><b>{{ C.totals.gp }}</b><span>games</span></div>
+          {% if C.playoffs %}<div><b>{{ C.playoffs.ppg }}</b><span>playoff ppg ({{ C.playoffs.gp }} games)</span></div>{% endif %}
+        </div>
+        {% endif %}
+        <p class="nt-br-label">Team journey</p>
+        <ol class="np-journey">
+          {% for st in C.stints %}<li>{{ crest_code(st.team, 30) }}<b>{{ st.team }}</b><small>{{ st['from'] }}{% if st.to != st['from'] %} – {{ st.to }}{% endif %}</small></li>{% endfor %}
+        </ol>
+      </div>
+    </div>
+    <div class="nk-two">
+      {% for title, highs in [('Career highs', C.career_highs), ('2026-27 highs', C.season_highs)] if highs %}
       <div>
-        <div style="font:700 10px var(--font-mono);text-transform:uppercase;letter-spacing:.12em;
-                    color:var(--text-muted,#64748b)">NBA team journey</div>
-        <div class="player-table-note">Season-level team history · no trade dates inferred</div>
+        <p class="nt-br-label">{{ title }}</p>
+        <div class="np-highs">{% for h in highs %}<div><b>{{ h.value }}</b><span>{{ h.label }}</span><small>v {{ h.vs }} · {{ h.date }}</small></div>{% endfor %}</div>
       </div>
-      {% if loyalty_badge %}
-      <span class="loyalty-badge"><i class="ti ti-shield-check" aria-hidden="true"></i> One-franchise career</span>
-      {% endif %}
+      {% endfor %}
     </div>
-    {% if team_timeline_available %}
-    <div class="career-timeline" aria-label="Player team history by season">
-      {% for season in team_timeline %}
-      <div class="timeline-season">
-        <div class="timeline-logos">
-          {% for team in season.teams %}
-          <img src="https://cdn.nba.com/logos/nba/{{ team.team_id }}/global/L/logo.svg"
-               alt="{{ team.name }}" title="{{ team.name }}" loading="lazy"
-               onerror="this.hidden=true">
+    <details class="nk-hist-table" open><summary>Every season</summary>
+      <div class="np-log-wrap">
+      <table class="nk-table np-seasons">
+        <thead><tr><th scope="col">Season</th><th scope="col">Team</th><th scope="col">Age</th><th scope="col">GP</th><th scope="col">MIN</th><th scope="col">PTS</th><th scope="col">REB</th><th scope="col">AST</th><th scope="col">FG%</th><th scope="col">3P%</th></tr></thead>
+        <tbody>
+          {% for s in C.seasons|reverse %}
+          <tr><th scope="row">{{ s.season }}</th><td>{{ s.teams|join(' / ') }}</td><td>{{ s.age|int if s.age }}</td><td>{{ s.gp }}</td><td>{{ s.mpg }}</td><td><b>{{ s.ppg }}</b></td><td>{{ s.rpg }}</td><td>{{ s.apg }}</td><td>{{ s.fg }}</td><td>{{ s.fg3 }}</td></tr>
+          {% for p in s.parts %}<tr class="is-minor"><td></td><td>↳ {{ p.team }}</td><td></td><td>{{ p.gp }}</td><td></td><td>{{ p.ppg }}</td><td colspan="4"></td></tr>{% endfor %}
           {% endfor %}
-        </div>
-        <div class="timeline-season-label">{{ season.season }}</div>
-        <div style="font-size:10px;color:var(--text-muted);margin-top:3px">
-          {{ season.teams|map(attribute='tricode')|join(' · ') }}
-        </div>
+        </tbody>
+      </table>
+      </div>
+    </details>
+    {% else %}{{ down('career') }}{% endif %}
+  </section>
+
+  {# ── 9. Honours ─────────────────────────────────────────────────── #}
+  <section id="np-honours" class="nt-frame np-honours" aria-labelledby="np-ho-h">
+    <h2 id="np-ho-h" class="nb-pill"><i class="ti ti-trophy" aria-hidden="true"></i>Trophy shelf</h2>
+    {% if honours %}
+    <div class="np-shelf">
+      {% for h in honours %}
+      <div class="np-trophy{{ ' is-major' if h.major }}" title="{{ h.seasons|join(', ') }}">
+        <b>{{ h.count }}×</b><span>{{ h.label }}</span><small>{{ h.seasons[:4]|join(' · ') }}{% if h.seasons|length > 4 %} · +{{ h.seasons|length - 4 }}{% endif %}</small>
       </div>
       {% endfor %}
     </div>
-    {% else %}
-    <div class="player-table-note">Season-level team history is unavailable.</div>
+    {% else %}<p class="nt-foot-note">No NBA awards yet.</p>{% endif %}
+  </section>
+
+  {# ── 10. History to 2024-25 (local database) ──────────────────────── #}
+  <div class="nk-two" id="np-history">
+    {% if local_highs %}
+    <section class="nt-frame" aria-labelledby="np-lh-h">
+      <h2 id="np-lh-h" class="nb-pill"><i class="ti ti-history" aria-hidden="true"></i>Single-game highs · to {{ historical_season_cutoff }}</h2>
+      <div class="np-highs">{% for r in local_highs %}<div><b>{{ r.get('value') }}</b><span>{{ r.get('stat') }}</span><small>{{ r.get('season_year') }} · {{ r.get('matchup') }}</small></div>{% endfor %}</div>
+      <p class="nt-foot-note">Historical regular-season games in our local database (to {{ historical_season_cutoff }}); NBA.com's current career highs are in the Career section.</p>
+    </section>
     {% endif %}
-  </section>
-
-  {% if career_highs %}
-  <section class="player-card">
-    <div style="font:700 10px var(--font-mono);text-transform:uppercase;letter-spacing:.12em;
-              color:var(--text-muted,#64748b);margin-bottom:5px">
-    Historical single-game highs · regular season
-    </div>
-    <div class="player-table-note" style="margin:0 0 12px">
-    Calculated from the local database through {{ historical_season_cutoff }}; these are not verified all-time NBA records.
-    </div>
-    <div class="player-stat-grid">
-    {% for record in career_highs %}
-    <div class="player-stat">
-      <div class="player-stat-label">{{ record.get('stat') }}</div>
-      <div class="player-stat-value">{{ record.get('value') }}</div>
-      <div class="player-table-note">{{ record.get('season_year') }} · {{ record.get('matchup') }}</div>
-    </div>
-    {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-
-  <section class="player-card" style="overflow-x:auto">
-    <div style="font:700 10px var(--font-mono);text-transform:uppercase;letter-spacing:.12em;
-                color:var(--text-muted,#64748b);margin-bottom:5px">
-      Historical shot profile · regular season
-    </div>
-    <div class="player-table-note" style="margin:0 0 12px">
-      Play-by-play shot data through {{ historical_season_cutoff }}; current and 2025–26 season shots are excluded.
-      {% if shot_history_unavailable %} The local play-by-play database is unavailable; see v4_web/nba/sql/README.md.{% endif %}
-    </div>
     {% if shot_profile.get('attempts') %}
-    <div class="player-stat-grid" style="margin-bottom:14px">
-      <div class="player-stat">
-        <div class="player-stat-label">Favorite shot</div>
-        <div class="player-stat-value" style="font-size:17px">
-          {{ shot_profile.get('favorite', {}).get('shot_type', '—') }}
-        </div>
-        <div class="player-table-note">
-          {{ shot_profile.get('favorite', {}).get('attempts', 0) }} attempts
-        </div>
+    <section class="nt-frame" aria-labelledby="np-sp2-h">
+      <h2 id="np-sp2-h" class="nb-pill"><i class="ti ti-ball-basketball" aria-hidden="true"></i>Shot types · to {{ historical_season_cutoff }}</h2>
+      <div class="np-fav">
+        <div><p class="nt-br-label">Favourite shot</p><b>{{ shot_profile.get('favorite', {}).get('shot_type', '—') }}</b><small>{{ shot_profile.get('favorite', {}).get('attempts', 0) }} attempts</small></div>
+        {% if shot_profile.get('best') %}<div><p class="nt-br-label">Best shot</p><b>{{ shot_profile.best.shot_type }}</b><small>{{ (shot_profile.best.accuracy * 100)|round(1) }}% · {{ shot_profile.best.made }}/{{ shot_profile.best.attempts }}</small></div>{% endif %}
       </div>
-      {% if shot_profile.get('best') %}
-      <div class="player-stat">
-        <div class="player-stat-label">Best shot</div>
-        <div class="player-stat-value" style="font-size:17px">{{ shot_profile.best.shot_type }}</div>
-        <div style="font-size:18px;font-weight:900;margin-top:3px">
-          {{ (shot_profile.best.accuracy * 100)|round(1) }}%
-        </div>
-        <div class="player-table-note">
-          Highest accuracy · {{ shot_profile.best.made }} / {{ shot_profile.best.attempts }} made
-        </div>
-      </div>
-      {% else %}
-      <div class="player-stat">
-        <div class="player-stat-label">Best shot</div>
-        <div class="player-stat-value" style="font-size:15px">Not enough attempts</div>
-        <div class="player-table-note">
-          Requires {{ shot_profile.get('best_min_attempts', 25) }} attempts for a non-dunk shot type.
-        </div>
-      </div>
-      {% endif %}
-    </div>
-    <table style="width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap">
-      <thead>
-        <tr style="text-align:right;color:var(--text-muted,#64748b);font:10px var(--font-mono)">
-          <th style="padding:7px;text-align:left">Shot type</th>
-          <th style="padding:7px">Attempts</th>
-          <th style="padding:7px">Made</th>
-          <th style="padding:7px">Accuracy</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in shot_profile.get('shot_types', []) %}
-        <tr style="text-align:right;border-top:1px solid var(--border,#e2e8f0)">
-          <td style="padding:8px;text-align:left;font-weight:700">{{ row.get('shot_type') }}</td>
-          <td style="padding:8px">{{ row.get('attempts') }}</td>
-          <td style="padding:8px">{{ row.get('made') }}</td>
-          <td style="padding:8px">{{ (row.get('accuracy', 0) * 100)|round(1) }}%</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    <div class="player-table-note">
-      Favorite shot is the most attempted type. Best shot is the most accurate non-dunk type with at least
-      {{ shot_profile.get('best_min_attempts', 25) }} attempts. Percentages use made shots divided by attempts.
-    </div>
-    {% elif not shot_history_unavailable %}
-    <div style="font-size:11px;color:var(--text-muted,#64748b)">
-      No historical shot attempts are available for this player.
-    </div>
+      {% set rows = shot_profile.get('shot_types', []) %}
+      {% set amax = (rows|map(attribute='attempts')|max) if rows else 1 %}
+      <ul class="np-dist">
+        {% for row in rows %}<li><span>{{ row.get('shot_type') }}</span><span class="np-dist-bar"><span style="width:{{ (100 * row.get('attempts', 0) / amax)|round|int }}%"></span></span><b>{{ row.get('made') }}/{{ row.get('attempts') }}</b><em>{{ (row.get('accuracy', 0) * 100)|round|int }}%</em></li>{% endfor %}
+      </ul>
+      <p class="nt-foot-note">Play-by-play shots in our local database to {{ historical_season_cutoff }}. Best shot needs {{ shot_profile.get('best_min_attempts', 25) }} attempts.</p>
+    </section>
     {% endif %}
-  </section>
+  </div>
 
-  {% if team_history %}
-  <section class="player-card" style="overflow-x:auto">
-    <div style="font:700 10px var(--font-mono);text-transform:uppercase;letter-spacing:.12em;
-              color:var(--text-muted,#64748b);margin-bottom:12px">
-    Historical team seasons · through {{ historical_season_cutoff }}
-    </div>
-    <table style="width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap">
-    <thead>
-      <tr style="text-align:right;color:var(--text-muted,#64748b);font:10px var(--font-mono)">
-        <th style="padding:7px;text-align:left">Season</th>
-        <th style="padding:7px;text-align:left">Team</th>
-        <th style="padding:7px">GP</th>
-        <th style="padding:7px">W</th>
-        <th style="padding:7px">L</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for row in team_history %}
-      <tr style="text-align:right;border-top:1px solid var(--border,#e2e8f0)">
-        <td style="padding:8px;text-align:left;font-weight:700">{{ row.get('season_year') }}</td>
-        <td style="padding:8px;text-align:left">{{ row.get('team_name') }}</td>
-        <td style="padding:8px">{{ row.get('games_played') }}</td>
-        <td style="padding:8px">{{ row.get('wins') }}</td>
-        <td style="padding:8px">{{ row.get('losses') }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-    </table>
-    <div class="player-table-note">W–L reflects the player's regular-season team games in the historical dataset.</div>
-  </section>
-  {% endif %}
-
-  {% if game_log %}
-  <section class="player-card" style="overflow-x:auto">
-    <div style="font:700 10px var(--font-mono);text-transform:uppercase;letter-spacing:.12em;
-              color:var(--text-muted,#64748b);margin-bottom:12px">
-    Recent historical regular-season games
-    </div>
-    <table style="width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap">
-    <thead>
-      <tr style="text-align:right;color:var(--text-muted,#64748b);font:10px var(--font-mono)">
-        <th style="padding:7px;text-align:left">Date</th>
-        <th style="padding:7px;text-align:left">Matchup</th>
-        <th style="padding:7px">Result</th>
-        <th style="padding:7px">PTS</th>
-        <th style="padding:7px">REB</th>
-        <th style="padding:7px">AST</th>
-        <th style="padding:7px">MIN</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for row in game_log %}
-      <tr style="text-align:right;border-top:1px solid var(--border,#e2e8f0)">
-        <td style="padding:8px;text-align:left">{{ row.get('game_date', '')[:10] }}</td>
-        <td style="padding:8px;text-align:left">{{ row.get('matchup') }}</td>
-        <td style="padding:8px">{{ 'W' if row.get('wl') else 'L' }}</td>
-        <td style="padding:8px">{{ row.get('pts') }}</td>
-        <td style="padding:8px">{{ row.get('reb') }}</td>
-        <td style="padding:8px">{{ row.get('ast') }}</td>
-        <td style="padding:8px">{{ row.get('min') }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-    </table>
-    <div class="player-table-note">Historical regular-season games only; current-season game data remains API-backed.</div>
-  </section>
-  {% endif %}
-
-  <section class="player-card" style="overflow-x:auto">
-    <div style="font:700 10px var(--font-mono);text-transform:uppercase;letter-spacing:.12em;
-                color:var(--text-muted,#64748b);margin-bottom:12px">Recent regular seasons</div>
-    {% if seasons %}
-    <table style="width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap">
-      <thead>
-        <tr style="text-align:right;color:var(--text-muted,#64748b);font:10px var(--font-mono)">
-          <th style="padding:7px;text-align:left">Season</th>
-          <th style="padding:7px">Team</th>
-          <th style="padding:7px">GP</th>
-          <th style="padding:7px">PTS</th>
-          <th style="padding:7px">REB</th>
-          <th style="padding:7px">AST</th>
-          <th style="padding:7px">MIN</th>
-          <th style="padding:7px;text-align:left">Source</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in seasons %}
-        <tr style="text-align:right;border-top:1px solid var(--border,#e2e8f0)">
-          <td style="padding:8px;text-align:left;font-weight:700">{{ row.get('SEASON_ID') or '—' }}</td>
-          <td style="padding:8px">{{ row.get('TEAM_ABBREVIATION') or '—' }}</td>
-          <td style="padding:8px">{{ row.get('GP') if row.get('GP') is not none else '—' }}</td>
-          <td style="padding:8px">{{ row.get('PTS') if row.get('PTS') is not none else '—' }}</td>
-          <td style="padding:8px">{{ row.get('REB') if row.get('REB') is not none else '—' }}</td>
-          <td style="padding:8px">{{ row.get('AST') if row.get('AST') is not none else '—' }}</td>
-          <td style="padding:8px">{{ row.get('MIN') if row.get('MIN') is not none else '—' }}</td>
-          <td style="padding:8px;text-align:left;color:var(--text-muted,#64748b)">{{ row.get('_source') }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <div style="font-size:11px;color:var(--text-muted,#64748b)">
-      No regular-season NBA stats are available yet for this player.
-    </div>
-    {% endif %}
-    <div class="player-table-note">
-    Current and previous seasons come from the NBA API. Earlier rows are historical regular-season totals through {{ historical_season_cutoff }}.
-    {% if history_unavailable %} Historical database data could not be loaded for this request.{% endif %}
-    </div>
-  </section>
-
-  {% endif %}
+  <p class="nt-foot-note">Stats, tracking, shots, splits, game log, career and awards: NBA.com. Headshot, injuries and schedule: ESPN. Elo picks, MVP index and history to {{ historical_season_cutoff }}: ours.</p>
+{% endif %}
 </main>
+{{ shots_ui.shot_script() }}
 {% endblock %}

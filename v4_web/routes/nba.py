@@ -1355,7 +1355,7 @@ def _nba_team_context(team_id: int) -> dict:
 
     def headshot(pid, name):
         # ESPN first: NBA.com's image CDN refuses some clients (seen with headless Chrome)
-        return espn_faces.get((name or "").lower()) or stats.headshot(pid)
+        return espn_faces.get(league.name_key(name)) or stats.headshot(pid)
     lines = view.player_lines(got["players"], got["clutch"], got["roster"], injuries, headshot)
     team_gp = (row.get("wins") or 0) + (row.get("losses") or 0)
     zone_rows, zones_by_player = view.zones(got["shots"], lines)
@@ -1560,127 +1560,120 @@ def _has_one_franchise_career(
     )
 
 
-@router.get("/player/{player_id}", response_class=HTMLResponse)
-async def nba_player_profile(request: Request, player_id: int):
-    """Show NBA bio, honors, career tenure and historical regular seasons."""
-    if player_id <= 0:
-        raise HTTPException(status_code=404, detail="NBA player not found")
+def _nba_player_context(player_id: int) -> dict:
+    """The redesigned player page (NBA player page plan P1-P4): NBA.com
+    player and league stats (cached three hours), ESPN headshot, injuries
+    and schedule, our pick and team MVP index, and the local history to
+    2024-25 (single-game highs, shot types)."""
+    import espn_nba_league as league
+    import nba_player_stats as pstats
+    import nba_player_view as pview
+    import nba_team_stats as tstats
+    import nba_team_view as tview
+    from concurrent.futures import ThreadPoolExecutor
 
-    profile = await run_in_threadpool(get_player_profile, player_id)
-    info = profile.get("info", {})
-    history_unavailable = False
+    season = current_nba_season()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        f_profile = pool.submit(get_player_profile, player_id)
+        f_bundle = pool.submit(pstats.bundle, player_id, season)
+        f_league = pool.submit(pstats.league_players, season)
+        f_track = pool.submit(pstats.league_tracking, season)
+        profile, bundle, players, tracking = f_profile.result(), f_bundle.result(), f_league.result(), f_track.result()
+    info = dict(profile.get("info") or {})
     try:
-        historical = await run_in_threadpool(get_player_history, player_id)
+        team_id = int(info.get("TEAM_ID"))
+    except (TypeError, ValueError):
+        team_id = None
+    team = nba_team(team_id) if team_id in NBA_TEAM_IDS else {}
+    code = team.get("tricode")
+    name = info.get("DISPLAY_FIRST_LAST") or f"Player {player_id}"
+
+    table = league.standings() or {}
+    row = next((r for rs in table.values() for r in rs if r["code"] == code), {}) if code else {}
+    faces = league.team_headshots(row["espn_id"]) if row.get("espn_id") else {}
+    headshot = faces.get(league.name_key(name)) or tstats.headshot(player_id)
+    injury = next((i for i in (league.injuries(block=False) or {}).get(code, []) if league.name_key(i.get("name")) == league.name_key(name)), None)
+    schedule = league.team_schedule(row["espn_id"]) if row.get("espn_id") else None
+
+    try:
+        born = datetime.fromisoformat(str(info.get("BIRTHDATE"))[:10])
+        today = datetime.now()
+        age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    except ValueError:
+        age = None
+
+    log_view = pview.game_log((bundle.get("gamelog") or {}).get("rows"))
+    me_line = [{"id": player_id, "name": name, "headshot": headshot}]
+    zone_rows, _ = tview.zones(bundle.get("shots"), me_line)
+    next_game = None
+    nxt = ((bundle.get("profile") or {}).get("NextGame") or [None])[0]
+    if nxt and team_id:
+        home = nxt.get("LOCATION") == "H"
+        opp_id = nxt.get("VS_TEAM_ID")
+        p = None
+        try:
+            if _model:
+                hp = _model.predict_pregame(team_id if home else opp_id, opp_id if home else team_id)["home_win_prob"]
+                p = round(100 * (hp if home else 1 - hp))
+        except Exception:
+            p = None
+        next_game = {"opp": nxt.get("VS_TEAM_ABBREVIATION"), "opp_id": opp_id, "home": home,
+                     "date": f"{(nxt.get('GAME_DATE') or '').title()} · {nxt.get('GAME_TIME') or ''} ET", "p": p}
+
+    team_rank = None
+    if team_id:
+        try:
+            lines = tview.player_lines(tstats.player_stats(team_id, season), tstats.clutch(team_id, season),
+                                       tstats.roster(team_id, season), [], lambda pid, n: "")
+            team_gp = (row.get("wins") or 0) + (row.get("losses") or 0)
+            race = tview.mvp_race(lines, team_gp, top=99)
+            team_rank = next(({"rank": i + 1, "of": len(race), "mvp": r["mvp"]} for i, r in enumerate(race) if r["id"] == player_id), None)
+        except Exception:
+            log.exception("Team MVP rank failed for %s", player_id)
+
+    historical = {"career_highs": []}
+    try:
+        historical = get_player_history(player_id)
     except (HistoricalNBADataUnavailableError, sqlite3.Error) as exc:
         log.error("NBA player history unavailable for %s: %s", player_id, exc)
-        historical = {
-            "seasons": [],
-            "game_log": [],
-            "team_history": [],
-            "career_highs": [],
-        }
-        history_unavailable = True
-    shot_history_unavailable = False
+    shot_profile = {}
     try:
-        shot_profile = await run_in_threadpool(get_player_shot_profile, player_id)
+        shot_profile = get_player_shot_profile(player_id)
     except (HistoricalNBADataUnavailableError, sqlite3.Error) as exc:
         log.error("NBA player shot history unavailable for %s: %s", player_id, exc)
-        shot_profile = {}
-        shot_history_unavailable = True
 
-    current_season = current_nba_season()
-    current_start_year = int(current_season[:4])
-    api_seasons = []
-    for row in profile.get("seasons", []):
-        season_id = str(row.get("SEASON_ID") or row.get("season_year") or "")
-        match = re.fullmatch(r"(\d{4})-(\d{2})", season_id)
-        if not match:
-            continue
-        start_year = int(match.group(1))
-        if start_year not in (current_start_year - 1, current_start_year):
-            continue
-        season_id = f"{start_year}-{str(start_year + 1)[-2:]}"
-        api_seasons.append({**row, "SEASON_ID": season_id, "_source": "NBA API"})
+    me = (players or {}).get(str(player_id)) or {}
+    status = {"shots": "ready" if bundle.get("shots") else "unavailable",
+              "league": "ready" if players else "unavailable", "tracking": "ready" if tracking else "unavailable",
+              "log": "ready" if bundle.get("gamelog") else "unavailable", "career": "ready" if bundle.get("profile") else "unavailable"}
+    return {
+        "player_id": player_id, "name": name, "info": info, "team": team, "team_id": team_id, "code": code,
+        "headshot": headshot, "age": age, "injury": injury, "flag": _flag_img(str(info.get("COUNTRY") or "")),
+        "season_line": {"pts": me.get("PTS"), "reb": me.get("REB"), "ast": me.get("AST"), "gp": me.get("GP"), "min": me.get("MIN")},
+        "tiles": pview.rank_tiles(players, player_id), "dna": pview.dna(players, player_id),
+        "tracking": pview.tracking_cards(tracking, players, player_id), "shooting": pview.shooting(bundle.get("shooting")),
+        "zones": zone_rows, "shot_points": tview.shot_points(bundle.get("shots")), "shot_players": [],
+        "log": log_view, "form": pview.form(bundle.get("lastn")), "splits": pview.splits(bundle.get("splits"), bundle.get("clutch")),
+        "with_without": pview.with_without(log_view["games"], schedule, code) if code else None,
+        "big_nights": pview.big_nights(log_view["games"]),
+        "career": pview.career(bundle.get("profile"), nba_primary_colour), "honours": pview.honours(profile.get("awards")),
+        "next_game": next_game, "team_rank": team_rank,
+        "local_highs": historical.get("career_highs") or [], "shot_profile": shot_profile,
+        "historical_season_cutoff": HISTORICAL_SEASON_CUTOFF, "status": status,
+        "code_ids": {x["tricode"]: tid for tid, x in NBA_TEAMS.items()},
+        "unavailable": not info and not bundle.get("gamelog"),
+    }
 
-    historical_seasons = [
-        {
-            "SEASON_ID": row["season_year"],
-            "TEAM_ABBREVIATION": row.get("teams") or "—",
-            "GP": row.get("games_played"),
-            "PTS": row.get("points"),
-            "REB": row.get("rebounds"),
-            "AST": row.get("assists"),
-            "MIN": round(row["minutes"], 1) if row.get("minutes") is not None else None,
-            "_source": "Historical database",
-        }
-        for row in historical["seasons"]
-    ]
-    seasons = sorted(
-        [*api_seasons, *historical_seasons],
-        key=lambda row: row["SEASON_ID"],
-        reverse=True,
-    )
 
-    info = dict(info)
-    if not info and historical["seasons"]:
-        info["DISPLAY_FIRST_LAST"] = historical["seasons"][0].get("player_name")
-    if info:
-        team_id = info.get("TEAM_ID")
-        try:
-            team_id = int(team_id)
-        except (TypeError, ValueError):
-            team_id = None
-        if team_id not in NBA_TEAM_IDS:
-            team_id = None
-    else:
-        team_id = None
-
-    career_seasons = profile.get("career_seasons", [])
-    experience = _player_experience(
-        career_seasons, bool(profile.get("career_history_available"))
-    )
-    team_timeline = _player_team_timeline(
-        career_seasons, historical["team_history"]
-    )
-    honors = _player_honors(
-        profile.get("awards", []),
-        bool(profile.get("awards_available")),
-        team_timeline["seasons"],
-    )
-    country_flag = _flag_img(str(info.get("COUNTRY") or ""))
-    loyalty_badge = _has_one_franchise_career(team_timeline, experience)
-
-    player_name = info.get("DISPLAY_FIRST_LAST") or f"Player {player_id}"
-    unavailable = not bool(profile.get("info")) and not bool(historical["seasons"])
+@router.get("/player/{player_id}", response_class=HTMLResponse)
+async def nba_player_profile(request: Request, player_id: int):
+    """/nba/player/{id} — the player page (NBA player page plan)."""
+    if player_id <= 0:
+        raise HTTPException(status_code=404, detail="NBA player not found")
+    ctx = await run_in_threadpool(_nba_player_context, player_id)
     return templates.TemplateResponse(
-        request=request,
-        name="nba_player.html",
-        context={
-            "player_id": player_id,
-            "player": info,
-            "headline": profile.get("headline", {}),
-            "seasons": seasons,
-            "game_log": historical["game_log"],
-            "team_history": historical["team_history"],
-            "career_highs": historical["career_highs"],
-            "shot_profile": shot_profile,
-            "experience": experience,
-            "honors": honors,
-            "country_flag": country_flag,
-            "team_timeline": team_timeline["seasons"],
-            "team_timeline_available": bool(team_timeline["seasons"]),
-            "loyalty_badge": loyalty_badge,
-            "shot_history_unavailable": shot_history_unavailable,
-            "historical_season_cutoff": HISTORICAL_SEASON_CUTOFF,
-            "history_unavailable": history_unavailable,
-            "team": nba_team(team_id) if team_id else {},
-            "team_id": team_id,
-            "unavailable": unavailable,
-            "sport": "nba",
-            "topbar_title": player_name,
-            "live_count": 0,
-            "title": f"{player_name} · NBA",
-        },
+        request=request, name="nba_player.html",
+        context={**ctx, "sport": "nba", "topbar_title": ctx["name"], "live_count": 0, "title": f"{ctx['name']} · NBA"},
     )
 
 
