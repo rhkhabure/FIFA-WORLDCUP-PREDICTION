@@ -242,7 +242,8 @@ def shot_points(shot_data: dict | None) -> list[list]:
     for s in (shot_data or {}).get("shots") or []:
         x, y = 25 + (s.get("LOC_X") or 0) / 10, 5.25 + (s.get("LOC_Y") or 0) / 10
         if 0 <= x <= 50 and 0 <= y <= 47:
-            out.append([round(x, 1), round(y, 1), int(s.get("SHOT_MADE_FLAG") or 0), s.get("PLAYER_ID")])
+            out.append([round(x, 1), round(y, 1), int(s.get("SHOT_MADE_FLAG") or 0), s.get("PLAYER_ID"),
+                        s.get("ACTION_TYPE") or "", s.get("PERIOD") or 0])
     return out
 
 
@@ -336,6 +337,30 @@ def quarter_profile(log: list[dict]) -> list[dict] | None:
         best["best"] = True
         worst["worst"] = True
     return out
+
+
+def game_states(log: list[dict]) -> dict | None:
+    """Record when leading, trailing or tied after Q1, Q2 (half) and Q3,
+    plus comeback wins and blown leads after three quarters and the
+    biggest deficit overcome after any quarter."""
+    rows = [g for g in log if g.get("quarters") and g.get("opp_quarters") and len(g["quarters"]) >= 3
+            and len(g["opp_quarters"]) >= 3]
+    if not rows:
+        return None
+    out = []
+    best_comeback = None
+    for q, label in ((1, "After Q1"), (2, "At half"), (3, "After Q3")):
+        lead = {"ahead": [0, 0], "behind": [0, 0], "level": [0, 0]}
+        for g in rows:
+            us, them = sum(x or 0 for x in g["quarters"][:q]), sum(x or 0 for x in g["opp_quarters"][:q])
+            key = "ahead" if us > them else "behind" if us < them else "level"
+            lead[key][0 if g["won"] else 1] += 1
+            if g["won"] and us < them and (best_comeback is None or them - us > best_comeback["deficit"]):
+                best_comeback = {"deficit": them - us, "after": label, "opp": g["opp"], "date": g["date"]}
+        out.append({"label": label, **{k: {"w": v[0], "l": v[1]} for k, v in lead.items()}})
+    after_q3 = out[-1]
+    return {"rows": out, "comebacks": after_q3["behind"]["w"], "blown": after_q3["ahead"]["l"],
+            "best_comeback": best_comeback, "games": len(rows)}
 
 
 def our_splits(log: list[dict], nba_splits: list[dict] | None) -> list[dict]:

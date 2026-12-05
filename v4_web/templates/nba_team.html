@@ -209,6 +209,10 @@
         </svg>
       </figure>
       <p class="nk-bin-key"><span class="nk-k-cold"></span>cold <span class="nk-k-mid"></span>average <span class="nk-k-hot"></span>hot (against a typical make rate for the distance) · 3-foot squares, bigger = more shots, grey dots = fewer than 3 · <b id="nk-bin-summary"></b></p>
+      <div class="nk-bin-extra">
+        <div><p class="nt-br-label">Shot types</p><ul class="nk-types" id="nk-types"></ul></div>
+        <div><p class="nt-br-label">By quarter</p><ul class="nk-types nk-periods" id="nk-periods"></ul></div>
+      </div>
       <script type="application/json" id="nk-shot-data">{{ shot_points|tojson }}</script>
       {% else %}{{ state('shots') }}{% endif %}
     </section>
@@ -281,6 +285,28 @@
         {% endfor %}
       </div>
       <p class="nk-bin-key"><span class="nk-k-for"></span>{{ T.code }} scored <span class="nk-k-against"></span>allowed · average per quarter</p>
+      {% if states %}
+      <p class="nt-br-label">Holding leads and coming back</p>
+      <table class="nk-table nk-states">
+        <thead><tr><th scope="col"></th><th scope="col">Ahead</th><th scope="col">Level</th><th scope="col">Behind</th></tr></thead>
+        <tbody>
+          {% for r in states.rows %}
+          <tr><th scope="row">{{ r.label }}</th>
+            {% for key in ('ahead', 'level', 'behind') %}{% set x = r[key] %}
+            <td>{% if x.w + x.l %}<b>{{ x.w }}–{{ x.l }}</b><small>{{ (100 * x.w / (x.w + x.l))|round|int }}%</small>{% else %}–{% endif %}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="nk-state-tiles">
+        <div class="is-good"><b>{{ states.comebacks }}</b><span>comeback win{{ 's' if states.comebacks != 1 }} after trailing going into Q4</span></div>
+        <div class="is-bad"><b>{{ states.blown }}</b><span>lead{{ 's' if states.blown != 1 }} blown after leading going into Q4</span></div>
+        {% if states.best_comeback %}{% set bc = states.best_comeback %}
+        <div><b>{{ bc.deficit }}</b><span>biggest deficit overcome ({{ bc.after|lower }}, v {{ bc.opp }}, {{ bc.date }})</span></div>
+        {% endif %}
+      </div>
+      {% endif %}
       {% else %}{{ state('quarters') }}<p class="nt-foot-note">Quarter scores come from ESPN's daily scoreboards.</p>{% endif %}
     </section>
     <section class="nt-frame" aria-labelledby="nk-sp-h">
@@ -486,6 +512,32 @@
       r.append(t); layer.append(r);
     });
     summary.textContent = mine.length ? `${made}/${mine.length} · ${Math.round(100 * made / mine.length)}%` : 'no shots';
+    // Shot types and quarters for the same selection
+    function table(target, groups, limit, keepOrder) {
+      const el = document.getElementById(target);
+      if (!el) return;
+      el.replaceChildren();
+      const rows = (keepOrder ? [...groups.entries()] : [...groups.entries()].sort((a, b) => b[1][1] - a[1][1])).slice(0, limit);
+      const top = Math.max(1, ...rows.map(r => r[1][1]));
+      rows.forEach(([name, [m, a]]) => {
+        const li = document.createElement('li');
+        const label = document.createElement('span'); label.textContent = name;
+        const bar = document.createElement('span'); bar.className = 'nk-type-bar';
+        const fill = document.createElement('span'); fill.style.width = `${Math.round(100 * a / top)}%`; bar.append(fill);
+        const val = document.createElement('b'); val.textContent = `${m}/${a}`;
+        const pct = document.createElement('em'); pct.textContent = `${Math.round(100 * m / a)}%`;
+        li.append(label, bar, val, pct); el.append(li);
+      });
+    }
+    const types = new Map(), periods = new Map();
+    mine.forEach(([, , m, , type, period]) => {
+      const t = (type || 'Other').replace(' Shot', '');
+      const g = types.get(t) || [0, 0]; g[0] += m; g[1] += 1; types.set(t, g);
+      const p = period > 4 ? 'OT' : `Q${period}`;
+      const h = periods.get(p) || [0, 0]; h[0] += m; h[1] += 1; periods.set(p, h);
+    });
+    table('nk-types', types, 8);
+    table('nk-periods', new Map([...periods.entries()].sort((a, b) => (a[0] === 'OT') - (b[0] === 'OT') || a[0].localeCompare(b[0]))), 5, true);
   }
   select.addEventListener('change', draw);
   draw();

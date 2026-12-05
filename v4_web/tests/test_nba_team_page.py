@@ -95,7 +95,8 @@ class ShotTests(unittest.TestCase):
     def test_shot_points_on_the_half_court(self):
         pts = view.shot_points(SHOTS)
         self.assertTrue(pts)
-        self.assertTrue(all(0 <= x <= 50 and 0 <= y <= 47 and made in (0, 1) for x, y, made, _ in pts))
+        self.assertTrue(all(0 <= x <= 50 and 0 <= y <= 47 and made in (0, 1) for x, y, made, *_ in pts))
+        self.assertEqual(len(pts[0]), 6)                                    # x, y, made, player, shot type, quarter
         left = [p for p, s in zip(pts, SHOTS["shots"]) if s["SHOT_ZONE_BASIC"] == "Left Corner 3"]
         self.assertTrue(all(p[0] < 25 for p in left))                       # left corner drawn on the left
 
@@ -116,6 +117,15 @@ class GameTests(unittest.TestCase):
         self.assertTrue(q[0]["best"])
         self.assertEqual(q[0]["won"], 2)
         self.assertIsNone(view.quarter_profile([]))
+
+    def test_game_states(self):
+        log = [{"won": True, "opp": "BOS", "date": "x", "quarters": [20, 20, 20, 40], "opp_quarters": [30, 25, 25, 20]},   # down 20 after Q3, won
+               {"won": False, "opp": "NYK", "date": "y", "quarters": [30, 30, 30, 10], "opp_quarters": [20, 20, 20, 50]}]  # up 30 after Q3, lost
+        s = view.game_states(log)
+        self.assertEqual((s["comebacks"], s["blown"]), (1, 1))
+        self.assertEqual(s["best_comeback"]["deficit"], 20)
+        self.assertEqual(s["rows"][2]["behind"], {"w": 1, "l": 0})
+        self.assertIsNone(view.game_states([]))
 
     def test_splits_neighbours_and_history(self):
         log = view.game_log(SCHEDULE, "ATL", {}, {}, CONF)

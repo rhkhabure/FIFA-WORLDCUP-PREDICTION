@@ -3645,3 +3645,21 @@ th.nm-bx-name { align-items: center; display: flex; gap: 8px; min-width: 170px; 
   .nk-strip-item span, .nk-zone-text small, .nk-zone-lead small, .nk-log-date, .nk-up-date, .nk-player-meta, .nk-player-foot,
   .nk-award-detail, .nk-mvp-line, .nk-parts li, .nk-q-won, .nk-staff small, .nk-fact-list dt, .nk-player-line dt { font-size: 12px; }
 }
+/* Filling the quarter profile and shot chart frames (2026-12-05) */
+.nk-states td b { display: block; font: 900 15px var(--font-mono, monospace); }
+.nk-states td small { color: #fde047; font: 700 11px var(--font-mono, monospace); }
+.nk-states tbody th { color: rgba(255,255,255,.75); font: 800 11px var(--font-mono, monospace); text-transform: uppercase; }
+.nk-state-tiles { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.nk-state-tiles div { background: rgba(255,255,255,.07); border-radius: 14px; display: grid; gap: 2px; padding: 10px 12px; }
+.nk-state-tiles b { color: #fde047; font: 950 30px var(--font-mono, monospace); }
+.nk-state-tiles .is-good b { color: #4ade80; }
+.nk-state-tiles .is-bad b { color: #fb7185; }
+.nk-state-tiles span { color: rgba(255,255,255,.75); font-size: 12px; }
+.nk-bin-extra { display: grid; gap: 16px; grid-template-columns: 1.4fr 1fr; }
+@media (max-width: 760px) { .nk-bin-extra { grid-template-columns: minmax(0, 1fr); } }
+.nk-types { display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
+.nk-types li { align-items: center; display: grid; font-size: 12px; gap: 8px; grid-template-columns: minmax(90px, 1.3fr) 1fr 52px 38px; }
+.nk-types b { font: 800 12px var(--font-mono, monospace); text-align: right; }
+.nk-types em { color: #fde047; font: 800 12px var(--font-mono, monospace); font-style: normal; text-align: right; }
+.nk-type-bar { background: rgba(255,255,255,.1); border-radius: 99px; height: 8px; overflow: hidden; }
+.nk-type-bar span { background: var(--tc); border-right: 2px solid #fde047; display: block; height: 100%; }
