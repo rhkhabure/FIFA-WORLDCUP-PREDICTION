@@ -4137,12 +4137,13 @@ th.nm-bx-name { align-items: center; display: flex; gap: 8px; min-width: 170px; 
 .rp-onchip .rp-chip em { background: #0f172a; border-radius: 99px; font-size: 11px; max-width: none; padding: 1px 7px; }
 .rp-tag { background: #fde047; border: 2px solid #0f172a; border-radius: 99px; color: #0f172a; font: 900 10px var(--font-mono, monospace); letter-spacing: .06em; margin-top: 2px; padding: 0 6px; white-space: nowrap; }
 @keyframes rp-pop-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.3); } }
-.rp-ball { height: 16px; margin: -8px 0 0 -8px; position: absolute; transition: left .45s ease-out, top .45s ease-out; width: 16px; z-index: 3; }
-.rp-ball span { background: radial-gradient(circle at 35% 35%, #ffb057, #e3641b 60%, #a8410b); border: 1.5px solid #3b1a06; border-radius: 50%; box-shadow: 0 3px 6px rgba(0,0,0,.45); display: block; height: 100%; width: 100%; }
+.rp-ball { height: 22px; margin: -11px 0 0 -11px; position: absolute; transition: left .45s ease-out, top .45s ease-out; width: 22px; z-index: 3; }
+.rp-ball svg { display: block; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); height: 100%; width: 100%; }
 .rp-ball.is-instant { transition: none; }
 .rp-ball.is-arc { transition: left var(--arc-ms, 700ms) linear, top var(--arc-ms, 700ms) linear; }
-.rp-ball.is-arc span { animation: rp-arc var(--arc-ms, 700ms) ease-in-out; }
-@keyframes rp-arc { 50% { transform: translateY(-34px) scale(1.35); } }
+.rp-ball.is-arc svg { animation: rp-arc var(--arc-ms, 700ms) ease-in-out; }
+@keyframes rp-arc { 50% { transform: translateY(-34px) scale(1.35) rotate(200deg); } 100% { transform: rotate(400deg); } }
+@media (max-width: 700px) { .rp-ball { height: 16px; margin: -8px 0 0 -8px; width: 16px; } }
 .rp-net { border: 3px solid #fff; border-radius: 50%; height: 22px; position: absolute; transform: translate(-50%, -50%); width: 22px; animation: rp-ring .6s ease-out forwards; }
 @keyframes rp-ring { to { height: 70px; opacity: 0; width: 70px; } }
 

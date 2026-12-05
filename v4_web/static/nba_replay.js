@@ -121,7 +121,13 @@
             stage.append(svg);
         }
         stage.append(h('div', 'rp-layer'));
-        const ball = h('div', 'rp-ball', '<span></span>');
+        const ball = h('div', 'rp-ball', `<svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><radialGradient id="rp-ball-g" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffb35c"/><stop offset=".55" stop-color="#e8691c"/><stop offset="1" stop-color="#a5400c"/></radialGradient></defs>
+            <circle cx="16" cy="16" r="14.5" fill="url(#rp-ball-g)" stroke="#2b1204" stroke-width="1.6"/>
+            <g fill="none" stroke="#2b1204" stroke-width="1.5" stroke-linecap="round">
+              <path d="M16 1.5 V30.5"/><path d="M1.5 16 H30.5"/>
+              <path d="M6 4.6 C11 9.5 11 22.5 6 27.4"/><path d="M26 4.6 C21 9.5 21 22.5 26 27.4"/>
+            </g></svg>`);
         stage.append(ball);
         stage.append(h('div', 'rp-fx'));
         stage.append(h('div', 'rp-card', ''));
