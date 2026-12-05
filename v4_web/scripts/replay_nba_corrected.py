@@ -103,7 +103,10 @@ def main() -> int:
         f = prov.get(game_id) or {}
         if "elo_diff" in f:
             p = next(r[3] for r in rows if r[0] == game_id)
-            checks.append(abs(logged_gap(p) - float(f["elo_diff"])))
+            # Bug-era rows saved the Elo gap from the true home side; a game whose venue
+            # changed after saving (NBA Cup knockouts) saved it from the row's side.
+            d = float(f["elo_diff"])
+            checks.append(min(abs(logged_gap(p) - d), abs(logged_gap(p) + d)))
     print(f"inversion check on {len(checks)} rows with saved Elo: max error {max(checks, default=0):.2f} Elo points")
 
     boards: dict[str, list] = {}

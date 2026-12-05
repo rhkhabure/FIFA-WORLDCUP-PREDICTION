@@ -161,6 +161,36 @@ def _refresh_nba_elo() -> None:
         )
 
 
+SWEEP_SECONDS = 3 * 3600
+SWEEP_DAYS = 14
+_last_sweep: float | None = None
+
+
+def settle_missing_results(force: bool = False) -> dict | None:
+    """Save any result from the last two weeks that was missed (history plan
+    H0). Runs from keep-warm at most every three hours; the first run after
+    startup also refreshes Elo, so ratings always include every result."""
+    global _last_sweep
+    import time
+    import nba_results_sweep
+
+    if _db is None:
+        return None
+    if not force and _last_sweep is not None and time.monotonic() - _last_sweep < SWEEP_SECONDS:
+        return None
+    first = _last_sweep is None
+    _last_sweep = time.monotonic()
+    report = nba_results_sweep.settle(_db, days=SWEEP_DAYS)
+    if report["settled"]:
+        log.info("NBA results sweep saved %d missed results", len(report["settled"]))
+    if report["settled"] or first:
+        try:
+            _refresh_nba_elo()
+        except Exception:
+            log.exception("NBA Elo update failed after the results sweep")
+    return report
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _enrich_game(game: dict) -> dict:

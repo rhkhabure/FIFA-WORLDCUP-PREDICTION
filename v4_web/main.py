@@ -261,6 +261,12 @@ def warm_page_caches() -> float:
     except Exception as exc:
         print(f"[keep-warm] NBA scoreboard warm failed: {exc}")
     try:
+        # Results nobody was around to save (NBA history plan H0); every 3 h.
+        from routes.nba import settle_missing_results
+        settle_missing_results()
+    except Exception as exc:
+        print(f"[keep-warm] NBA results sweep failed: {exc}")
+    try:
         # The NBA hub (standings, ESPN extras, leaders): cold is ~5 s of
         # NBA.com stats calls, so no visitor should pay for it.
         from routes.nba import _nba_hub_context

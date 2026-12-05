@@ -222,6 +222,11 @@ def log_pregame(
     game_id = str(game.get("game_id", ""))
     if not game_id or game.get("status") != "pre":
         return False
+    # NBA Cup knockouts are scheduled before both teams are known: no pick
+    # until they are (history plan H0; a blank "PHI @" row was saved before).
+    if not (game.get("home_tricode") and game.get("away_tricode")
+            and game.get("home_team_id") and game.get("away_team_id")):
+        return False
 
     kickoff = game.get("game_time_utc") or ""
     kickoff_dt = _parse_utc(kickoff)

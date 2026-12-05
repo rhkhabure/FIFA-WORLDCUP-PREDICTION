@@ -18,8 +18,10 @@ class KeepWarmTests(unittest.TestCase):
                 mock.patch("nba_api_client.get_today_scoreboard") as nba_today, \
                 mock.patch("nba_api_client.get_tomorrow_scoreboard"), \
                 mock.patch("routes.nba._nba_hub_context") as nba_hub, \
-                mock.patch("routes.nba._nba_teams_context") as nba_teams:
+                mock.patch("routes.nba._nba_teams_context") as nba_teams, \
+                mock.patch("routes.nba.settle_missing_results") as sweep:
             main.warm_page_caches()
+        sweep.assert_called_once()          # missed NBA results are settled (NBA history plan H0)
         nba_today.assert_called_once()
         nba_hub.assert_called_once()        # the NBA hub is kept warm too (NBA hub plan N4)
         nba_teams.assert_called_once()      # and the Teams page with its simulation (NBA teams plan T3)
