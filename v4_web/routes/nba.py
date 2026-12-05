@@ -282,31 +282,6 @@ def _is_future_game(game_time_utc: str, now: datetime) -> bool:
     return tip.tzinfo is not None and tip.astimezone(timezone.utc) > now
 
 
-def _get_nba_history(limit: int = 50, conference: str = "all") -> list[dict]:
-    """Pull recent NBA predictions from the shared predictions DB."""
-    if _db is None:
-        return []
-    try:
-        cur = _db.cursor()
-        if conference not in ("East", "West"):
-            cur.execute(
-                "SELECT * FROM predictions WHERE league='nba' "
-                "ORDER BY created_at DESC LIMIT ?", (limit,)
-            )
-        else:
-            cur.execute(
-                "SELECT * FROM predictions WHERE league='nba' "
-                "AND conference=? "
-                "ORDER BY created_at DESC LIMIT ?",
-                (conference, limit)
-            )
-        cols = [d[0] for d in cur.description]
-        return [dict(zip(cols, row)) for row in cur.fetchall()]
-    except Exception as exc:
-        log.warning("NBA history DB error: %s", exc)
-        return []
-
-
 def _get_nba_team_season_record(team_id: int, season: str) -> dict[str, int]:
     """Return the team's actual logged wins and losses for the NBA season."""
     record = {"wins": 0, "losses": 0, "played": 0}
@@ -1218,39 +1193,37 @@ async def nba_submit_fan_vote(game_id: str, request: Request):
     return result
 
 
+def _nba_history_context() -> dict:
+    """Everything the prediction history page shows (NBA history plan H1)."""
+    import nba_history_view
+
+    rows, replay = [], {}
+    if _db is not None:
+        try:
+            cur = _db.execute("SELECT * FROM predictions WHERE league='nba'")
+            cols = [d[0] for d in cur.description]
+            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+        except Exception as exc:
+            log.warning("NBA history DB error: %s", exc)
+        try:
+            cur = _db.execute("SELECT game_id, corrected_home_prob FROM nba_corrected_replay")
+            replay = {str(g): {"corrected_home_prob": p} for g, p in cur.fetchall()}
+        except Exception:
+            replay = {}
+    ctx = nba_history_view.build(rows, replay, pred_log.is_verified_pregame)
+    ctx["now_eat"] = datetime.now(timezone(timedelta(hours=3))).strftime("%A %d %B").upper()
+    return ctx
+
+
 @router.get("/history", response_class=HTMLResponse)
-def nba_history(request: Request, conference: str = "all"):
-    """
-    /nba/history — prediction accuracy tracker.
-    """
-    rows  = _get_nba_history(limit=100, conference=conference)
-    for row in rows:
-        row["pregame_verified"] = pred_log.is_verified_pregame(row)
-    if conference not in ("all", "East", "West"):
-        conference = "all"
-    stats = pred_log.get_stats(conference)
-
-    total     = stats["total"]
-    correct   = stats["correct"]
-    accuracy  = stats["accuracy"]
-    avg_brier = stats["avg_brier"]
-
+def nba_history(request: Request):
+    """/nba/history — how good our pre-game picks have been (NBA history plan H2)."""
+    ctx = _nba_history_context()
     return templates.TemplateResponse(
         request=request,
         name="nba_history.html",
-        context={
-            "rows":        rows,
-            "total":       total,
-            "correct":     correct,
-            "accuracy":    accuracy,
-            "avg_brier":   avg_brier,
-            "stats":       stats,
-            "conference":    conference,
-            "sport":         "nba",
-            "topbar_title":  "Prediction history",
-            "live_count":    0,
-            "title":         "NBA History",
-        },
+        context={**ctx, "sport": "nba", "topbar_title": "Prediction history", "live_count": 0,
+                 "title": "NBA prediction history"},
     )
 
 

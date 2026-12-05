@@ -125,6 +125,15 @@ class SeasonSummaryTests(unittest.TestCase):
             nba_predictions._db = old
         self.assertEqual((s["played"], s["right"], s["pct"], s["baseline"]), (4, 3, 75.0, 50.0))
         self.assertEqual((s["confident"], s["confident_won"], s["confident_promised"]), (2, 1, 77.5))
+        # Game 1 was saved with the sides swapped: its row "home" lost, so the real home team won.
+        conn.execute("CREATE TABLE nba_corrected_replay (game_id TEXT)")
+        conn.execute("INSERT INTO nba_corrected_replay VALUES ('1')")
+        nba_predictions._db = conn
+        try:
+            s = nba_predictions.season_summary("2026-10-01")
+        finally:
+            nba_predictions._db = old
+        self.assertEqual((s["baseline"], s["edge"]), (75.0, 0.0))
 
 
 if __name__ == "__main__":

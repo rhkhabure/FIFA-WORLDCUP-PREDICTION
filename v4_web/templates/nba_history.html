@@ -1,155 +1,276 @@
 {% extends "base.html" %}
-{#
-  nba_history.html — /nba/history
-  Context: rows, total, correct, accuracy, avg_brier, conference, sport
-#}
-{% block content %}
-<style>
-  .h-card{background:var(--surface,#fff);border:1.5px solid var(--border,#e2e8f0);border-radius:12px;padding:14px 16px}
-  .h-label{font-family:var(--font-mono);font-size:10px;font-weight:700;text-transform:uppercase;
-            letter-spacing:.12em;color:var(--text-muted,#64748b);margin-bottom:8px}
-  .stat-v{font-size:28px;font-weight:900;color:var(--league-primary);line-height:1.1}
-  .stat-l{font-size:11px;color:var(--text-muted,#64748b);margin-top:4px}
-  .conf-tab{padding:6px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;
-            border:1.5px solid var(--border,#e2e8f0);background:transparent;text-decoration:none;color:inherit}
-  .conf-tab.active{background:var(--league-primary);color:#fff;border-color:var(--league-primary)}
-  table{width:100%;border-collapse:collapse;font-size:12px}
-  th{font-family:var(--font-mono);font-size:10px;font-weight:700;text-transform:uppercase;
-     letter-spacing:.08em;color:var(--text-muted,#64748b);padding:8px 10px;text-align:left;
-     border-bottom:1.5px solid var(--border,#e2e8f0)}
-  td{padding:8px 10px;border-bottom:1px solid var(--border,#e2e8f0)}
-  tr:last-child td{border-bottom:none}
-  tr:hover td{background:var(--surface-hover,#f8fafc)}
-  .ok{color:#15803d;font-size:16px} .bad{color:#C8102E;font-size:16px}
-  .prob-track{display:flex;height:5px;border-radius:99px;overflow:hidden;background:var(--border,#e2e8f0);width:80px}
-</style>
+{# nba_history.html — /nba/history (NBA history plan H2).
+   Context: routes/nba.py → _nba_history_context → nba_history_view.build. #}
 
-<div class="ui-stack">
-  <header class="page-header">
-    <h1 class="page-title">NBA prediction history</h1>
-    <p class="page-subtitle">Verified pregame predictions and resolved game outcomes.</p>
+{% macro logo(team_id, size=26) -%}
+<span class="nb-logo" style="width:{{ size }}px;height:{{ size }}px">
+  <img src="{{ url_for('static', path='logos/nba/' ~ team_id ~ '.svg') }}" alt="" aria-hidden="true" loading="lazy" onerror="this.remove()">
+</span>
+{%- endmacro %}
+
+{% macro pct(x) %}{{ (x * 100)|round|int }}{% endmacro %}
+
+{% macro game_row(g) -%}
+<li class="nh-game is-{{ g.state }}" data-confs="{{ g.confs }}" data-state="{{ g.state }}" data-teams="{{ g.away }} {{ g.home }}">
+  <a href="/nba/match?game_id={{ g.game_id }}">
+    <span class="nh-side{{ ' is-pick' if g.pick_side == 'away' }}">{{ logo(g.away_id) }}<b>{{ g.away }}</b>{% if g.away_score is not none %}<strong{{ ' class=is-win' if not g.home_won }}>{{ g.away_score }}</strong>{% endif %}</span>
+    <span class="nh-at">@</span>
+    <span class="nh-side is-home{{ ' is-pick' if g.pick_side == 'home' }}">{% if g.home_score is not none %}<strong{{ ' class=is-win' if g.home_won }}>{{ g.home_score }}</strong>{% endif %}<b>{{ g.home }}</b>{{ logo(g.home_id) }}</span>
+    <span class="nh-bar" role="img" aria-label="Our forecast: {{ g.away }} {{ pct(1 - g.p_home) }}%, {{ g.home }} {{ pct(g.p_home) }}%">
+      <span style="width:{{ pct(1 - g.p_home) }}%;background:{{ g.away_colour }};color:{{ ink(g.away_colour) }}">{{ pct(1 - g.p_home) }}</span><span style="width:{{ pct(g.p_home) }}%;background:{{ g.home_colour }};color:{{ ink(g.home_colour) }}">{{ pct(g.p_home) }}</span>
+    </span>
+    <span class="nh-pick">We said <b>{{ g.pick }} {{ pct(g.pick_p) }}%</b>{% if g.replayed %} <i class="ti ti-arrows-exchange" title="Saved before the 3 Dec home/away fix; shown the right way round" aria-label="home/away fixed"></i>{% endif %}</span>
+    <span class="nh-stamp">{% if g.state == 'right' %}<i class="ti ti-check" aria-hidden="true"></i>Right{% elif g.state == 'wrong' %}<i class="ti ti-x" aria-hidden="true"></i>Wrong{% else %}<i class="ti ti-hourglass" aria-hidden="true"></i>Waiting{% endif %}</span>
+  </a>
+</li>
+{%- endmacro %}
+
+{% block content %}
+<main class="hb-page nb-page nh-page">
+
+  <header class="hb-header nb-head">
+    <div>
+      <p class="nb-head-kicker"><span class="nb-pill"><i class="ti ti-target-arrow" aria-hidden="true"></i>NBA · 2026-27</span><span class="nb-head-date">{{ now_eat }} · all times EAT</span></p>
+      <h1 class="hb-title nb-head-title">Prediction history</h1>
+      <p class="hb-sub nb-head-sub">Every pre-game pick we've made this season, and how it turned out. Only picks saved before tip-off count, and we show the misses as loudly as the hits.</p>
+      {% with caveat_chip = true %}{% include "_nba_pregame_caveat.html" %}{% endwith %}
+    </div>
   </header>
 
-  {% include "_nba_pregame_caveat.html" %}
+  {% set t = tiles %}
+  {% if t.played %}
+  <section class="hb-tiles nb-tiles nh-tiles" aria-label="Our record at a glance">
+    <div class="nb-t nb-t-record">
+      <i class="ti ti-target-arrow nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-target-arrow" aria-hidden="true"></i>Our record</p>
+      <div class="nb-t-num">{{ t.right }}<small>– {{ t.wrong }}</small></div>
+      <ul class="nb-t-vs">
+        <li><span>Our picks</span><span class="nb-t-meter"><span style="width:{{ t.pct }}%"></span></span><b>{{ t.pct|round|int }}%</b></li>
+        <li><span>Always home</span><span class="nb-t-meter is-base"><span style="width:{{ t.baseline }}%"></span></span><b>{{ t.baseline|round|int }}%</b></li>
+      </ul>
+      <p class="nb-t-text">{{ t.played }} verified picks · {% set gap = t.edge|round|int %}{% if gap > 0 %}<b>{{ gap }} pts ahead</b> of always picking the home team{% elif gap < 0 %}<b>{{ -gap }} pts behind</b> always picking the home team{% else %}level with always picking the home team{% endif %}</p>
+    </div>
 
-  <!-- stat tiles -->
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
-    <div class="h-card">
-      <div class="stat-v">{% if stats.played %}{{ "%.1f"|format(accuracy) }}%{% else %}N/A{% endif %}</div>
-      <div class="stat-l">Pregame accuracy</div>
+    <div class="nb-t nb-t-tonight">
+      <i class="ti ti-tool nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-refresh" aria-hidden="true"></i>Corrected model</p>
+      <div class="nb-t-num">{{ t.corrected_pct|round|int }}<small>% right</small></div>
+      <ul class="nb-t-vs nh-vs-light">
+        <li><span>Corrected</span><span class="nb-t-meter"><span style="width:{{ t.corrected_pct }}%"></span></span><b>{{ t.corrected_pct|round|int }}%</b></li>
+        <li><span>As saved</span><span class="nb-t-meter"><span style="width:{{ t.pct }}%"></span></span><b>{{ t.pct|round|int }}%</b></li>
+      </ul>
+      <p class="nb-t-text">A replay, not live picks: until 3 December a data bug gave home advantage to the away team. Re-run with the right home team, the same {{ t.played }} games go <b>{{ t.corrected_right }}–{{ t.played - t.corrected_right }}</b>.</p>
     </div>
-    <div class="h-card">
-      <div class="stat-v">{{ "%.4f"|format(avg_brier) if avg_brier else "—" }}</div>
-      <div class="stat-l">Avg Brier score</div>
-    </div>
-    <div class="h-card">
-      <div class="stat-v">{{ correct }} / {{ stats.played }}</div>
-      <div class="stat-l">Verified picks correct</div>
-    </div>
-    <div class="h-card">
-      <div class="stat-v">{{ total }}</div>
-      <div class="stat-l">Games logged</div>
-    </div>
-  </div>
-  {% if stats.unverified %}
-  <div class="h-card" style="font-size:12px;color:var(--text-muted,#64748b)">
-    {{ stats.unverified }} historical row{{ 's' if stats.unverified != 1 else '' }}
-    lack a recorded before-tip timestamp and are excluded from accuracy.
-  </div>
-  {% endif %}
 
-  <!-- conference filter tabs -->
-  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap" aria-label="Filter NBA history">
-    <a href="/nba/history?conference=all"  class="conf-tab {{ 'active' if conference=='all'  else '' }}" {% if conference == 'all' %}aria-current="page"{% endif %}>All</a>
-    <a href="/nba/history?conference=East" class="conf-tab {{ 'active' if conference=='East' else '' }}" {% if conference == 'East' %}aria-current="page"{% endif %}>Eastern</a>
-    <a href="/nba/history?conference=West" class="conf-tab {{ 'active' if conference=='West' else '' }}" {% if conference == 'West' %}aria-current="page"{% endif %}>Western</a>
-    <span style="flex:1"></span>
-    <span style="font-size:11px;color:var(--text-muted,#64748b)">
-      Showing {{ rows|length }} prediction{{ 's' if rows|length != 1 else '' }}
-    </span>
-  </div>
-
-  <!-- predictions table -->
-  {% if not rows %}
-  <div class="ui-card ui-empty" role="status">
-    <i class="ti ti-clock" style="font-size:30px;color:var(--league-primary)" aria-hidden="true"></i>
-    <div class="ui-empty-title">No predictions logged yet</div>
-    <div class="ui-empty-description">
-      Predictions are logged automatically once the regular season starts.
+    <div class="nb-t nb-t-race">
+      <i class="ti ti-flame nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-flame" aria-hidden="true"></i>Form</p>
+      <div class="nb-t-num">{{ t.run }}<small>{{ 'right' if t.run_state == 'right' else 'wrong' }} in a row</small></div>
+      <p class="nh-dots" aria-label="Last 10 picks, oldest first">{% for ok in t.last10 %}<span class="{{ 'is-right' if ok else 'is-wrong' }}">{{ '✓' if ok else '✗' }}</span>{% endfor %}</p>
+      <p class="nb-t-mini">Last 10 picks: {{ t.last10|select|list|length }} right</p>
+      {% if t.best_week %}<p class="nb-t-text">Best: <b>{{ t.best_week.label }}</b> · {{ t.best_week.right }}/{{ t.best_week.n }} ({{ t.best_week.pct }}%)</p>{% endif %}
+      {% if t.worst_week %}<p class="nb-t-text">Worst: <b>{{ t.worst_week.label }}</b> · {{ t.worst_week.right }}/{{ t.worst_week.n }} ({{ t.worst_week.pct }}%)</p>{% endif %}
     </div>
-  </div>
-  {% else %}
-  <div class="ui-card ui-table-wrap" style="padding:0">
-    <table class="ui-table">
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          <th scope="col">Matchup</th>
-          <th scope="col">Pregame prob</th>
-          <th scope="col">Our pick</th>
-          <th scope="col">Score</th>
-          <th scope="col">Result</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for r in rows %}
-        {% if r.pregame_verified %}
-        {% set hw = r.home_win_prob if r.home_win_prob else 0.5 %}
-        {% set fav_home = hw >= 0.5 %}
-        {% set fav = r.home_team if fav_home else r.away_team %}
-        {% set fav_pct = ((hw if fav_home else 1-hw)*100)|round(0)|int %}
-        {% endif %}
-        <tr>
-          <td style="font-family:var(--font-mono);color:var(--text-muted,#64748b)">
-            {{ r.created_at[:10] if r.created_at else '—' }}
-            {% if r.pregame_verified %}
-            <div style="font-size:9px;margin-top:3px" title="Snapshot logged before scheduled tip">
-              Saved {{ r.pregame_logged_at[:19] }} UTC · {{ r.model_version }}
-            </div>
-            {% endif %}
-          </td>
-          <td style="font-weight:700">
-            {{ r.away_team }} <span style="color:var(--text-muted,#64748b);font-weight:400">@</span> {{ r.home_team }}
-          </td>
-          <td>
-            {% if r.pregame_verified %}
-            <div class="prob-track">
-              <div style="width:{{ (100-fav_pct) if fav_home else fav_pct }}%;background:#94a3b8"></div>
-              <div style="width:{{ fav_pct if fav_home else (100-fav_pct) }}%;background:var(--league-primary)"></div>
-            </div>
-            <span style="font-size:10px;font-family:var(--font-mono);color:var(--text-muted,#64748b)">
-              {{ fav }} {{ fav_pct }}%
-            </span>
-            {% else %}
-            <span style="font-size:10px;color:var(--text-muted,#64748b)">Unverified legacy pick</span>
-            {% endif %}
-          </td>
-          <td style="font-weight:700">{{ fav if r.pregame_verified else '—' }}</td>
-          <td style="font-family:var(--font-mono)">
-            {% if r.away_score is not none and r.home_score is not none %}
-              {{ r.away_score }}–{{ r.home_score }}
-            {% else %}—{% endif %}
-          </td>
-          <td>
-            {% if not r.pregame_verified %}
-              <span style="color:var(--text-muted,#64748b)">Unverified</span>
-            {% elif r.correct == 1 %}
-              <i class="ti ti-circle-check ok" title="Correct" aria-label="Correct"></i>
-            {% elif r.correct == 0 %}
-              <i class="ti ti-circle-x bad" title="Wrong" aria-label="Wrong"></i>
-            {% else %}
-              <span style="color:var(--text-muted,#64748b)">Pending</span>
-            {% endif %}
-          </td>
-        </tr>
+
+    <div class="nb-t nb-t-football">
+      <i class="ti ti-coin nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti ti-ruler-measure" aria-hidden="true"></i>Brier score</p>
+      <div class="nb-t-num">{{ '%.3f'|format(t.brier) }}</div>
+      <ul class="nb-t-vs nh-vs-light nh-brier">
+        <li><span>Ours</span><span class="nb-t-meter"><span style="width:{{ (t.brier / 0.4 * 100)|round|int }}%"></span></span><b>{{ '%.2f'|format(t.brier) }}</b></li>
+        <li><span>Corrected</span><span class="nb-t-meter"><span style="width:{{ (t.corrected_brier / 0.4 * 100)|round|int }}%"></span></span><b>{{ '%.2f'|format(t.corrected_brier) }}</b></li>
+        <li><span>Coin flip</span><span class="nb-t-meter is-base"><span style="width:{{ (0.25 / 0.4 * 100)|round|int }}%"></span></span><b>0.25</b></li>
+      </ul>
+      <p class="nb-t-text"><b>Lower is better.</b> It measures how far our percentages were from what happened. Saying 50/50 every game scores 0.25; we're <b>{{ t.brier_vs_coin }}</b> than that so far.</p>
+    </div>
+  </section>
+
+  <div class="nh-row">
+    <!-- Calibration: what we said against what happened -->
+    <section class="pp-card nb-dark nh-calib" style="--acc:#ff1f4b" id="nh-calibration" aria-labelledby="nh-cal-title">
+      <h2 class="pp-section-title" id="nh-cal-title"><i class="ti ti-scale" aria-hidden="true"></i>When we say 70%, does it happen?</h2>
+      <p class="nh-lede">We group our picks by how sure we were. If our numbers were honest, each yellow bar would match the white one above it.</p>
+      <ul class="nh-bands">
+        {% for b in calibration %}
+        <li>
+          <p class="nh-band-label"><b>{{ b.label }}</b> sure <span>{{ b.n }} pick{{ 's' if b.n != 1 }}</span></p>
+          {% if b.n %}
+          <div class="nh-band-bar is-said"><span style="width:{{ b.said }}%"></span><em>We said {{ b.said }}%</em></div>
+          <div class="nh-band-bar is-won"><span style="width:{{ b.won }}%"></span><em>They won {{ b.won }}%</em></div>
+          <p class="nh-band-gap {{ 'is-bad' if b.gap <= -5 else ('is-good' if b.gap >= -2 else '') }}">{% if b.gap <= -5 %}{{ -b.gap }} pts over-confident{% elif b.gap >= 5 %}{{ b.gap }} pts too cautious{% else %}About right{% endif %}</p>
+          {% else %}<p class="pp-empty">No picks yet</p>{% endif %}
+        </li>
         {% endfor %}
-      </tbody>
-    </table>
+      </ul>
+      <p class="pp-note">This is why the pre-game odds are under review: the surer we said we were, the bigger the gap.</p>
+    </section>
+
+    <!-- Accuracy through the season -->
+    <section class="pp-card nb-dark nh-line" style="--acc:#2f6bff" aria-labelledby="nh-line-title">
+      <h2 class="pp-section-title" id="nh-line-title"><i class="ti ti-chart-line" aria-hidden="true"></i>Accuracy through the season</h2>
+      {% set pts = season_line %}
+      {% if pts|length > 1 %}
+      {% set W, H, lo, hi = 640, 260, 30, 80 %}
+      {% set step = (W - 60) / (pts|length - 1) %}
+      <svg class="nh-chart" viewBox="0 0 {{ W }} {{ H }}" role="img" aria-label="Running accuracy: {{ pts[-1].pct }}% live, {{ pts[-1].corrected }}% corrected replay">
+        {% for y in (40, 50, 60, 70) %}{% set yy = 20 + (hi - y) / (hi - lo) * (H - 50) %}
+        <line x1="40" x2="{{ W - 10 }}" y1="{{ yy }}" y2="{{ yy }}" class="{{ 'nh-fifty' if y == 50 else 'nh-grid' }}"/>
+        <text x="32" y="{{ yy + 4 }}" text-anchor="end" class="nh-axis">{{ y }}%</text>
+        {% endfor %}
+        <polyline class="nh-l-corr" points="{% for p in pts %}{{ 50 + loop.index0 * step }},{{ 20 + (hi - ([[p.corrected, hi]|min, lo]|max)) / (hi - lo) * (H - 50) }} {% endfor %}"/>
+        <polyline class="nh-l-live" points="{% for p in pts %}{{ 50 + loop.index0 * step }},{{ 20 + (hi - ([[p.pct, hi]|min, lo]|max)) / (hi - lo) * (H - 50) }} {% endfor %}"/>
+        {% for p in pts %}{% if loop.first or loop.last or (loop.index0 % 5 == 0 and loop.revindex0 >= 3) %}
+        <text x="{{ 50 + loop.index0 * step }}" y="{{ H - 8 }}" text-anchor="{{ 'start' if loop.first else ('end' if loop.last else 'middle') }}" class="nh-axis">{{ p.day }}</text>
+        {% endif %}{% endfor %}
+      </svg>
+      <p class="nh-legend"><span class="is-live"></span>Our picks · {{ pts[-1].pct }}% <span class="is-corr"></span>Corrected replay · {{ pts[-1].corrected }}% <span class="is-fifty"></span>Coin flip</p>
+      <p class="pp-note">Running accuracy after each game day; the early days swing because only a few games had been played.</p>
+      {% if tiles.weeks %}
+      <ul class="nh-weeks" aria-label="Our record week by week">
+        {% for w in tiles.weeks %}
+        <li style="--hue:{{ (w.pct * 1.2)|round|int }}" title="Week of {{ w.label }}: {{ w.right }} of {{ w.n }} right">
+          <b>{{ w.pct }}%</b>
+          <span class="nh-wk-bar"><span style="height:{{ [w.pct, 4]|max }}%"></span></span>
+          <small>{{ w.right }}/{{ w.n }}<br>wk of {{ w.label }}</small>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% else %}<p class="pp-empty">Not enough game days yet.</p>{% endif %}
+    </section>
   </div>
+
+  <!-- How well we read each team -->
+  <section class="pp-card nb-dark nh-teams" style="--acc:#00b86b" aria-labelledby="nh-teams-title">
+    <h2 class="pp-section-title" id="nh-teams-title"><i class="ti ti-eye" aria-hidden="true"></i>How well we read each team</h2>
+    <p class="nh-lede">How often our pick was right in games involving each team.{% if teams.best and teams.worst %} We read <b>{{ teams.best[0].code }}</b> best ({{ teams.best[0].right }}/{{ teams.best[0].n }}); <b>{{ teams.worst[0].code }}</b> fools us most ({{ teams.worst[0].right }}/{{ teams.worst[0].n }}).{% endif %}</p>
+    <ul class="nh-team-grid">
+      {% for tm in teams.all %}
+      <li style="--hue:{{ (tm.pct * 1.2)|round|int }};--tc:{{ tm.colour }}">
+        <a href="/nba/team/{{ tm.id }}">
+          <img class="nh-team-mark" src="{{ url_for('static', path='logos/nba/' ~ tm.id ~ '.svg') }}" alt="" aria-hidden="true" loading="lazy">
+          {{ logo(tm.id, 34) }}
+          <b>{{ tm.code }}</b>
+          <strong>{{ tm.pct }}%</strong>
+          <span>{{ tm.right }}/{{ tm.n }} right</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <!-- Best calls and worst misses -->
+  <div class="nh-row">
+    {% for kind, title, icon, acc in (('best', 'Called it', 'ti-circle-check', '#16a34a'), ('worst', 'Worst misses', 'ti-circle-x', '#dc2626')) %}
+    <section class="pp-card nb-dark nh-hl nh-hl-{{ kind }}" style="--acc:{{ acc }}" aria-labelledby="nh-hl-{{ kind }}">
+      <h2 class="pp-section-title" id="nh-hl-{{ kind }}"><i class="ti {{ icon }}" aria-hidden="true"></i>{{ title }}</h2>
+      <p class="nh-lede">{{ 'Our most confident picks that came good.' if kind == 'best' else 'The upsets that hurt most: games we were surest about and got wrong.' }}</p>
+      <ul class="nh-hl-list">
+        {% for g in highlights[kind] %}
+        <li><a href="/nba/match?game_id={{ g.game_id }}" style="--h:{{ g.home_colour }};--a:{{ g.away_colour }}">
+          <span class="nh-hl-pct">{{ pct(g.pick_p) }}<small>%</small></span>
+          <span class="nh-hl-teams">{{ logo(g.away_id, 30) }}<b>{{ g.away }} {{ g.away_score }}</b><span>@</span><b>{{ g.home_score }} {{ g.home }}</b>{{ logo(g.home_id, 30) }}</span>
+          <span class="nh-hl-text">We backed <b>{{ g.pick }}</b> · {{ g.day.strftime('%d %b') }}</span>
+        </a></li>
+        {% else %}<li class="pp-empty">None yet.</li>{% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+
+  {% if upcoming %}
+  <!-- Picks already saved for games not yet played -->
+  <section class="pp-card nb-dark nh-up" style="--acc:#ffc21a" aria-labelledby="nh-up-title">
+    <h2 class="pp-section-title" id="nh-up-title"><i class="ti ti-clock-hour-4" aria-hidden="true"></i>Coming up · {{ upcoming|length }} pick{{ 's' if upcoming|length != 1 }} saved</h2>
+    <ul class="nh-up-list">
+      {% for g in upcoming %}
+      <li><a href="/nba/match?game_id={{ g.game_id }}">
+        <span class="nh-up-time">{{ g.eat }}</span>
+        <span class="nh-hl-teams">{{ logo(g.away_id, 30) }}<b{{ ' class=is-pick' if g.pick_side == 'away' }}>{{ g.away }}</b><span>@</span><b{{ ' class=is-pick' if g.pick_side == 'home' }}>{{ g.home }}</b>{{ logo(g.home_id, 30) }}</span>
+        <span class="nh-up-pick">{{ g.pick }} {{ pct(g.pick_p) }}%</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   {% endif %}
 
-  <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted,#94a3b8);text-align:center">
-    Pregame probability = Elo model with +100 home advantage · Win = team with >50% probability wins
-  </div>
-</div>
+  <!-- Every result, by game day -->
+  <section class="pp-card nb-dark nh-results" style="--acc:#8b3dff" aria-labelledby="nh-res-title">
+    <h2 class="pp-section-title" id="nh-res-title"><i class="ti ti-list-check" aria-hidden="true"></i>Every pick, game by game</h2>
+    <div class="nh-filters" role="group" aria-label="Filter the picks">
+      <div class="nh-seg" data-filter="conf">
+        <button type="button" class="is-on" data-value="">All</button><button type="button" data-value="East">East</button><button type="button" data-value="West">West</button>
+      </div>
+      <div class="nh-seg" data-filter="state">
+        <button type="button" class="is-on" data-value="">Every result</button><button type="button" data-value="right">Right</button><button type="button" data-value="wrong">Wrong</button><button type="button" data-value="pending">Waiting</button>
+      </div>
+      <label class="nh-team-pick"><span class="sr-only">Team</span>
+        <select data-filter="team"><option value="">Every team</option>{% for c in team_codes %}<option>{{ c }}</option>{% endfor %}</select>
+      </label>
+      <p class="nh-count" aria-live="polite"></p>
+    </div>
+    {% for d in days %}
+    <div class="nh-day" data-day="{{ loop.index0 }}"{% if loop.index0 >= 10 %} hidden{% endif %}>
+      <h3><span>{{ d.label }}</span>{% if d.settled %}<b class="{{ 'is-good' if d.right * 2 > d.settled else ('is-bad' if d.right * 2 < d.settled else '') }}">{{ d.right }}/{{ d.settled }} right</b>{% endif %}</h3>
+      <ul class="nh-games">{% for g in d.games %}{{ game_row(g) }}{% endfor %}</ul>
+    </div>
+    {% else %}<p class="pp-empty">No verified picks have been played yet.</p>{% endfor %}
+    <p class="nh-none pp-empty" hidden>No picks match these filters.</p>
+    {% if days|length > 10 %}<button type="button" class="nh-more">Show 10 more game days</button>{% endif %}
+    <p class="pp-note"><i class="ti ti-arrows-exchange" aria-hidden="true"></i> marks picks saved before the 3 December home/away fix; they're shown the right way round. Every pick here was saved before tip-off.</p>
+  </section>
+
+  {% if unverified %}
+  <details class="pp-card nh-old">
+    <summary><i class="ti ti-archive" aria-hidden="true"></i><b>{{ unverified|length }} older picks, not counted</b><span>Saved before we recorded when each pick was made, so we can't prove they came before tip-off.</span></summary>
+    <ul class="nh-old-list">
+      {% for g in unverified %}
+      <li><span>{{ g.day.strftime('%d %b') }}</span><b>{{ g.away }} @ {{ g.home }}</b><span>{% if g.home_score is not none %}{{ g.away_score }}–{{ g.home_score }}{% else %}no result{% endif %}</span><span>We said {{ g.pick }} {{ pct(g.pick_p) }}%</span></li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</main>
+
+<script>
+(() => {
+  const box = document.querySelector('.nh-results');
+  if (!box) return;
+  const days = [...box.querySelectorAll('.nh-day')];
+  const more = box.querySelector('.nh-more');
+  const none = box.querySelector('.nh-none');
+  const count = box.querySelector('.nh-count');
+  const f = {conf: '', state: '', team: ''};
+  let shown = 10;
+  const apply = () => {
+    const filtering = f.conf || f.state || f.team;
+    let n = 0, visibleDays = 0;
+    days.forEach((day, i) => {
+      let any = false;
+      day.querySelectorAll('.nh-game').forEach(g => {
+        const ok = (!f.conf || g.dataset.confs.includes(f.conf)) && (!f.state || g.dataset.state === f.state)
+                && (!f.team || g.dataset.teams.split(' ').includes(f.team));
+        g.hidden = !ok;
+        if (ok) { any = true; n++; }
+      });
+      const show = any && (filtering || i < shown);
+      day.hidden = !show;
+      if (show) visibleDays++;
+    });
+    none.hidden = n > 0;
+    if (more) more.hidden = filtering || shown >= days.length;
+    count.textContent = filtering ? `${n} pick${n === 1 ? '' : 's'} match` : '';
+  };
+  box.querySelectorAll('.nh-seg').forEach(seg => seg.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    seg.querySelectorAll('button').forEach(x => x.classList.toggle('is-on', x === b));
+    f[seg.dataset.filter] = b.dataset.value;
+    apply();
+  }));
+  box.querySelector('select[data-filter="team"]').addEventListener('change', e => { f.team = e.target.value; apply(); });
+  if (more) more.addEventListener('click', () => { shown += 10; apply(); });
+})();
+</script>
 {% endblock %}

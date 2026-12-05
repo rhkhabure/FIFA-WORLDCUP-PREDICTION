@@ -66,9 +66,9 @@
         {% if replay and replay.played %}<li title="This season's forecasts recomputed with the correct home team (a home/away data bug was fixed on 3 Dec)"><span>Corrected</span><span class="nb-t-meter"><span style="width:{{ replay.pct|round|int }}%"></span></span><b>{{ replay.pct|round|int }}%</b></li>{% endif %}
         <li><span>Always home</span><span class="nb-t-meter is-base"><span style="width:{{ record.baseline|round|int }}%"></span></span><b>{{ record.baseline|round|int }}%</b></li>
       </ul>
-      <p class="nb-t-text">{{ record.played }} games · <b>{{ '%+d'|format(record.edge|round|int) }} pts</b> on always picking the home team</p>
+      <p class="nb-t-text">{{ record.played }} games · {% set gap = record.edge|round|int %}{% if gap > 0 %}<b>{{ gap }} pts ahead</b> of always picking the home team{% elif gap < 0 %}<b>{{ -gap }} pts behind</b> always picking the home team{% else %}level with always picking the home team{% endif %}</p>
       {% if record.confident and nba_pregame_caveat %}
-      <a class="nb-chip" href="#nb-calibration" title="Our pre-game Elo odds are over-confident this season">
+      <a class="nb-chip" href="/nba/history#nh-calibration" title="Our pre-game Elo odds are over-confident this season">
         <i class="ti ti-alert-triangle" aria-hidden="true"></i>70%+ favourites won {{ record.confident_pct|round|int }}% (we said {{ record.confident_promised|round|int }}%)</a>
       {% endif %}
       {% else %}<div class="nb-t-num">—</div><p class="nb-t-text">No settled picks yet this season</p>{% endif %}

@@ -1,6 +1,6 @@
 # NBA prediction history: rework plan
 
-Status: **approved by the owner (2026-12-05)**, building.
+Status: **approved by the owner (2026-12-05)**, built (H0–H3), waiting for the owner's review.
 
 ## 1. What the page is today (`/nba/history`, `nba_history.html`)
 
@@ -76,3 +76,10 @@ The headline numbers will move once the 24 games count. That's intended.
   - No pick is saved until both teams are known; the blank "PHI @" Cup row was deleted.
   - Corrected replay rerun: 153 settled games, **56.2%**, Brier 0.259. Its Elo check now allows for a Cup game whose venue changed after its pick was saved (BOS–DET, 6 December; ESPN has DET at home).
   - Tests: `tests/test_nba_results_sweep.py`, keep-warm test.
+- **Found during H1:** the hub's "Always home" baseline used the logged row's home team, which for games saved before 3 December was really the away team. It showed 42% and "+8 pts" ahead; with the real home team it is **56.8%, and we are 4.5 pts behind**. Fixed in `season_summary` (uses the corrected replay's list of swapped games); the hub tile now says "ahead of" or "behind" in words.
+- **H1–H3 done (2026-12-05).**
+  - `nba_history_view.py` shows every game the way it was really played (swapped rows turned round, score and probability with them) and builds the tiles, calibration bands, season line, weekly record, team grid, best calls and worst misses, game days, coming-up picks and the uncounted older picks.
+  - Page `/nba/history` rebuilt in the poster theme. Filters (East/West, result, team) and "show 10 more game days" run in the page. The hub's over-confidence chip now links to the calibration chart.
+  - The Brier tile explains the score in plain words (D1); the corrected model sits next to the live record as a labelled replay (D2).
+  - Checked at 1600 px and on phones (360/390/430: no overflow); filters tested by clicking through in a browser.
+  - Tests: `tests/test_nba_history_view.py` (view and page render), hub baseline test.

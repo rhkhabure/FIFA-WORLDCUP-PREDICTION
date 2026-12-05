@@ -548,7 +548,7 @@ def season_summary(since_utc: str) -> dict:
         return empty
     try:
         rows = _db.execute(
-            "SELECT home_win_prob, home_score, away_score, correct FROM predictions "
+            "SELECT home_win_prob, home_score, away_score, correct, game_id FROM predictions "
             "WHERE league='nba' AND correct IS NOT NULL AND home_score IS NOT NULL AND away_score IS NOT NULL "
             "AND pregame_logged_at IS NOT NULL AND game_time_utc >= ? "
             "AND julianday(pregame_logged_at) < julianday(game_time_utc) "
@@ -560,7 +560,11 @@ def season_summary(since_utc: str) -> dict:
         return empty
     played = len(rows)
     right = sum(int(r[3]) for r in rows)
-    home_wins = sum(1 for r in rows if r[1] > r[2])
+    # The baseline backs the REAL home team. Rows saved before 2026-12-03 have
+    # the sides swapped (their scores follow the row), so for those games the
+    # real home team is the row's away side (history plan H1).
+    swapped = swapped_game_ids()
+    home_wins = sum(1 for r in rows if (r[1] > r[2]) != (str(r[4]) in swapped))
     confident = [r for r in rows if max(float(r[0]), 1 - float(r[0])) >= 0.70]
     confident_won = sum(1 for r in confident if (r[1] > r[2]) == (float(r[0]) >= 0.5))
     avg_conf = (sum(max(float(r[0]), 1 - float(r[0])) for r in confident) / len(confident)) if confident else None
@@ -569,6 +573,17 @@ def season_summary(since_utc: str) -> dict:
             "confident": len(confident), "confident_won": confident_won,
             "confident_pct": round(100 * confident_won / len(confident), 1) if confident else None,
             "confident_promised": round(100 * avg_conf, 1) if avg_conf else None}
+
+
+def swapped_game_ids() -> set[str]:
+    """Games whose logged row has home and away the other way round from
+    the real fixture (the corrected replay's table), as strings."""
+    if _db is None:
+        return set()
+    try:
+        return {str(r[0]) for r in _db.execute("SELECT game_id FROM nba_corrected_replay")}
+    except Exception:
+        return set()
 
 
 def corrected_replay_summary() -> dict:
