@@ -36,6 +36,16 @@
     const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const pct = (x, y) => ({ left: `${(x + 3)}%`, top: `${((y + 3) / 56) * 100}%` });
     const place = (node, x, y) => { const p = pct(x, y); node.style.left = p.left; node.style.top = p.top; };
+    // Re-aim a moving marker. Freeze it where it is first: if only one axis gets a new target,
+    // browsers keep the old (slow) transition running on the other one.
+    const retarget = (node, x, y, ms, easing) => {
+        const cs = getComputedStyle(node);
+        node.style.transition = 'none';
+        node.style.left = cs.left; node.style.top = cs.top;
+        void node.offsetWidth;
+        node.style.transition = ms ? `left ${ms}ms ${easing || 'ease-in-out'}, top ${ms}ms ${easing || 'ease-in-out'}` : 'none';
+        place(node, x, y);
+    };
     const fmtClock = s => {
         s = Math.max(0, s);
         if (s < 60) return s.toFixed(1);
@@ -412,6 +422,8 @@
     }
 
     function clearFx() {
+        dribbler = null;
+        const b = root.querySelector('.rp-ball'); if (b) b.classList.remove('is-dribble');
         root.querySelector('.rp-layer').innerHTML = '';
         root.querySelector('.rp-fx').innerHTML = '';
         root.querySelector('.rp-lines').innerHTML = '';
@@ -446,10 +458,22 @@
         const ball = root.querySelector('.rp-ball');
         ball.classList.toggle('is-instant', !!instant || REDUCED);
         ball.classList.remove('is-dribble', 'is-pass', 'is-arc');
-        ball.style.transition = ms && !instant ? `left ${ms}ms ${kind === 'pass' ? 'linear' : 'ease-in-out'}, top ${ms}ms ${kind === 'pass' ? 'linear' : 'ease-in-out'}` : '';
         if (kind) { void ball.offsetWidth; ball.style.setProperty('--arc-ms', `${ms}ms`); ball.classList.add(kind === 'pass' ? 'is-pass' : 'is-dribble'); }
-        place(ball, x, y);
+        if (ms && !instant) retarget(ball, x, y, ms, kind === 'pass' ? 'linear' : 'ease-in-out');
+        else { ball.style.transition = ''; place(ball, x, y); }
     }
+    // A dribbled ball is glued to its dribbler, frame by frame, so it can't drift away from him.
+    let dribbler = null;
+    function follow() {
+        if (dribbler && dribbler.isConnected) {
+            const ball = root.querySelector('.rp-ball');
+            const cs = getComputedStyle(dribbler);
+            ball.style.transition = 'none';
+            ball.style.left = cs.left; ball.style.top = cs.top;
+        }
+        requestAnimationFrame(follow);
+    }
+    requestAnimationFrame(follow);
     // The ball's way into a play as legs: a pass when the carrier changes, a dribble when he keeps it.
     function legsOf(e) {
         if (!ten || !e.bp || e.bp.length < 2 || REDUCED) return { legs: [], ms: 0 };
@@ -699,24 +723,36 @@
             way.legs.forEach((leg, n) => { if (leg.pid) lastLeg[leg.pid] = n; });
             way.legs.forEach((leg, n) => setTimeout(() => {
                 if (events[idx] !== e) return;
-                setTimeout(() => { if (events[idx] === e) moveBall(leg.to[0], leg.to[1], false, leg.ms, leg.pass ? 'pass' : 'dribble'); }, leg.wait);
                 const chip = leg.pid && root.querySelector(`.rp-tchip[data-id="${CSS.escape(leg.pid)}"]`);
+                if (leg.pass || !chip) {
+                    setTimeout(() => {
+                        if (events[idx] !== e) return;
+                        dribbler = null;                                   // the pass leaves his hands
+                        moveBall(leg.to[0], leg.to[1], false, leg.ms, 'pass');
+                    }, leg.wait);
+                } else {
+                    const ball = root.querySelector('.rp-ball');
+                    ball.classList.remove('is-pass', 'is-arc', 'is-instant');
+                    ball.classList.add('is-dribble');
+                    dribbler = chip;
+                }
                 if (chip) {                                   // the carrier gets there as the ball does
-                    chip.style.transition = `left ${leg.run}ms ease-in-out, top ${leg.run}ms ease-in-out`;
-                    place(chip, leg.to[0], leg.to[1]);
+                    retarget(chip, leg.to[0], leg.to[1], leg.run);
+                    if (leg.pass) setTimeout(() => { if (events[idx] === e) dribbler = chip; }, leg.run);
                     chip.classList.add('has-ball');
                     if (lastLeg[leg.pid] === n && e.tp && e.tp[leg.pid] && n < way.legs.length - 1) {
-                        // passed it on: back to his own spot
+                        // He keeps the ball (dribbling in place) until the pass actually leaves his
+                        // hands, i.e. after the receiver has got there; then back to his own spot.
+                        const next = way.legs[n + 1];
                         setTimeout(() => {
                             if (events[idx] !== e) return;
                             chip.classList.remove('has-ball');
-                            chip.style.transition = 'left 700ms ease-in-out, top 700ms ease-in-out';
-                            place(chip, e.tp[leg.pid][0] / 2, e.tp[leg.pid][1] / 2);
-                        }, leg.run);
+                            retarget(chip, e.tp[leg.pid][0] / 2, e.tp[leg.pid][1] / 2, 700);
+                        }, leg.run + (next ? next.wait + Math.round(next.ms * 0.3) : 0));
                     }
                 }
             }, leg.start));
-            setTimeout(() => { if (events[idx] === e) animate(e, prev, Math.max(0.6, dur - way.ms / 1000)); }, way.ms);
+            setTimeout(() => { if (events[idx] === e) { dribbler = null; animate(e, prev, Math.max(0.6, dur - way.ms / 1000)); } }, way.ms);
         } else animate(e, prev, dur);
     }
     function seek(i, animateIt) {
