@@ -1017,6 +1017,53 @@ async def nba_match_sections(request: Request, game_id: str = "", game_date: str
         context={"m": extras, "game": game, "lines": _line_colours(game), "live_refresh": True})
 
 
+def _warmup_data(game_id: str) -> dict | None:
+    """Who warms up on the pre-game court (NBA replay plan section 12)."""
+    import espn_nba_league
+    import nba_team_stats
+    import nba_warmup
+
+    game = _locate_game(game_id)
+    if not game:
+        return None
+    found = espn_nba.find_game(game.get("home_tricode", ""), game.get("away_tricode", ""), game.get("game_time_utc"))
+    summary = espn_nba.summary(found["id"]) if found else None
+    teams_espn = (summary or {}).get("teams") or {}
+    injuries = (summary or {}).get("injuries") or {}
+    box = get_box_score(game_id) or {}
+    sides, confirmed, headshots, teams = {}, True, {}, {}
+    for side in ("away", "home"):
+        code, nba_id = game.get(f"{side}_tricode", ""), game.get(f"{side}_team_id")
+        espn_team = teams_espn.get(side) or {}
+        teams[side] = {"code": code, "colour": espn_team.get("colour") or nba_primary_colour(nba_id), "id": espn_team.get("id"),
+                       "nba_id": nba_id}
+        try:
+            headshots[side] = espn_nba_league.team_headshots(espn_team["id"]) if espn_team.get("id") else {}
+        except Exception:
+            headshots[side] = {}
+        five = nba_warmup.confirmed_five(box.get(side) or {})
+        if not five:
+            confirmed = False
+            try:
+                five = nba_warmup.likely_five(nba_team_stats.player_stats(int(nba_id)) or [],
+                                              (nba_team_stats.roster(int(nba_id)) or {}).get("players") or [],
+                                              injuries.get(code) or [])
+            except Exception:
+                log.exception("NBA warm-up likely five failed for %s", code)
+                five = []
+        sides[side] = five
+    return nba_warmup.lineup_json(sides, headshots, teams, confirmed, game.get("game_time_utc"))
+
+
+@router.get("/warmup/{game_id}")
+async def nba_warmup_players(game_id: str):
+    """The pre-game court's players: confirmed starters, else likely starters."""
+    data = await run_in_threadpool(_warmup_data, game_id)
+    if not data:
+        return JSONResponse({"error": "game not found"}, status_code=404)
+    return JSONResponse(data)
+
+
 @router.get("/lineup/{game_id}")
 async def nba_lineup(
     game_id: str,

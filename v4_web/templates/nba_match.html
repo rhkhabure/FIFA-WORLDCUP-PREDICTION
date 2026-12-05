@@ -225,6 +225,41 @@
   </div>
   {% endif %}
 
+  {# ── Pre-game court: warm-up and tip-off (NBA replay plan section 12) ── #}
+  {% if pre %}
+  <section class="nm-card nm-warmup" aria-labelledby="nm-wu-h">
+    <div class="nm-head">
+      <h2 id="nm-wu-h" class="hb-h2">On the court</h2>
+      <p class="nm-fine" data-wu-who>Loading the players…</p>
+    </div>
+    <div class="rp wu" id="nm-warmup" data-game-id="{{ game_id }}" data-tip="{{ game.game_time_utc }}" data-ac="{{ c.away }}" data-hc="{{ c.home }}" style="--ac:{{ c.away }};--hc:{{ c.home }}">
+      <div class="rp-board">
+        <div class="rp-team rp-team-away">{{ nm.team_logo(game.away_team_id, game.away_tricode, 40) }}<b>{{ game.away_tricode }}</b></div>
+        <div class="rp-mid"><span class="rp-q" data-wu-phase>Pre-game</span><span class="rp-clock" data-wu-clock>--:--</span><span class="wu-sub">to tip-off</span></div>
+        <div class="rp-team rp-team-home"><b>{{ game.home_tricode }}</b>{{ nm.team_logo(game.home_team_id, game.home_tricode, 40) }}</div>
+      </div>
+      <div class="rp-stage wu-stage">
+        <svg class="rp-court" viewBox="-3 -3 100 56" aria-hidden="true">
+          <defs><pattern id="wu-wood" width="94" height="3" patternUnits="userSpaceOnUse"><rect width="94" height="3" fill="#dba56c"/><rect y="1.45" width="94" height="0.1" fill="#b97d45" opacity=".5"/></pattern></defs>
+          <rect x="-3" y="-3" width="50" height="56" class="nm-apron-away"/><rect x="47" y="-3" width="50" height="56" class="nm-apron-home"/>
+          <rect x="0" y="0" width="94" height="50" fill="url(#wu-wood)"/>
+          <rect x="0" y="17" width="19" height="16" class="nm-paint-away"/><rect x="75" y="17" width="19" height="16" class="nm-paint-home"/>
+          <circle cx="47" cy="25" r="6" class="nm-centre"/>
+          <g class="nm-ln">{{ nm.court_lines() }}</g>
+          <line x1="4" y1="22" x2="4" y2="28" class="nm-board"/><line x1="90" y1="22" x2="90" y2="28" class="nm-board"/>
+          <circle cx="5.25" cy="25" r="0.75" class="nm-rim"/><circle cx="88.75" cy="25" r="0.75" class="nm-rim"/>
+        </svg>
+        <div class="rp-ten wu-players"></div>
+        <div class="rp-fx"></div>
+        <div class="rp-card"></div>
+      </div>
+      <div class="rp-caption wu-caption"><span class="rp-cap-face"></span><p class="rp-cap-text" data-wu-text>Warm-ups start 5 minutes before tip-off.</p><span></span></div>
+      <div class="rp-opts wu-opts"><button type="button" class="rp-mute" data-wu-mute></button></div>
+    </div>
+    <p class="nm-fine">The warm-up is an animation, not real: players, shots and makes are made up for fun. At tip-off the live replay takes over as ESPN's plays arrive (they run 10–30 seconds behind TV). No shot clock in live games.</p>
+  </section>
+  {% endif %}
+
   {# ── 3. Shot chart + play-by-play ─────────────────────────────────── #}
   {% if m and not pre %}
   <section class="nm-card nm-shots-pbp" aria-label="Shot chart and play-by-play">
@@ -1154,4 +1189,5 @@
 </script>
 {% endif %}
 <script src="{{ url_for('static', path='nba_replay.js') }}?v=20261205-6" defer></script>
+{% if pre %}<script src="{{ url_for('static', path='nba_warmup.js') }}?v=20261205-2" defer></script>{% endif %}
 {% endblock %}

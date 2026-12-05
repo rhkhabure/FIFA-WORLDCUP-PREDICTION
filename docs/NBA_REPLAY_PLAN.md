@@ -200,3 +200,16 @@ The court shows before the game too, in Replay's place (there is nothing to repl
 - No shot clock and no sound unless the user turns sound on (as live).
 
 Build step **W**, after T1–T2.
+
+### Progress on sections 11–12 (2026-12-05)
+
+- **Found while building T1:** ESPN copies the missed shot's coordinates onto almost every rebound (91 of 93 in PHI @ ATL, 90 of 90 in the saved test game), so rebound spots are not real data. Section 1 was wrong to list them as real. They are now our estimate, between the rim and the shot and nearer the rim, marked `est` and named in the note under the court, in both views.
+- **T1 done.** `nba_replay_ten.py` places all ten at every play: attack spots by position, man defence, rebound crash, free-throw and jump-ball line-ups, bench huddles at timeouts and quarter ends, and the ball's path into shots and turnovers. On PHI @ ATL: ten players in every scene; the player in the play at his real spot in all 309 plays with a spot; attackers at the right end in all 192 shots and turnovers; one large move left (a player following his own half-court heave). It takes 0.014 s for a full game. Tests in `tests/test_nba_replay.py`.
+- **T2 done.** The switch "Players in the play" (default) / "All ten (illustrative)". The placed nine are small and see-through, the assist line starts from the passer's placed spot, possession changes get extra time, and the note changes to say what is illustrative. Checked on desktop and phone.
+- **W done.** A pre-game "On the court" section with `/nba/warmup/{game_id}`, confirmed starters from NBA.com, else the likely five by minutes without injured players (`nba_warmup.py`, `static/nba_warmup.js`):
+  - on the bench until 5 minutes before tip-off;
+  - warm-ups (wander, sit, practice shots that go in or miss at random);
+  - line-up and the referee at 30 seconds;
+  - the toss at tip-off, after which the page reloads into the live replay when NBA.com reports the game live.
+  Test any upcoming game with `?warmup_in=36` (seconds to a pretend tip-off). Tests in `tests/test_nba_warmup.py`.
+- **Still to see on a real game:** T3 tuning on a live game, and the switch from warm-up into live.

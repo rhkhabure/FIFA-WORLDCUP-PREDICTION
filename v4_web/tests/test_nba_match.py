@@ -262,6 +262,8 @@ class PageRenderTests(unittest.TestCase):
                        'data-vote-bar="A"'):
             self.assertIn(needle, html, needle)
         self.assertNotIn("Every shot", html)
+        for needle in ('id="nm-warmup"', "nba_warmup.js", "The warm-up is an animation, not real"):   # replay plan section 12
+            self.assertIn(needle, html, needle)
 
     def test_live_sections_partial(self):
         from routes import nba as nba_routes

@@ -4306,3 +4306,27 @@ th.nm-bx-name { align-items: center; display: flex; gap: 8px; min-width: 170px; 
 .rp-tchip.is-actor { opacity: 0; }
 .rp-mode small { font-size: 10px; opacity: .75; }
 @media (max-width: 700px) { .rp-tchip { height: 20px; margin: -10px 0 0 -10px; width: 20px; } .rp-tchip img, .rp-tchip span { border-width: 2px; } .rp-mode button { padding: 6px 8px; } }
+
+/* Pre-game court: warm-up and tip-off (replay plan section 12) */
+.nm-warmup .rp { margin-top: 8px; }
+.wu-sub { color: rgba(255,255,255,.6); font: 800 10px var(--font-mono, monospace); letter-spacing: .1em; text-transform: uppercase; }
+.wu .rp-team b { font-size: 20px; }
+.wu-chip { --tc: #64748b; align-items: center; display: flex; flex-direction: column; margin: -19px 0 0 -19px; position: absolute; transition: left 1.4s ease-in-out, top 1.4s ease-in-out; width: 38px; z-index: 2; }
+.wu-chip img, .wu-chip span { background: #fff; border: 3px solid var(--tc); border-radius: 50%; box-shadow: 2px 2px 0 #0f172a; display: block; height: 38px; object-fit: cover; object-position: top; width: 38px; }
+.wu-chip span { color: #0f172a; font: 900 13px/32px var(--font-mono, monospace); text-align: center; }
+.wu-chip em { background: #0f172a; border-radius: 99px; color: #fff; font: 800 9px var(--font-sans); font-style: normal; margin-top: 2px; padding: 0 5px; white-space: nowrap; }
+.wu-chip.is-sitting { filter: saturate(.6); transform: scale(.82); }
+.wu-chip.is-sitting em { display: none; }
+.wu-ref { margin: -16px 0 0 -14px; position: absolute; transition: left 2.5s ease-in-out, top 2.5s ease-in-out; z-index: 2; }
+.wu-ref span { background: repeating-linear-gradient(90deg, #fff 0 5px, #111 5px 10px); border: 3px solid #111; border-radius: 10px; box-shadow: 2px 2px 0 #fde047; color: #fde047;
+               display: block; font: 900 10px/26px var(--font-mono, monospace); height: 32px; text-align: center; text-shadow: 0 0 3px #000, 0 0 3px #000; width: 28px; }
+.wu-ball.wu-toss svg { animation: wu-toss 1.6s ease-out forwards; }
+@keyframes wu-toss { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-90px) scale(1.6) rotate(220deg); } 70% { transform: translateY(-40px) scale(1.3) rotate(320deg); }
+                     100% { transform: translate(60px, -20px) scale(1) rotate(520deg); } }
+.wu-opts { justify-content: flex-end; }
+@media (max-width: 700px) {
+  .wu-chip { margin: -12px 0 0 -12px; width: 24px; }
+  .wu-chip img, .wu-chip span { border-width: 2px; height: 24px; width: 24px; font-size: 9px; line-height: 20px; }
+  .wu-chip em { display: none; }
+  .wu-ref span { height: 22px; width: 18px; font-size: 7px; line-height: 16px; }
+}
