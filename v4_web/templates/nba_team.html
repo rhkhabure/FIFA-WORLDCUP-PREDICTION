@@ -1,386 +1,494 @@
 {% extends "base.html" %}
 {#
-  nba_team.html — /nba/team/{team_id}
-  Context: team (dict with elo, team_id, name, city, tricode, primary, secondary,
-                       conference, division),
-           recent (list of prediction DB rows),
-           upcoming (list of enriched game dicts from today's scoreboard),
-           sport
+  nba_team.html — /nba/team/{id} (NBA team page plan G3, 2026-12-05).
+  Context: routes/nba.py → _nba_team_context.
 #}
+{% set T = team %}
+{% set tc = T.primary %}
+{% set ti = ink(tc) %}
+
+{% macro crest(tid, size=34) -%}
+<span class="nm-logo" style="width:{{ size }}px;height:{{ size }}px"><img src="{{ url_for('static', path='logos/nba/' ~ tid ~ '.svg') }}" alt="" aria-hidden="true" loading="lazy"></span>
+{%- endmacro %}
+{% macro crest_code(code, size=24) -%}{% set tid = code_ids.get(code) %}{% if tid %}{{ crest(tid, size) }}{% endif %}{%- endmacro %}
+{% macro state(key) -%}
+{% set s = status.get(key) %}
+{% if s == 'building' %}<span class="nk-state is-building"><i class="ti ti-loader-2" aria-hidden="true"></i>Building · ready in a few minutes</span>
+{% elif s == 'unavailable' %}<span class="nk-state is-down"><i class="ti ti-plug-connected-x" aria-hidden="true"></i>Source unavailable right now · retrying</span>{% endif %}
+{%- endmacro %}
+{% macro photo(p, size=64) -%}
+<img class="nk-photo" src="{{ p.headshot }}" alt="" loading="lazy" style="width:{{ size }}px;height:{{ size }}px" onerror="this.style.visibility='hidden'">
+{%- endmacro %}
+
 {% block content %}
-<style>
-  .tp-card{background:var(--surface,#fff);border:1.5px solid var(--border,#e2e8f0);
-           border-radius:12px;padding:14px 16px}
-  .tp-label{font-family:var(--font-mono);font-size:10px;font-weight:700;text-transform:uppercase;
-            letter-spacing:.12em;color:var(--text-muted,#64748b);margin-bottom:10px}
-  .nba-logo{border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
-            position:relative;overflow:hidden;flex-shrink:0}
-  .nba-logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
-                background:#fff;padding:5px;z-index:1}
-  .nba-logo span{font-family:var(--font-mono);font-size:11px;font-weight:800;color:#fff}
-  .elo-bar{height:5px;border-radius:99px;background:var(--border,#e2e8f0);overflow:hidden}
-  .elo-bar>div{height:100%;border-radius:99px}
-  .form-pip{width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;
-            justify-content:center;font-size:15px;font-weight:900;
-            color:var(--text-primary)}
-  .form-w{background:#DCFCE7;border:1px solid #86EFAC;color:#166534}
-  .form-l{background:#FEE2E2;border:1px solid #FCA5A5;color:#991B1B}
-  .ok{color:#15803d;font-size:16px} .bad{color:#C8102E;font-size:16px}
-  .prob-track{display:flex;height:5px;border-radius:99px;overflow:hidden;
-              background:var(--border,#e2e8f0)}
-  .game-row{display:grid;grid-template-columns:1fr 90px 26px;
-            align-items:center;gap:10px;padding:8px 12px;
-            border-bottom:1px solid var(--border,#e2e8f0)}
-  .game-row:last-child{border-bottom:none}
-  .roster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
-  .player-card{display:flex;align-items:center;gap:11px;padding:10px;
-               border:1px solid var(--border,#e2e8f0);border-radius:10px;
-               text-decoration:none;color:inherit;transition:border-color .12s,transform .12s}
-  .player-card:hover{border-color:{{ team.primary }};transform:translateY(-1px)}
-  .player-avatar{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;
-                 justify-content:center;position:relative;overflow:hidden;background:{{ team.primary }};
-                 color:white;font-weight:800;font-size:12px;flex:none}
-  .player-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
-                     object-position:top}
-  .team-header{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2.4fr) auto;
-               align-items:center;gap:22px}
-  .team-identity{display:flex;align-items:center;gap:16px;min-width:0}
-  .team-header-widgets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  .team-header-widget{min-width:0;background:var(--surface-2,#f8fafc);border-radius:9px;padding:10px 12px}
-  .team-header-widget .tp-label{margin-bottom:6px}
-  .team-record-value{font-size:22px;font-weight:900;line-height:1.1}
-  .team-elo{text-align:right}
-  .team-standing{font-size:11px;font-weight:700;color:{{ col }};margin-top:5px}
-  .standings-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-  .standings-table{border-collapse:collapse;font-size:11px;width:100%;white-space:nowrap}
-  .standings-table th{color:var(--text-muted,#64748b);font:700 9px var(--font-mono);
-                      padding:6px 5px;text-align:right}
-  .standings-table th:nth-child(2),.standings-table td:nth-child(2){text-align:left}
-  .standings-table td{border-top:1px solid var(--border,#e2e8f0);padding:6px 5px;text-align:right}
-  .standings-team{display:flex;align-items:center;gap:6px;font-weight:700}
-  .standings-team img{height:18px;object-fit:contain;width:18px}
-  @media(max-width:1100px){
-    .team-header{grid-template-columns:minmax(0,1fr) auto}
-    .team-header-widgets{grid-column:1/-1}
-  }
-  @media(max-width:700px){
-    .team-header{grid-template-columns:1fr}
-    .team-identity{align-items:flex-start}
-    .team-header-widgets{grid-column:auto;grid-template-columns:1fr}
-    .team-elo{display:flex;align-items:center;gap:12px;text-align:left}
-  }
-</style>
+<main class="nk-page" style="--tc:{{ tc }};--ti:{{ ti }};--t2:{{ T.secondary }}">
 
-<style>
-.toggle-btn {
-    background: transparent;
-    border: 1px solid var(--border);
-    padding: 4px 10px;
-    border-radius: 6px;
-    font-size: 10px;
-    font-family: var(--font-mono);
-    font-weight: 700;
-    color: var(--text-muted);
-    cursor: pointer;
-    text-transform: uppercase;
-    transition: all 0.15s;
-}
-.toggle-btn:hover {
-    background: var(--surface-2);
-}
-.toggle-btn.active {
-    background: var(--text-primary);
-    color: var(--surface);
-    border-color: var(--text-primary);
-}
-</style>
-
-
-{% set col = team.primary %}
-{% set elo = team.elo %}
-{% set bar_pct = [[(elo - 1300) / 4, 3]|max, 100]|min %}
-{% set completed_recent = recent|selectattr('team_won','ne',none)|list %}
-
-<div style="max-width:1600px;margin:0 auto;display:flex;flex-direction:column;gap:16px">
-
-  <!-- ── Header ──────────────────────────────────────────────────── -->
-  <div class="tp-card team-header" style="border-left:5px solid {{ col }}">
-    <div class="team-identity">
-      <div class="nba-logo" style="width:64px;height:64px;background:{{ col }}">
-        <img src="https://cdn.nba.com/logos/nba/{{ team.team_id }}/global/L/logo.svg"
-             alt="{{ team.tricode }}" loading="lazy" onerror="this.remove()">
-        <span>{{ team.tricode }}</span>
+  {# ── 1. Poster header ─────────────────────────────────────────────── #}
+  <section class="nk-hero" aria-label="{{ T.city }} {{ T.name }}">
+    <img class="nm-crest-mark nk-hero-mark" src="{{ url_for('static', path='logos/nba/' ~ T.team_id ~ '.svg') }}" alt="" aria-hidden="true">
+    <div class="nk-hero-main">
+      {{ crest(T.team_id, 118) }}
+      <div class="nk-hero-text">
+        <p class="nk-kicker">{{ T.conference }}ern Conference · {{ T.division }} division</p>
+        <h1 class="nk-name">{{ T.city }} {{ T.name }}</h1>
+        <p class="nk-chips">
+          {% if row.seed %}<span class="nk-chip is-strong">#{{ row.seed }} in the {{ T.conference }}</span>{% endif %}
+          {% if row.streak %}<span class="nk-chip">{{ row.streak }}</span>{% endif %}
+          {% if row.last10 %}<span class="nk-chip">Last 10 · {{ row.last10 }}</span>{% endif %}
+          {% if row.home %}<span class="nk-chip">Home {{ row.home }}</span>{% endif %}
+          {% if row.road %}<span class="nk-chip">Road {{ row.road }}</span>{% endif %}
+          {% if row.diff is not none %}<span class="nk-chip">{{ '%+.1f'|format(row.diff) }} a game</span>{% endif %}
+          <span class="nk-chip">Elo {{ T.elo }} · power #{{ T.power }}</span>
+        </p>
       </div>
-      <div style="min-width:0">
-        <div style="font-size:22px;font-weight:900;line-height:1.1">
-          {{ team.city }} {{ team.name }}
+      <div class="nk-record">
+        <b>{{ row.wins if row.wins is not none else '–' }}–{{ row.losses if row.losses is not none else '–' }}</b>
+        <small>{% if row.gb and row.gb not in ('-', '0') %}{{ row.gb }} games back{% else %}top of the {{ T.conference }}{% endif %}</small>
+        {% if sim %}
+        <div class="nk-sim">
+          <span><b>{{ sim.playoffs|round|int }}%</b> playoffs</span>
+          <span><b>{{ sim.finals|round(1) }}%</b> Finals</span>
+          <span><b>{{ sim.title|round(1) }}%</b> title</span>
         </div>
-        <div style="font-size:12px;color:var(--text-muted,#64748b);margin-top:4px">
-          {{ team.conference }}ern Conference · {{ team.division }} Division
-        </div>
-        <div class="team-standing">
-          {% if team.standing_label %}{{ team.standing_label }} in the conference{% else %}Conference position unavailable{% endif %}
-        </div>
-      </div>
-    </div>
-
-    <div class="team-header-widgets">
-      <div class="team-header-widget">
-        <div class="tp-label">Season record</div>
-        <div class="team-record-value">{{ team_record.wins }}–{{ team_record.losses }}</div>
-        <div style="font-size:10px;color:var(--text-muted,#64748b);margin-top:4px">
-          {{ "%.0f"|format(team_record.wins/team_record.played*100) if team_record.played else 0 }}% · {{ team_record.played }} games
-        </div>
-      </div>
-      <div class="team-header-widget">
-        <div class="tp-label">Recent form · last 10</div>
-        {% if completed_recent %}
-        <div style="display:flex;gap:4px;flex-wrap:wrap">
-          {% for r in completed_recent %}
-          {% set won = r.team_won == 1 %}
-          <span class="form-pip {{ 'form-w' if won else 'form-l' }}"
-                title="{{ 'W' if won else 'L' }}">{{ 'W' if won else 'L' }}</span>
-          {% endfor %}
-        </div>
-        {% else %}
-        <div style="font-size:11px;color:var(--text-muted,#64748b)">No completed games logged yet.</div>
         {% endif %}
       </div>
-      {% if upcoming %}
-      {% set g = upcoming[0] %}
-      {% set is_home = g.home_team_id == team.team_id %}
-      {% set opp_tri = g.away_tricode if is_home else g.home_tricode %}
-      {% set opp_col = g.away_colour if is_home else g.home_colour %}
-      {% set our_prob = ((g.home_win_prob if is_home else 1-g.home_win_prob)*100)|round(0)|int %}
-      <a class="team-header-widget" href="/nba/match?game_id={{ g.game_id }}&game_date={{ g.game_date }}"
-         style="text-decoration:none;color:inherit">
-        <div class="tp-label">{{ 'Live game' if g.status == 'live' else 'Next game' }}</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <div style="font-size:13px;font-weight:800">
-            {{ 'vs' if is_home else '@' }} <span style="color:color-mix(in srgb, {{ opp_col }} 55%, var(--text-primary))">{{ opp_tri }}</span>
-            <div style="font-size:10px;font-weight:500;color:var(--text-muted,#64748b);margin-top:4px">
-              {{ g.tip_off_eat if g.status == 'pre' else g.status_text }}
-            </div>
-          </div>
-          <div style="color:color-mix(in srgb, {{ col }} 55%, var(--text-primary));font:800 16px var(--font-mono)">{{ our_prob }}%</div>
-        </div>
-        <div class="prob-track" style="height:6px;margin-top:8px">
-          {% if is_home %}
-          <div style="width:{{ 100-our_prob }}%;background:{{ opp_col }}"></div>
-          <div style="width:{{ our_prob }}%;background:{{ col }}"></div>
-          {% else %}
-          <div style="width:{{ our_prob }}%;background:{{ col }}"></div>
-          <div style="width:{{ 100-our_prob }}%;background:{{ opp_col }}"></div>
-          {% endif %}
-        </div>
-      </a>
-      {% else %}
-      <div class="team-header-widget">
-        <div class="tp-label">Next game</div>
-        <div style="font-size:11px;color:var(--text-muted,#64748b)">No game in the next two weeks.</div>
+    </div>
+    {% set nx = upcoming[0] if upcoming else none %}
+    {% if nx %}
+    <aside class="nk-next" aria-label="Next game">
+      <p class="nk-next-h">{% if nx.live %}<span class="hb-pulse" aria-hidden="true"></span>Live now{% else %}Next game{% endif %}</p>
+      <div class="nk-next-teams">
+        {{ crest(T.team_id, 44) }}<b>{{ T.code }}</b><span>{{ 'v' if nx.home else '@' }}</span><b>{{ nx.opp }}</b>{{ crest_code(nx.opp, 44) }}
       </div>
+      <p class="nk-next-when">{{ nx.date }} EAT{% if nx.note %} · {{ nx.note|replace('NBA Cup - ', 'NBA Cup ') }}{% endif %}</p>
+      <p class="nk-next-count" data-nb-countdown="{{ nx.iso }}">—</p>
+      {% if nx.p is not none %}
+      <div class="nk-next-bar"><span style="width:{{ nx.p }}%">{{ T.code }} {{ nx.p }}%</span><span style="width:{{ 100 - nx.p }}%">{{ 100 - nx.p }}%</span></div>
+      <p class="nk-next-note">our pre-game Elo pick{% if nx.rest is not none %} · {{ 'back-to-back' if nx.rest == 0 else nx.rest ~ ' day' ~ ('s' if nx.rest != 1) ~ ' rest' }}{% endif %}</p>
+      {% with caveat_chip = true %}{% include "_nba_pregame_caveat.html" %}{% endwith %}
       {% endif %}
-    </div>
+    </aside>
+    {% endif %}
+  </section>
 
-    <div class="team-elo">
-      <div style="font-size:32px;font-weight:900;color:color-mix(in srgb, {{ col }} 55%, var(--text-primary));font-family:var(--font-mono)">
-        {{ elo|int }}
-      </div>
-      <div style="font-size:11px;color:var(--text-muted,#64748b)">Elo rating</div>
-      <div class="elo-bar" style="width:120px;margin-top:6px">
-        <div style="width:{{ bar_pct }}%;background:{{ col }}"></div>
-      </div>
+  {# ── 2. Five tiles with league ranks + the rank strip ────────────────── #}
+  {% if tiles %}
+  <section class="hb-tiles nb-tiles" aria-label="Team stats with league ranks">
+    {% for tl in tiles.big %}
+    <div class="nb-t nk-t" style="--bg:{{ tl.colour }}{% if tl.colour == '#ffc21a' %};--ink:#111827{% endif %}">
+      <i class="ti {{ tl.icon }} nb-t-mark" aria-hidden="true"></i>
+      <p class="nb-t-top"><i class="ti {{ tl.icon }}" aria-hidden="true"></i>{{ tl.label }}</p>
+      <div class="nb-t-num">{{ tl.value }}</div>
+      <p class="nb-t-text">{{ tl.unit }}</p>
+      {% if tl.sub %}<p class="nb-t-text"><b>{{ tl.sub }}</b></p>{% endif %}
+      {% if tl.rank %}<p class="nk-rank-badge{{ ' is-top' if tl.rank <= 5 else ' is-low' if tl.rank >= 26 else '' }}"><b>{{ tl.rank }}</b><span>of 30</span></p>{% endif %}
     </div>
+    {% endfor %}
+  </section>
+  <section class="nk-strip" aria-label="More league ranks">
+    {% for s in tiles.strip %}
+    <div class="nk-strip-item{{ ' is-top' if s.rank and s.rank <= 5 else ' is-low' if s.rank and s.rank >= 26 else '' }}"><span>{{ s.label }}</span><b>{{ s.value }}</b><em>#{{ s.rank }}</em></div>
+    {% endfor %}
+  </section>
+  {% else %}<p class="nk-note">{{ state('stats') }}</p>{% endif %}
+
+  {# ── 3. MVP race + team awards ─────────────────────────────────────── #}
+  {% if mvp %}
+  <section class="nt-frame nk-mvp-frame" aria-labelledby="nk-mvp-h">
+    <h2 id="nk-mvp-h" class="nb-pill"><i class="ti ti-crown" aria-hidden="true"></i>Team MVP race</h2>
+    <div class="nk-mvp-grid">
+      {% for p in mvp %}
+      <article class="nk-mvp{{ ' is-first' if loop.first }}">
+        <img class="nm-crest-mark" src="{{ url_for('static', path='logos/nba/' ~ T.team_id ~ '.svg') }}" alt="" aria-hidden="true">
+        <span class="nk-mvp-rank">{{ loop.index }}</span>
+        <div class="nk-mvp-id">
+          {{ photo(p, 96 if loop.first else 64) }}
+          <div>
+            <p class="nk-mvp-name"><a href="/nba/player/{{ p.id }}">{{ p.name }}</a></p>
+            <p class="nk-mvp-line">{{ p.pts }} pts · {{ p.reb }} reb · {{ p.ast }} ast · {{ p.gp }} games</p>
+          </div>
+          <b class="nk-mvp-index">{{ p.mvp }}<small>MVP index</small></b>
+        </div>
+        <ul class="nk-parts">
+          <li><span>Game Score <em>60%</em></span><span class="nk-part-bar"><span style="width:{{ p.parts.gs }}%"></span></span><b>{{ p.gs }}</b></li>
+          <li><span>Clutch <em>20%</em></span><span class="nk-part-bar"><span style="width:{{ p.parts.clutch }}%"></span></span><b>{{ p.clutch_pts }} pts · {{ '%+d'|format(p.clutch_pm) }}</b></li>
+          <li><span>Accuracy <em>20%</em></span><span class="nk-part-bar"><span style="width:{{ p.parts.ts }}%"></span></span><b>{{ (100 * p.ts)|round(1) }}% TS</b></li>
+        </ul>
+      </article>
+      {% endfor %}
+    </div>
+    <p class="nt-foot-note">MVP index: 60% average Game Score, 20% clutch (points and plus-minus in the last five minutes of the fourth quarter or overtime with the score within five, a game), 20% true shooting. Each part is scaled within the team (best = 100); players need a third of the team's games.</p>
+  </section>
+  {% endif %}
+
+  {% if awards %}
+  <section class="nk-awards" aria-label="Team awards">
+    {% for a in awards %}{% set p = a.player %}
+    <a class="nk-award" href="/nba/player/{{ p.id }}">
+      <img class="nm-crest-mark" src="{{ url_for('static', path='logos/nba/' ~ T.team_id ~ '.svg') }}" alt="" aria-hidden="true">
+      <p class="nk-award-title"><i class="ti {{ a.icon }}" aria-hidden="true"></i>{{ a.title }}</p>
+      <div class="nk-award-body">
+        {{ photo(p, 58) }}
+        <div><p class="nk-award-name">{{ p.name }}</p><p class="nk-award-detail">{{ a.detail }}</p></div>
+      </div>
+      <b class="nk-award-value">{{ a.value }}</b>
+    </a>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {# ── 4. Who's best at which shot + 5. the season shot chart ──────────── #}
+  <div class="nk-two">
+    <section class="nt-frame nk-zones" aria-labelledby="nk-zone-h">
+      <h2 id="nk-zone-h" class="nb-pill"><i class="ti ti-target" aria-hidden="true"></i>Who's best at which shot</h2>
+      {% if zones %}
+      {% set Z = {} %}{% for z in zones %}{% set _ = Z.update({z.key: z}) %}{% endfor %}
+      {% macro zfill(z) -%}{% if z.diff is none %}rgba(255,255,255,.06){% elif z.diff >= 0 %}rgba(255,80,60,{{ [0.18 + z.diff / 18, 0.85]|min }}){% else %}rgba(70,140,255,{{ [0.18 - z.diff / 18, 0.85]|min }}){% endif %}{%- endmacro %}
+      <figure class="nk-zone-court">
+        <svg viewBox="-1 -1 52 49" role="img" aria-label="Team shooting by zone against the league: red is hotter than the league, blue colder">
+          <defs>
+            <clipPath id="nk-arc"><path d="M3,0 L3,14 A23.75,23.75 0 0 0 47,14 L47,0 Z"/></clipPath>
+            <clipPath id="nk-left"><rect x="0" y="0" width="17" height="47"/></clipPath>
+            <clipPath id="nk-mid"><rect x="17" y="0" width="16" height="47"/></clipPath>
+            <clipPath id="nk-right"><rect x="33" y="0" width="17" height="47"/></clipPath>
+          </defs>
+          <rect x="0" y="0" width="50" height="47" fill="#dba56c"/>
+          <path d="M0,14 L3,14 A23.75,23.75 0 0 0 47,14 L50,14 L50,47 L0,47 Z" fill="{{ zfill(Z.ATB) }}" class="nk-z"><title>{{ Z.ATB.label }}: {{ Z.ATB.made }}/{{ Z.ATB.att }} ({{ Z.ATB.pct }}%, league {{ Z.ATB.league }}%)</title></path>
+          <rect x="0" y="0" width="3" height="14" fill="{{ zfill(Z.C3_L) }}" class="nk-z"><title>{{ Z.C3_L.label }}: {{ Z.C3_L.pct }}% (league {{ Z.C3_L.league }}%)</title></rect>
+          <rect x="47" y="0" width="3" height="14" fill="{{ zfill(Z.C3_R) }}" class="nk-z"><title>{{ Z.C3_R.label }}: {{ Z.C3_R.pct }}% (league {{ Z.C3_R.league }}%)</title></rect>
+          <g clip-path="url(#nk-arc)">
+            <rect x="0" y="0" width="17" height="47" fill="{{ zfill(Z.MID_L) }}" class="nk-z"><title>{{ Z.MID_L.label }}: {{ Z.MID_L.pct }}%</title></rect>
+            <rect x="17" y="0" width="16" height="47" fill="{{ zfill(Z.MID_C) }}" class="nk-z"><title>{{ Z.MID_C.label }}: {{ Z.MID_C.pct }}%</title></rect>
+            <rect x="33" y="0" width="17" height="47" fill="{{ zfill(Z.MID_R) }}" class="nk-z"><title>{{ Z.MID_R.label }}: {{ Z.MID_R.pct }}%</title></rect>
+          </g>
+          <rect x="17" y="0" width="16" height="19" fill="#c98b4f"/><rect x="17" y="0" width="16" height="19" fill="{{ zfill(Z.PAINT) }}" class="nk-z"><title>{{ Z.PAINT.label }}: {{ Z.PAINT.pct }}%</title></rect>
+          <path d="M21,0 L21,5.25 A4,4 0 0 0 29,5.25 L29,0 Z" fill="#c98b4f"/><path d="M21,0 L21,5.25 A4,4 0 0 0 29,5.25 L29,0 Z" fill="{{ zfill(Z.RA) }}" class="nk-z"><title>{{ Z.RA.label }}: {{ Z.RA.pct }}%</title></path>
+          <g class="nb-ln"><rect x="0" y="0" width="50" height="47"/><rect x="17" y="0" width="16" height="19"/><circle cx="25" cy="19" r="6"/><path d="M3,0 L3,14 A23.75,23.75 0 0 0 47,14 L47,0"/><path d="M21,5.25 A4,4 0 0 0 29,5.25"/></g>
+          <circle cx="25" cy="5.25" r="0.75" class="nb-rim"/>
+          {% for key, x, y in [('RA', 25, 3.2), ('PAINT', 25, 13.5), ('MID_L', 9, 9), ('MID_C', 25, 25.5), ('MID_R', 41, 9), ('C3_L', 1.5, 9.5), ('C3_R', 48.5, 9.5), ('ATB', 25, 38)] %}{% set z = Z[key] %}
+          <g class="nk-zl">
+            <text x="{{ x }}" y="{{ y }}" text-anchor="middle" class="nk-zl-pct">{{ z.pct|round|int if z.pct is not none else '–' }}%</text>
+            {% if key not in ('C3_L', 'C3_R') %}<text x="{{ x }}" y="{{ y + 2.4 }}" text-anchor="middle" class="nk-zl-sub">{{ '%+.1f'|format(z.diff) if z.diff is not none else '' }} v lg</text>{% endif %}
+          </g>
+          {% endfor %}
+        </svg>
+      </figure>
+      <ol class="nk-zone-list">
+        {% for z in zones %}{% set lead = z.top[0] if z.top else none %}
+        <li>
+          <span class="nk-zone-dot" style="background:{{ zfill(z) }}"></span>
+          <div class="nk-zone-text"><b>{{ z.label }}</b><small>{{ z.made }}/{{ z.att }} · {{ z.pct }}% (league {{ z.league }}%) · {{ z.share }}% of shots</small></div>
+          {% if lead %}
+          <div class="nk-zone-lead" title="{% for t in z.top %}{{ t.player.name }} {{ t.made }}/{{ t.att }} ({{ t.pct }}%){{ '; ' if not loop.last }}{% endfor %}">
+            {% if lead.player.headshot %}<img src="{{ lead.player.headshot }}" alt="" loading="lazy">{% endif %}
+            <span><b>{{ lead.player.name.split(' ')[-1] }}</b><small>{{ lead.made }}/{{ lead.att }} · {{ lead.pct }}%{% if not z.qualified %} · most makes{% endif %}</small></span>
+          </div>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      <p class="nt-foot-note">Red zones are hotter than the league average, blue colder. Zone leaders need 25 attempts (otherwise the most makes). Hover a leader for the top three. Shots: NBA.com.</p>
+      {% else %}{{ state('shots') }}{% endif %}
+    </section>
+
+    <section class="nt-frame nk-bins" aria-labelledby="nk-bins-h">
+      <h2 id="nk-bins-h" class="nb-pill"><i class="ti ti-grid-dots" aria-hidden="true"></i>Season shot chart</h2>
+      {% if shot_points %}
+      <label class="nk-select">Player
+        <select id="nk-bin-player">
+          <option value="">Whole team ({{ shot_points|length }} shots)</option>
+          {% for p in shot_players %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <figure class="nk-bin-court">
+        <svg id="nk-bin-svg" viewBox="-1 -1 52 49" role="img" aria-label="Shots in two-foot squares: colour is field-goal %, size is volume">
+          <rect x="0" y="0" width="50" height="47" fill="#1e293b"/>
+          <g class="nb-ln nk-bin-lines"><rect x="0" y="0" width="50" height="47"/><rect x="17" y="0" width="16" height="19"/><circle cx="25" cy="19" r="6"/><path d="M3,0 L3,14 A23.75,23.75 0 0 0 47,14 L47,0"/><path d="M21,5.25 A4,4 0 0 0 29,5.25"/></g>
+          <g id="nk-bin-layer"></g>
+          <circle cx="25" cy="5.25" r="0.75" class="nb-rim"/>
+        </svg>
+      </figure>
+      <p class="nk-bin-key"><span class="nk-k-cold"></span>cold <span class="nk-k-mid"></span>average <span class="nk-k-hot"></span>hot (against a typical make rate for the distance) · 3-foot squares, bigger = more shots, grey dots = fewer than 3 · <b id="nk-bin-summary"></b></p>
+      <script type="application/json" id="nk-shot-data">{{ shot_points|tojson }}</script>
+      {% else %}{{ state('shots') }}{% endif %}
+    </section>
   </div>
 
-  <div class="standings-grid">
-      {% set conference_name = team.conference %}
-      <section class="tp-card" style="padding:0;overflow:hidden">
-        <div style="padding:12px 14px;border-bottom:1px solid var(--border,#e2e8f0)">
-          <div class="tp-label" style="margin:0">{{ 'Eastern' if conference_name == 'East' else 'Western' }} Conference standings</div>
+  {# ── 6. Game log + upcoming ─────────────────────────────────────────── #}
+  <section class="nt-frame nk-log-frame" aria-labelledby="nk-log-h">
+    <h2 id="nk-log-h" class="nb-pill"><i class="ti ti-list-details" aria-hidden="true"></i>Season game log</h2>
+    {% if log %}
+    {% set maxm = [log|map(attribute='margin')|map('abs')|max, 10]|max %}
+    <svg class="nk-margin" viewBox="0 0 {{ log|length * 10 }} 80" preserveAspectRatio="none" role="img" aria-label="Margin of every game this season">
+      <line x1="0" x2="{{ log|length * 10 }}" y1="40" y2="40" class="nk-margin-mid"/>
+      {% for g in log %}{% set h = (g.margin|abs) / maxm * 38 %}
+      <rect x="{{ loop.index0 * 10 + 1.5 }}" y="{{ 40 - h if g.margin > 0 else 40 }}" width="7" height="{{ h }}" class="{{ 'is-w' if g.won else 'is-l' }}"><title>{{ g.date }} {{ 'v' if g.home else '@' }} {{ g.opp }} {{ g.us }}-{{ g.them }}</title></rect>
+      {% endfor %}
+    </svg>
+    <div class="nk-log-grid">
+      <ol class="nk-log">
+        {% for g in log|reverse %}
+        <li class="{{ 'is-w' if g.won else 'is-l' }}">
+          <span class="nk-log-res">{{ 'W' if g.won else 'L' }}</span>
+          <span class="nk-log-date">{{ g.date }}</span>
+          <span class="nk-log-opp">{{ 'v' if g.home else '@' }} {{ crest_code(g.opp, 22) }}<b>{{ g.opp }}</b>{% if g.note and 'Cup' in g.note %}<em>Cup</em>{% endif %}</span>
+          <span class="nk-log-score">{{ g.us }}–{{ g.them }}</span>
+          <span class="nk-log-bar"><span style="width:{{ (g.margin|abs) / maxm * 50 }}%;{{ 'left:50%' if g.margin > 0 else 'right:50%' }}"></span></span>
+          <span class="nk-log-top">{% if g.top %}{{ g.top.name }} <b>{{ g.top.value }}</b>{% endif %}</span>
+          <span class="nk-log-pick">{% if g.pick %}{% if g.pick.right is none %}—{% else %}<span class="{{ 'is-right' if g.pick.right else 'is-wrong' }}" title="We picked {{ g.pick.pick }} {{ g.pick.p }}%">{{ '✓' if g.pick.right else '✗' }} {{ g.pick.pick }}</span>{% endif %}{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      <div class="nk-up">
+        <p class="nt-br-label">Next five</p>
+        {% for u in upcoming %}
+        <div class="nk-up-game">
+          <span class="nk-up-date">{{ u.date }}</span>
+          <span class="nk-up-opp">{{ 'v' if u.home else '@' }} {{ crest_code(u.opp, 24) }}<b>{{ u.opp }}</b></span>
+          {% if u.p is not none %}<span class="nk-up-p{{ ' is-fav' if u.p >= 50 }}">{{ u.p }}%</span>{% endif %}
+          <small>{% if u.rest == 0 %}back-to-back{% elif u.rest is not none %}{{ u.rest }} day{{ 's' if u.rest != 1 }} rest{% endif %}{% if u.note %} · {{ u.note|replace('NBA Cup - ', 'Cup ') }}{% endif %}</small>
         </div>
-        {% set rows = standings.get(conference_name, []) %}
-        {% if rows %}
-        <div style="overflow-x:auto;padding:0 10px 8px">
-          <table class="standings-table">
-            <thead><tr><th>#</th><th>Team</th><th>W</th><th>L</th><th>PCT</th></tr></thead>
-            <tbody>
-              {% for row in rows %}
-              <tr style="{% if row.team_id == team.team_id %}background:var(--league-tint);font-weight:800{% endif %}">
-                <td>{{ row.rank }}</td>
-                <td><a class="standings-team" href="/nba/team/{{ row.team_id }}"
-                       style="color:var(--text-primary);text-decoration:none">
-                  <img src="https://cdn.nba.com/logos/nba/{{ row.team_id }}/global/L/logo.svg"
-                       alt="" loading="lazy" onerror="this.hidden=true">
-                  {{ row.tricode }}
-                </a></td>
-                <td>{{ row.wins }}</td><td>{{ row.losses }}</td>
-                <td>{{ "%.3f"|format(row.win_pct) }}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        {% else %}
-        <div style="padding:16px;font-size:11px;color:var(--text-muted,#64748b)">
-          Standings are temporarily unavailable.
+        {% else %}<p class="nt-foot-note">No games scheduled yet.</p>{% endfor %}
+        {% if picks_record.called %}
+        <div class="nk-picks">
+          <p class="nt-br-label">Our record picking {{ T.code }} games</p>
+          <b>{{ picks_record.right }}/{{ picks_record.called }}</b><span>{{ (100 * picks_record.right / picks_record.called)|round|int }}% right this season</span>
         </div>
         {% endif %}
-      </section>
+      </div>
+    </div>
+    {% if status.quarters == 'building' %}<p class="nk-note">{{ state('quarters') }} Top scorers and quarter scores for {{ missing_boards }} game day{{ 's' if missing_boards != 1 }} are loading.</p>{% endif %}
+    {% else %}{{ state('games') }}{% endif %}
+  </section>
+
+  {# ── 7. Quarter profile + splits ─────────────────────────────────────── #}
+  <div class="nk-two">
+    <section class="nt-frame" aria-labelledby="nk-q-h">
+      <h2 id="nk-q-h" class="nb-pill"><i class="ti ti-chart-bar" aria-hidden="true"></i>Quarter profile</h2>
+      {% if quarters %}
+      {% set qmax = [quarters|map(attribute='for')|max, quarters|map(attribute='against')|max]|max %}
+      <div class="nk-quarters">
+        {% for q in quarters %}
+        <div class="nk-q{{ ' is-best' if q.best }}{{ ' is-worst' if q.worst }}">
+          <p class="nk-q-name">{{ q.q }}{% if q.best %} <em>best</em>{% elif q.worst %} <em>worst</em>{% endif %}</p>
+          <div class="nk-q-bars">
+            <span class="nk-q-for" style="height:{{ (q['for'] / qmax * 100)|round|int }}%"><b>{{ q['for'] }}</b></span>
+            <span class="nk-q-against" style="height:{{ (q.against / qmax * 100)|round|int }}%"><b>{{ q.against }}</b></span>
+          </div>
+          <p class="nk-q-net{{ ' is-pos' if q.net > 0 else ' is-neg' if q.net < 0 else '' }}">{{ '%+.1f'|format(q.net) }}</p>
+          <p class="nk-q-won">won {{ q.won }} of {{ q.games }}</p>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="nk-bin-key"><span class="nk-k-for"></span>{{ T.code }} scored <span class="nk-k-against"></span>allowed · average per quarter</p>
+      {% else %}{{ state('quarters') }}<p class="nt-foot-note">Quarter scores come from ESPN's daily scoreboards.</p>{% endif %}
+    </section>
+    <section class="nt-frame" aria-labelledby="nk-sp-h">
+      <h2 id="nk-sp-h" class="nb-pill"><i class="ti ti-arrows-split-2" aria-hidden="true"></i>Splits</h2>
+      {% if splits %}
+      <ul class="nk-splits">
+        {% for s in splits %}
+        <li class="{{ 'is-minor' if s.minor }}">
+          <span>{{ s.label }}</span>
+          <span class="nk-split-bar"><span style="width:{{ s.pct or 0 }}%"></span></span>
+          <b>{{ s.w }}–{{ s.l }}</b><em>{{ s.pct }}%</em>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ state('games') }}{% endif %}
+    </section>
   </div>
 
-  <section class="tp-card">
-    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px">
-      <div class="tp-label" style="margin:0">Roster · {{ roster_season }}</div>
-      <span style="font-size:10px;color:var(--text-muted,#64748b)">NBA official roster data</span>
+  {# ── 8. Roster ──────────────────────────────────────────────────────── #}
+  <section class="nt-frame nk-roster-frame" aria-labelledby="nk-ro-h">
+    <div class="nk-head">
+      <h2 id="nk-ro-h" class="nb-pill"><i class="ti ti-users" aria-hidden="true"></i>Roster · 2026-27</h2>
+      <div class="nt-switch nk-sort" role="group" aria-label="Sort the roster">
+        {% for key, label in [('pts', 'Points'), ('reb', 'Rebounds'), ('ast', 'Assists'), ('min', 'Minutes'), ('age', 'Age')] %}
+        <button type="button" data-sort="{{ key }}"{% if loop.first %} class="is-on"{% endif %}>{{ label }}</button>
+        {% endfor %}
+      </div>
     </div>
-    {% if roster %}
-    <div class="roster-grid">
-      {% for player in roster %}
-      {% set player_id = player.get('PLAYER_ID') %}
-      {% set player_name = player.get('PLAYER', 'Player') %}
-      <a class="player-card" href="/nba/player/{{ player_id }}">
-        <span class="player-avatar">
-          {{ player_name[:1] }}
-          <img src="https://cdn.nba.com/headshots/nba/latest/260x190/{{ player_id }}.png"
-               alt="{{ player_name }}" loading="lazy" onerror="this.remove()">
-        </span>
-        <span style="min-width:0;flex:1">
-          <span style="display:block;font-size:12px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-            {{ player_name }}
-          </span>
-          <span style="display:block;font-size:10px;color:var(--text-muted,#64748b);margin-top:3px">
-            #{{ player.get('NUM') or '—' }} · {{ player.get('POSITION') or 'Position unavailable' }}
-            {% if player.get('HEIGHT') %} · {{ player.get('HEIGHT') }}{% endif %}
-          </span>
-        </span>
-        <i class="ti ti-chevron-right" style="color:var(--text-muted,#64748b)" aria-hidden="true"></i>
+    {% if lines %}
+    <div class="nk-roster" id="nk-roster">
+      {% for p in lines %}
+      <a class="nk-player" href="/nba/player/{{ p.id }}" data-pts="{{ p.pts }}" data-reb="{{ p.reb }}" data-ast="{{ p.ast }}" data-min="{{ p.min }}" data-age="{{ p.age or 0 }}">
+        <img class="nm-crest-mark" src="{{ url_for('static', path='logos/nba/' ~ T.team_id ~ '.svg') }}" alt="" aria-hidden="true">
+        <div class="nk-player-top">
+          {{ photo(p, 72) }}
+          <div>
+            <p class="nk-player-name">{{ p.name }}</p>
+            <p class="nk-player-meta">{% if p.num %}#{{ p.num }} · {% endif %}{{ p.pos or '' }}{% if p.height %} · {{ p.height }}{% endif %}{% if p.age %} · {{ p.age|int }} yrs{% endif %}</p>
+            {% if p.injury %}<span class="nm-inj-status nm-inj-{{ p.injury|lower|replace(' ', '-') }}">{{ p.injury }}</span>{% endif %}
+          </div>
+        </div>
+        <dl class="nk-player-line">
+          <div><dt>PTS</dt><dd>{{ p.pts }}</dd></div><div><dt>REB</dt><dd>{{ p.reb }}</dd></div><div><dt>AST</dt><dd>{{ p.ast }}</dd></div>
+          <div><dt>MIN</dt><dd>{{ p.min }}</dd></div><div><dt>GP</dt><dd>{{ p.gp }}</dd></div><div><dt>+/-</dt><dd>{{ '%+.1f'|format(p.pm) }}</dd></div>
+        </dl>
+        <p class="nk-player-foot">FG {{ (100 * p.fg_pct)|round(1) }}% · 3P {{ (100 * p.fg3_pct)|round(1) }}% · FT {{ (100 * p.ft_pct)|round(1) }}%{% if p.school %} · {{ p.school }}{% endif %}</p>
       </a>
       {% endfor %}
     </div>
-    {% else %}
-    <div style="padding:12px;text-align:center;color:var(--text-muted,#64748b);font-size:12px">
-      The official roster feed is temporarily unavailable for {{ roster_season }}.
-      Please try again later.
-    </div>
-    {% endif %}
+    {% else %}{{ state('players') }}{% endif %}
   </section>
 
-  <section class="tp-card" style="overflow-x:auto">
-    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:5px">
-      <div class="tp-label" style="margin:0">Historical regular-season records</div>
-      <span style="font-size:10px;color:var(--text-muted,#64748b)">Through {{ historical_season_cutoff }}</span>
-    </div>
-    <div style="font-size:11px;color:var(--text-muted,#64748b);margin-bottom:12px">
-      Local game history; current and previous seasons remain API-backed.
-      {% if team_history_unavailable %} Historical database unavailable for this request.{% endif %}
-    </div>
-    {% if historical_seasons %}
-    <table style="width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap">
-      <thead>
-        <tr style="text-align:right;color:var(--text-muted,#64748b);font:10px var(--font-mono)">
-          <th style="padding:7px;text-align:left">Season</th>
-          <th style="padding:7px">GP</th>
-          <th style="padding:7px">W</th>
-          <th style="padding:7px">L</th>
-          <th style="padding:7px">PF</th>
-          <th style="padding:7px">PA</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in historical_seasons %}
-        <tr style="text-align:right;border-top:1px solid var(--border,#e2e8f0)">
-          <td style="padding:8px;text-align:left;font-weight:700">{{ row.get('season_year') }}</td>
-          <td style="padding:8px">{{ row.get('games_played') }}</td>
-          <td style="padding:8px">{{ row.get('wins') }}</td>
-          <td style="padding:8px">{{ row.get('losses') }}</td>
-          <td style="padding:8px">{{ row.get('points_for') }}</td>
-          <td style="padding:8px">{{ row.get('points_against') }}</td>
-        </tr>
+  {# ── 9. Franchise, staff, injuries ─────────────────────────────────── #}
+  <div class="nk-three">
+    <section class="nt-frame nk-facts" aria-labelledby="nk-fr-h">
+      <h2 id="nk-fr-h" class="nb-pill"><i class="ti ti-building-stadium" aria-hidden="true"></i>The franchise</h2>
+      {% set bg = (details.TeamBackground or [{}])[0] %}
+      {% if bg %}
+      <dl class="nk-fact-list">
+        <div><dt>Founded</dt><dd>{{ bg.YEARFOUNDED }}</dd></div>
+        <div><dt>Arena</dt><dd>{{ bg.ARENA }}{% if bg.ARENACAPACITY %} · {{ bg.ARENACAPACITY }} seats{% endif %}</dd></div>
+        <div><dt>Owner</dt><dd>{{ bg.OWNER }}</dd></div>
+        <div><dt>Head coach</dt><dd>{{ bg.HEADCOACH }}</dd></div>
+        <div><dt>G League</dt><dd>{{ bg.DLEAGUEAFFILIATION }}</dd></div>
+      </dl>
+      {% set titles = details.TeamAwardsChampionships or [] %}
+      <p class="nk-titles"><i class="ti ti-trophy" aria-hidden="true"></i><b>{{ titles|length }}</b> championship{{ 's' if titles|length != 1 }}{% if titles %}: {{ titles|map(attribute='YEARAWARDED')|join(', ') }}{% endif %}</p>
+      {% set divs = details.TeamAwardsDiv or [] %}{% set confs = details.TeamAwardsConf or [] %}
+      <p class="nk-titles-sub">{{ confs|length }} conference title{{ 's' if confs|length != 1 }} · {{ divs|length }} division title{{ 's' if divs|length != 1 }}</p>
+      {% if details.TeamRetired %}
+      <p class="nt-br-label">Retired numbers</p>
+      <p class="nk-jerseys">{% for r in details.TeamRetired if r.JERSEY %}<span title="{{ r.PLAYER }} ({{ r.SEASONSWITHTEAM }})"><b>{{ r.JERSEY }}</b>{{ r.PLAYER.split(' ')[-1] }}</span>{% endfor %}</p>
+      {% endif %}
+      {% if details.TeamHof %}<p class="nt-br-label">Hall of Famers</p><p class="nk-hof">{{ details.TeamHof|map(attribute='PLAYER')|join(' · ') }}</p>{% endif %}
+      {% if details.TeamHistory and details.TeamHistory|length > 1 %}<p class="nt-br-label">Also known as</p><p class="nk-hof">{% for h in details.TeamHistory[1:] %}{{ h.CITY }} {{ h.NICKNAME }} ({{ h.YEARFOUNDED }}–{{ h.YEARACTIVETILL }}){{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
+      <p class="nt-foot-note">Per NBA.com; some entries can be out of date.</p>
+      {% else %}{{ state('facts') }}{% endif %}
+    </section>
+
+    <section class="nt-frame" aria-labelledby="nk-st-h">
+      <h2 id="nk-st-h" class="nb-pill"><i class="ti ti-clipboard-list" aria-hidden="true"></i>Coaching staff</h2>
+      {% set coaches = roster.coaches or [] %}
+      {% if coaches %}
+      <ul class="nk-staff">
+        {% for c in coaches %}<li class="{{ 'is-head' if c.COACH_TYPE == 'Head Coach' }}"><b>{{ c.COACH_NAME }}</b><small>{{ c.COACH_TYPE }}</small></li>{% endfor %}
+      </ul>
+      {% else %}{{ state('players') }}{% endif %}
+    </section>
+
+    <section class="nt-frame nk-inj-frame" aria-labelledby="nk-in-h">
+      <h2 id="nk-in-h" class="nb-pill"><i class="ti ti-first-aid-kit" aria-hidden="true"></i>Injuries</h2>
+      {% if injuries %}
+      <ul class="nm-inj nk-inj">{% for i in injuries %}<li><span class="nm-inj-status nm-inj-{{ (i.status or '')|lower|replace(' ', '-') }}">{{ i.status }}</span> <b>{{ i.name }}</b></li>{% endfor %}</ul>
+      {% else %}<p class="nt-foot-note">None reported.</p>{% endif %}
+      <p class="nt-foot-note">ESPN injury report.</p>
+    </section>
+  </div>
+
+  {# ── 10. Standing neighbours + 11. history ─────────────────────────── #}
+  <div class="nk-two">
+    <section class="nt-frame" aria-labelledby="nk-nb-h">
+      <h2 id="nk-nb-h" class="nb-pill"><i class="ti ti-list-numbers" aria-hidden="true"></i>{{ conf }}ern standings · around {{ T.code }}</h2>
+      {% if neighbours %}
+      <table class="nk-table">
+        <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">W–L</th><th scope="col">GB</th><th scope="col">L10</th><th scope="col">Strk</th><th scope="col">Diff</th></tr></thead>
+        <tbody>
+          {% for r in neighbours %}
+          <tr class="{{ 'is-us' if r.code == T.code }} nt-zone-{{ 'top' if r.seed <= 6 else 'playin' if r.seed <= 10 else 'out' }}">
+            <td>{{ r.seed }}</td><th scope="row"><a href="/nba/team/{{ r.team_id }}">{{ crest_code(r.code, 22) }}{{ r.code }}</a></th>
+            <td>{{ r.wins }}–{{ r.losses }}</td><td>{{ r.gb }}</td><td>{{ r.last10 }}</td><td>{{ r.streak }}</td><td>{{ '%+.1f'|format(r.diff) if r.diff is not none else '' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <a class="nk-link" href="/nba/teams">Full standings and the projected bracket →</a>
+      {% endif %}
+    </section>
+    <section class="nt-frame nk-history" aria-labelledby="nk-hi-h">
+      <h2 id="nk-hi-h" class="nb-pill"><i class="ti ti-history" aria-hidden="true"></i>Every season since 1996-97</h2>
+      {% if history.rows %}
+      <div class="nk-hist" role="img" aria-label="Win percentage of every season">
+        {% for r in history.rows %}
+        <span class="nk-hist-bar{{ ' is-now' if r.current }}{{ ' is-best' if history.best and r.season == history.best.season }}{{ ' is-worst' if history.worst and r.season == history.worst.season }}{{ ' is-win' if r.pct > 50 }}"
+              style="height:{{ [r.pct, 3]|max }}%" title="{{ r.season }}: {{ r.w }}–{{ r.l }} ({{ r.pct }}%)"></span>
         {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <div style="font-size:12px;color:var(--text-muted,#64748b);padding:8px 0">
-      No historical team records are available.
-    </div>
-    {% endif %}
-  </section>
-
-  {% include "_nba_pregame_caveat.html" %}
-
-  <section class="tp-card" style="padding:0;overflow:hidden">
-    <div style="padding:12px 14px;border-bottom:1.5px solid var(--border,#e2e8f0)">
-      <div class="tp-label" style="margin:0">Recent predictions</div>
-    </div>
-    {% if not recent %}
-    <div style="padding:20px;text-align:center;color:var(--text-muted,#64748b);font-size:12px">
-      No predictions on record yet for this team.
-    </div>
-    {% else %}
-    {% for r in recent %}
-    {% if r.pregame_verified %}
-    {% set hw = r.home_win_prob if r.home_win_prob else 0.5 %}
-    {% set fav_home = hw >= 0.5 %}
-    {% set fav_pct = ((hw if fav_home else 1-hw)*100)|round(0)|int %}
-    {% set fav_tri = r.home_team if fav_home else r.away_team %}
-    {% endif %}
-    <div class="game-row">
-      <div>
-        <div style="font-size:12px;font-weight:700">
-          {{ r.away_team }} <span style="color:var(--text-muted,#64748b);font-weight:400">@</span> {{ r.home_team }}
-        </div>
-        {% if r.pregame_verified %}
-        <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
-          <div class="prob-track" style="width:70px">
-            <div style="width:{{ 100-fav_pct }}%;background:#94a3b8"></div>
-            <div style="width:{{ fav_pct }}%;background:{{ col }}"></div>
-          </div>
-          <span style="font-size:10px;font-family:var(--font-mono);color:var(--text-muted,#64748b)">
-            {{ fav_tri }} {{ fav_pct }}%
-          </span>
-        </div>
-        {% else %}
-        <div style="font-size:10px;color:var(--text-muted,#64748b);margin-top:4px">
-          Legacy pick not verifiable
-        </div>
-        {% endif %}
+        <span class="nk-hist-50" aria-hidden="true"></span>
       </div>
-      <div style="text-align:right">
-        <div style="font-family:var(--font-mono);font-size:12px;font-weight:700">
-          {% if r.away_score is not none %}{{ r.away_score|int }}–{{ r.home_score|int }}{% else %}—{% endif %}
-        </div>
-        <div style="font-size:10px;color:var(--text-muted,#64748b)">
-          {{ r.created_at[:10] if r.created_at else '' }}
-        </div>
-      </div>
-      <div>
-        {% if not r.pregame_verified %}
-        <span style="font-size:10px;color:var(--text-muted,#64748b)">Unverified</span>
-        {% elif r.correct == 1 %}
-        <i class="ti ti-circle-check ok" aria-label="Correct"></i>
-        {% elif r.correct == 0 %}
-        <i class="ti ti-circle-x bad" aria-label="Wrong"></i>
-        {% else %}
-        <span style="color:var(--text-muted,#64748b)">—</span>
-        {% endif %}
-      </div>
-    </div>
-    {% endfor %}
-    {% endif %}
-  </section>
+      <p class="nk-hist-axis"><span>{{ history.rows[0].season }}</span><span>50% line</span><span>{{ history.rows[-1].season }}</span></p>
+      <p class="nk-hist-call">
+        {% if history.best %}<span class="is-best">Best: <b>{{ history.best.season }}</b> {{ history.best.w }}–{{ history.best.l }}</span>{% endif %}
+        {% if history.worst %}<span class="is-worst">Worst: <b>{{ history.worst.season }}</b> {{ history.worst.w }}–{{ history.worst.l }}</span>{% endif %}
+        <span>{{ history.winning }} winning seasons of {{ history.seasons }}</span>
+      </p>
+      <details class="nk-hist-table"><summary>Show every season</summary>
+        <table class="nk-table"><thead><tr><th scope="col">Season</th><th scope="col">W</th><th scope="col">L</th><th scope="col">Win %</th></tr></thead>
+          <tbody>{% for r in history.rows|reverse %}<tr><th scope="row">{{ r.season }}</th><td>{{ r.w }}</td><td>{{ r.l }}</td><td>{{ r.pct }}%</td></tr>{% endfor %}</tbody></table>
+      </details>
+      {% else %}<p class="nt-foot-note">Historical seasons are unavailable.</p>{% endif %}
+    </section>
+  </div>
 
-</div>
-
+  <p class="nt-foot-note">Team and player stats, shots, splits, roster and franchise facts: NBA.com. Standings, schedule, scores and injuries: ESPN. Elo, playoff chances and picks: ours.</p>
+</main>
 
 <script>
-function switchTeamConf(conf, btn) {
-    document.getElementById('east-standings-team').style.display = conf === 'East' ? 'block' : 'none';
-    document.getElementById('west-standings-team').style.display = conf === 'West' ? 'block' : 'none';
-    
-    document.querySelectorAll('.team-conf-btn').forEach(b => b.classList.remove('active'));
-    if (btn) btn.classList.add('active');
-}
-</script>
+(function () {
+  // Countdown
+  setInterval(() => {
+    document.querySelectorAll('[data-nb-countdown]').forEach(el => {
+      const ms = new Date(el.dataset.nbCountdown) - new Date();
+      if (Number.isNaN(ms)) return;
+      if (ms <= 0) { el.textContent = 'Under way'; return; }
+      const d = Math.floor(ms / 8.64e7), h = Math.floor(ms % 8.64e7 / 3.6e6), m = Math.floor(ms % 3.6e6 / 6e4), s = Math.floor(ms % 6e4 / 1e3);
+      el.textContent = (d ? d + 'd ' : '') + `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+    });
+  }, 1000);
 
+  // Roster sort
+  const roster = document.getElementById('nk-roster');
+  document.querySelectorAll('.nk-sort button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.nk-sort button').forEach(x => x.classList.toggle('is-on', x === b));
+    const key = b.dataset.sort;
+    [...roster.children].sort((a, z) => parseFloat(z.dataset[key]) - parseFloat(a.dataset[key])).forEach(c => roster.append(c));
+  }));
+
+  // Binned shot chart
+  const dataEl = document.getElementById('nk-shot-data');
+  if (!dataEl) return;
+  const shots = JSON.parse(dataEl.textContent);
+  const layer = document.getElementById('nk-bin-layer');
+  const select = document.getElementById('nk-bin-player');
+  const summary = document.getElementById('nk-bin-summary');
+  const ns = 'http://www.w3.org/2000/svg';
+  const SIZE = 3;
+  function colour(pct, expected) {
+    const d = Math.max(-0.25, Math.min(0.25, pct - expected)) / 0.25;   // -1 cold .. +1 hot
+    if (d >= 0) return `rgb(${Math.round(250)}, ${Math.round(210 - 150 * d)}, ${Math.round(70 - 40 * d)})`;
+    return `rgb(${Math.round(250 + 170 * d)}, ${Math.round(210 + 0 * d)}, ${Math.round(70 - 185 * d)})`;
+  }
+  function draw() {
+    const pid = select.value;
+    const mine = pid ? shots.filter(s => String(s[3]) === pid) : shots;
+    const bins = new Map();
+    mine.forEach(([x, y, made]) => {
+      const key = `${Math.floor(x / SIZE)},${Math.floor(y / SIZE)}`;
+      const b = bins.get(key) || [0, 0];
+      b[0] += made; b[1] += 1; bins.set(key, b);
+    });
+    const most = Math.max(1, ...[...bins.values()].map(b => b[1]));
+    const made = mine.reduce((n, s) => n + s[2], 0);
+    layer.replaceChildren();
+    bins.forEach(([m, a], key) => {
+      const [bx, by] = key.split(',').map(Number);
+      const cx = bx * SIZE + SIZE / 2, cy = by * SIZE + SIZE / 2;
+      const dist = Math.hypot(cx - 25, cy - 5.25);
+      const expected = dist < 4 ? 0.62 : dist < 14 ? 0.42 : dist < 22 ? 0.40 : 0.36;
+      const side = a >= 3 ? Math.max(0.5, Math.sqrt(a / most)) * SIZE * 0.95 : SIZE * 0.3;
+      const r = document.createElementNS(ns, 'rect');
+      r.setAttribute('x', cx - side / 2); r.setAttribute('y', cy - side / 2);
+      r.setAttribute('width', side); r.setAttribute('height', side); r.setAttribute('rx', 0.25);
+      r.setAttribute('fill', a >= 3 ? colour(m / a, expected) : 'rgba(255,255,255,.28)');
+      const t = document.createElementNS(ns, 'title'); t.textContent = `${m}/${a} · ${Math.round(100 * m / a)}%`;
+      r.append(t); layer.append(r);
+    });
+    summary.textContent = mine.length ? `${made}/${mine.length} · ${Math.round(100 * made / mine.length)}%` : 'no shots';
+  }
+  select.addEventListener('change', draw);
+  draw();
+})();
+</script>
 {% endblock %}

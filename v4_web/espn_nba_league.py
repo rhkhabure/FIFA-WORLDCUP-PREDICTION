@@ -113,3 +113,21 @@ def parse_injuries(payload: dict) -> dict:
 
 def injuries(fetch=None, block: bool = True) -> dict | None:
     return _cached_parsed("nba:league:injuries", 1800, lambda f: parse_injuries(f(f"{SITE}/injuries")), fetch, block=block)
+
+
+def parse_team_headshots(payload: dict) -> dict:
+    """{lower-case player name: ESPN headshot URL} from the team roster."""
+    team = payload.get("team")
+    if team is None:
+        raise ShapeError("nba team detail")
+    def href(a):
+        h = a.get("headshot")
+        return h.get("href") if isinstance(h, dict) else h          # ESPN gives a dict or a bare URL
+    return {(a.get("displayName") or "").lower(): href(a) for a in team.get("athletes") or [] if href(a)}
+
+
+def team_headshots(espn_team_id: str, fetch=None, block: bool = True) -> dict:
+    data = _cached_parsed(f"nba:league:headshots:{espn_team_id}", 12 * 3600,
+                          lambda f: {"map": parse_team_headshots(f(f"{SITE}/teams/{espn_team_id}?enable=roster"))},
+                          fetch, block=block)
+    return (data or {}).get("map") or {}

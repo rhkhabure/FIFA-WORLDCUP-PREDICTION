@@ -1244,6 +1244,14 @@ def _nba_teams_context() -> dict:
     if table:
         sim_mod.refresh_async(build_inputs)
     sim = sim_mod.latest()
+    # Warm every past game day's scoreboard (top scorers and quarter scores
+    # for the team pages' game logs); cached a day, never blocks.
+    try:
+        import espn_nba
+        for day in sorted({espn_nba.us_date(g["date"]) for g in schedule if g.get("state") == "post"}):
+            espn_nba.scoreboard(day, block=False)
+    except Exception:
+        log.exception("NBA scoreboard warm failed")
     rate = view.ratings(table, elo_fn)
     cards = view.team_cards(table, elo_fn, sim, schedule, injuries)
     playoffs = view.playoff_series(schedule, rate)
@@ -1271,106 +1279,132 @@ async def nba_teams(request: Request):
     )
 
 
-@router.get("/team/{team_id}", response_class=HTMLResponse)
-async def nba_team_profile(request: Request, team_id: int):
-    """
-    /nba/team/{team_id} — single team profile.
-    Season record, Elo trend, recent form, upcoming games.
-    """
-    if team_id not in NBA_TEAM_IDS:
-        raise HTTPException(status_code=404, detail="NBA team not found")
-
-    t   = nba_team(team_id)
-    elo = _model.get_elo(team_id) if _model else 1500.0
-    season = current_nba_season()
-    roster = await run_in_threadpool(get_team_roster, team_id, season)
-    standings = await run_in_threadpool(get_conference_standings)
-    team_standing = _get_team_standing(standings, team_id, t["conference"])
-    historical_team_seasons = []
-    team_history_unavailable = False
+def _team_picks(team_id: int, season_start: str) -> dict:
+    """Our saved picks on this team's games this season, keyed by
+    (US date, opponent code): the team we picked, its probability, right?"""
+    import espn_nba
+    out = {}
+    if _db is None:
+        return out
     try:
-        historical_team_seasons = await run_in_threadpool(get_team_seasons, team_id)
+        rows = _db.execute(
+            "SELECT home_team_id, away_team_id, home_win_prob, away_win_prob, correct, game_time_utc, pregame_logged_at "
+            "FROM predictions WHERE league='nba' AND (home_team_id=? OR away_team_id=?) AND game_time_utc >= ?",
+            (team_id, team_id, season_start)).fetchall()
+    except Exception:
+        return out
+    for hid, aid, hp, ap, correct, when, logged in rows:
+        if not logged or hp is None:
+            continue
+        opp_id = aid if hid == team_id else hid
+        picked = hid if (hp or 0) >= (ap or 0) else aid
+        out[(espn_nba.us_date(when), nba_tricode(opp_id))] = {
+            "pick": nba_tricode(picked), "p": round(100 * max(hp or 0, ap or 0)),
+            "right": None if correct is None else bool(correct)}
+    return out
+
+
+def _nba_team_context(team_id: int) -> dict:
+    """The redesigned team page (NBA team page plan G1-G4): NBA.com stats
+    (fetched in parallel, cached three hours), ESPN standings, schedule,
+    scoreboards and injuries, and ours (Elo, simulation, picks, history).
+    Each section reports ready / building / unavailable."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import espn_nba
+    import espn_nba_league as league
+    import nba_season_sim
+    import nba_team_stats as stats
+    import nba_team_view as view
+
+    t = nba_team(team_id)
+    code = t["tricode"]
+    season = current_nba_season()
+    with ThreadPoolExecutor(max_workers=7) as pool:
+        jobs = {"league": pool.submit(stats.league_team_stats, season), "players": pool.submit(stats.player_stats, team_id, season),
+                "clutch": pool.submit(stats.clutch, team_id, season), "shots": pool.submit(stats.shots, team_id, season),
+                "splits": pool.submit(stats.splits, team_id, season), "roster": pool.submit(stats.roster, team_id, season),
+                "details": pool.submit(stats.details, team_id)}
+        table = league.standings() or {}
+        got = {k: f.result() for k, f in jobs.items()}
+    row = next((r for rs in table.values() for r in rs if r["code"] == code), {})
+    schedule = league.team_schedule(row["espn_id"]) if row.get("espn_id") else None
+    injuries = (league.injuries(block=False) or {}).get(code) or []
+
+    # Scoreboards of the dates played (shared by all teams; never block the page)
+    boards, missing = {}, 0
+    for g in schedule or []:
+        if code in (g["home"], g["away"]) and g["state"] == "post":
+            date = espn_nba.us_date(g["date"])
+            if date not in boards:
+                boards[date] = espn_nba.scoreboard(date, block=False)
+                missing += boards[date] is None
+    conf_of = {x["tricode"]: x["conference"] for x in NBA_TEAMS.values()}
+    season_start = f"{season[:4]}-10-01"
+    picks = _team_picks(team_id, season_start)
+    log_rows = view.game_log(schedule, code, {d: b or [] for d, b in boards.items()}, picks, conf_of)
+
+    code_to_id = {x["tricode"]: tid for tid, x in NBA_TEAMS.items()}
+
+    def predict(home_code, away_code):
+        try:
+            return _model.predict_pregame(code_to_id[home_code], code_to_id[away_code])["home_win_prob"] if _model else None
+        except Exception:
+            return None
+    espn_faces = league.team_headshots(row["espn_id"]) if row.get("espn_id") else {}
+
+    def headshot(pid, name):
+        # ESPN first: NBA.com's image CDN refuses some clients (seen with headless Chrome)
+        return espn_faces.get((name or "").lower()) or stats.headshot(pid)
+    lines = view.player_lines(got["players"], got["clutch"], got["roster"], injuries, headshot)
+    team_gp = (row.get("wins") or 0) + (row.get("losses") or 0)
+    zone_rows, zones_by_player = view.zones(got["shots"], lines)
+    elo = _model.get_elo(team_id) if _model else 1500.0
+    power = sorted(NBA_TEAM_IDS, key=lambda tid: -(_model.get_elo(tid) if _model else 1500.0)).index(team_id) + 1
+    sim = (nba_season_sim.latest() or {}).get("teams", {}).get(code)
+    conf, near = view.neighbours(table, code)
+    history = []
+    try:
+        history = get_team_seasons(team_id)
     except (HistoricalNBADataUnavailableError, sqlite3.Error) as exc:
         log.error("NBA historical team data unavailable for %s: %s", team_id, exc)
-        team_history_unavailable = True
+    decided = [p for p in picks.values() if p["right"] is not None]
+    status = {
+        "stats": "ready" if got["league"] else "unavailable",
+        "players": "ready" if got["players"] else "unavailable",
+        "shots": "ready" if got["shots"] else "unavailable",
+        "games": "ready" if schedule else "unavailable",
+        "quarters": "ready" if not missing else "building",
+        "facts": "ready" if got["details"] else "unavailable",
+    }
+    return {
+        "team": {**t, "team_id": team_id, "code": code, "elo": round(elo), "power": power},
+        "row": row, "conf": conf, "neighbours": near, "sim": sim,
+        "tiles": view.tiles(got["league"], team_id), "lines": lines,
+        "mvp": view.mvp_race(lines, team_gp), "awards": view.awards(lines, zones_by_player, team_gp),
+        "zones": zone_rows, "shot_points": view.shot_points(got["shots"]),
+        "shot_players": [{"id": p["id"], "name": p["name"]} for p in lines],
+        "log": log_rows, "upcoming": view.upcoming(schedule, code, predict),
+        "quarters": view.quarter_profile(log_rows), "splits": view.our_splits(log_rows, got["splits"]),
+        "roster": got["roster"] or {}, "details": got["details"] or {}, "injuries": injuries,
+        "history": view.history_chart(history, row), "picks_record": {"right": sum(1 for p in decided if p["right"]), "called": len(decided)},
+        "status": status, "missing_boards": missing,
+        "code_ids": {x["tricode"]: tid for tid, x in NBA_TEAMS.items()},
+    }
 
-    # Recent games and the current-season record from the prediction history DB.
-    recent = []
-    team_record = _get_nba_team_season_record(team_id, season)
-    if team_standing:
-        team_record = {
-            "wins": team_standing["wins"],
-            "losses": team_standing["losses"],
-            "played": team_standing["wins"] + team_standing["losses"],
-        }
-    if _db:
-        try:
-            cur = _db.cursor()
-            cur.execute(
-                "SELECT * FROM predictions WHERE league='nba' "
-                "AND (home_team_id=? OR away_team_id=?) "
-                "ORDER BY created_at DESC LIMIT 10",
-                (team_id, team_id)
-            )
-            cols   = [d[0] for d in cur.description]
-            recent = [dict(zip(cols, row)) for row in cur.fetchall()]
-            for game in recent:
-                game["pregame_verified"] = pred_log.is_verified_pregame(game)
-                if game.get("home_score") is None or game.get("away_score") is None:
-                    game["team_won"] = None
-                    continue
-                home_won = game["home_score"] > game["away_score"]
-                game["team_won"] = int(home_won == (game.get("home_team_id") == team_id))
-        except Exception as exc:
-            log.warning("Team history error: %s", exc)
 
-    # Prefer the next scheduled fixture; a team's latest final must not hide it.
-    now_utc = datetime.now(timezone.utc)
-    today_and_tomorrow = [*get_today_scoreboard(), *get_tomorrow_scoreboard()]
-    team_games = [
-        game for game in today_and_tomorrow
-        if team_id in (game.get("home_team_id"), game.get("away_team_id"))
-    ]
-    next_raw = next((
-        game for game in sorted(team_games, key=lambda g: g.get("game_time_utc", ""))
-        if game.get("status") == "pre"
-        and _is_future_game(game.get("game_time_utc", ""), now_utc)
-    ), None)
-    if not next_raw:
-        next_raw = await run_in_threadpool(get_next_team_game, team_id)
-    if not next_raw:
-        next_raw = next(
-            (game for game in team_games if game.get("status") == "live"),
-            None,
-        )
-    next_game = _enrich_game(next_raw) if next_raw else None
-    if next_game:
-        next_game["game_date"] = str(next_game.get("game_time_utc") or "")[:10]
-
+@router.get("/team/{team_id}", response_class=HTMLResponse)
+async def nba_team_profile(request: Request, team_id: int):
+    """/nba/team/{team_id} — the team page (NBA team page plan)."""
+    if team_id not in NBA_TEAM_IDS:
+        raise HTTPException(status_code=404, detail="NBA team not found")
+    ctx = await run_in_threadpool(_nba_team_context, team_id)
+    t = ctx["team"]
     return templates.TemplateResponse(
         request=request,
         name="nba_team.html",
-        context={
-            "team":          {
-                **t,
-                "elo": round(elo, 0),
-                "team_id": team_id,
-                "standing_label": _ordinal_label(team_standing["rank"]) if team_standing else None,
-            },
-            "recent":        recent,
-            "team_record":   team_record,
-            "upcoming":      [next_game] if next_game else [],
-            "standings":     standings,
-            "roster":        roster,
-            "roster_season": season,
-            "historical_seasons": historical_team_seasons,
-            "historical_season_cutoff": HISTORICAL_SEASON_CUTOFF,
-            "team_history_unavailable": team_history_unavailable,
-            "sport":         "nba",
-            "topbar_title":  f"{t.get('city','')} {t.get('name','')}",
-            "live_count":    0,
-            "title":         f"{t.get('tricode','')} · NBA",
-        },
+        context={**ctx, "sport": "nba", "topbar_title": f"{t.get('city', '')} {t.get('name', '')}", "live_count": 0,
+                 "title": f"{t.get('tricode', '')} · NBA"},
     )
 
 
